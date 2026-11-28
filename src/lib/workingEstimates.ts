@@ -15,7 +15,7 @@ async function rows<T>(query: (from: number, to: number) => PromiseLike<{ data: 
 }
 
 /** Current working totals only; never updates a bid or a saved proposal. */
-export async function loadWorkingEstimateTotals(bids: Bid[]): Promise<Map<string, number>> {
+export async function loadWorkingEstimateTotals(bids: Bid[], { requireLineItems = false } = {}): Promise<Map<string, number>> {
   if (!bids.length) return new Map()
   const [assemblies, bom, materials, settings] = await Promise.all([
     rows<Assembly>((a, b) => supabase!.from('assemblies').select('*').eq('active', true).order('id').range(a, b)),
@@ -54,8 +54,11 @@ export async function loadWorkingEstimateTotals(bids: Bid[]): Promise<Map<string
       linesByArea.get(line.area_id)!.push(line)
     }
     for (const bid of batch) {
-      const context = buildContext(settings, assemblies, bom, materials, finishes.filter(f => f.bid_id === bid.id), new Map(overrides.filter(o => o.bid_id === bid.id).map(o => [o.from_material_id, o.to_material_id])), areaMap, areaFinishes)
-      totals.set(bid.id, priceBid(bid, areas.filter(area => area.bid_id === bid.id), linesByArea, context, false).contractAmount)
+      const context = buildContext(settings, assemblies, bom, materials, finishes.filter(f => f.bid_id === bid.id), new Map(overrides.filter(o => o.bid_id === bid.id).map(o => [o.from_material_id, o.to_material_id])), areaMap, areaFinishes, bid.shop_rate_override)
+      const bidAreas = areas.filter(area => area.bid_id === bid.id)
+      if (!requireLineItems || bidAreas.some(area => linesByArea.has(area.id))) {
+        totals.set(bid.id, priceBid(bid, bidAreas, linesByArea, context, false).contractAmount)
+      }
     }
   }
   return totals

@@ -58,6 +58,7 @@ export interface Bid {
   sent_at: string | null
   followup_days: number | null
   completed_at: string | null
+  shop_rate_override?: number | null
   price_adjustment: number
   adjustment_note: string | null
   adjustment_visible: boolean

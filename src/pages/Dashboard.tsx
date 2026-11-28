@@ -1,3 +1,4 @@
+import { useJobEstimateTotals } from '../lib/useJobEstimateTotals'
 import { loadBidArchives } from '../lib/bidArchives'
 import UiIcon from '../components/UiIcon'
 import { useEffect, useState } from 'react'
@@ -69,6 +70,8 @@ export default function Dashboard() {
       })
   }, [])
 
+  const draft = useJobEstimateTotals(bids, revValues, seesMoney)
+
   if (error) return <ErrorNote message={error} />
   if (!bids) return <p className="text-sm text-slate-500">Loading…</p>
 
@@ -113,6 +116,7 @@ export default function Dashboard() {
     <div className="zaid-page zaid-dashboard space-y-6">
       <div className="construction-page-heading"><div><h1>Dashboard</h1><p>Bids to finish, proposals to follow up, and work in the shop.</p></div><div className="construction-heading-actions"><Link className="index-secondary" to="/bids">Bid register</Link>{canEdit && <button className="index-primary" onClick={() => setShowNew(true)}>+ New bid</button>}</div></div>
       <DashboardReviewNotifications />
+      {draft.error && <p role="status">Working estimates are unavailable. Refresh to retry.</p>}
       <div className="construction-overview">
       {/* Pipeline counts */}
       <section className="zaid-pipeline">
@@ -224,7 +228,7 @@ export default function Dashboard() {
                 </Link>
                 {seesMoney && (
                   <span className="order-2 ml-auto text-sm font-semibold tabular-nums sm:order-3 sm:ml-0">
-                    {jobValue(b) == null ? '—' : fmtMoney(jobValue(b))}
+                    {jobValue(b) != null ? fmtMoney(jobValue(b)) : draft.totals.has(b.id) ? <>{fmtMoney(draft.totals.get(b.id)!)} <small className="font-normal">Estimate</small></> : '—'}
                   </span>
                 )}
               </div>

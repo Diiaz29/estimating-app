@@ -18,7 +18,7 @@ import ViewOnlyBanner from '../components/ViewOnlyBanner'
 import { StillGoodButton, confirmPrice } from '../components/LibraryBits'
 import BidReviewPanel from '../components/BidReviewPanel'
 import { useBidReview } from '../lib/useBidReview'
-import type { ReviewAction } from '../lib/bidReview'
+import { canReviewEstimate, type ReviewAction } from '../lib/bidReview'
 
 const SLOTS = ['CABINET_LAM', 'PLAM 1', 'PLAM 2', 'PLAM 3', 'PLAM 4', 'SS 1', 'SS 2', 'SS 3', 'SS 4']
 
@@ -72,6 +72,7 @@ export default function Estimate() {
   const [approvingCo, setApprovingCo] = useState<ChangeOrder | null>(null)
   const [snapshotting, setSnapshotting] = useState(false)
   const [estimateSection, setEstimateSection] = useState('takeoff')
+  const [shopRateOpen, setShopRateOpen] = useState(false)
   const [selectedAreaId, setSelectedAreaId] = useState<string | null>(null)
   useEffect(() => { if (saves.saved && !saves.pending) void reloadReview() }, [saves.saved, saves.pending, reloadReview])
 
@@ -149,8 +150,9 @@ export default function Estimate() {
       new Map(overrides.map((o) => [o.from_material_id, o.to_material_id])),
       areaMap,
       areaFinishOverrides,
+      bid?.shop_rate_override,
     )
-  }, [settings, assemblies, bom, materials, bidFinishes, overrides, areaOverrides, areaFinishOverrides])
+  }, [settings, assemblies, bom, materials, bidFinishes, overrides, areaOverrides, areaFinishOverrides, bid?.shop_rate_override])
   const linesByArea = useMemo(() => {
     const map = new Map<string, LineItem[]>()
     for (const l of lines) {
@@ -670,7 +672,7 @@ export default function Estimate() {
       <SaveFeedback state={saves} retry={saves.queue.retry} explanation="Submit saved changes for review. Signing the approved proposal creates the numbered client revision." />
       {actionBusy > 0 && <p role="status">Saving your action…</p>}
       {error && <div className="save-feedback save-failed" role="alert"><div><strong>This action could not be completed.</strong><p>The workspace is still available. Check the action before trying it again.</p><details><summary>Error details</summary>{error}</details></div><button className="index-secondary" onClick={() => setError(null)}>Dismiss message</button></div>}
-      {canEdit && !['won', 'lost'].includes(bid.status) && <BidReviewPanel assignedEstimatorId={review.context?.assigned_estimator_id} estimators={review.context?.estimators} history={review.context?.history} bidId={bid.id} review={review.context?.review ?? null} admin={isAdmin} editor={canEdit} busy={review.busy || snapshotting} blocked={saves.pending > 0 || actionBusy > 0} available={!!review.context} error={review.error} onAction={reviewAction} onRetry={() => void review.reload()} />}
+      {canEdit && canReviewEstimate(bid) && <BidReviewPanel assignedEstimatorId={review.context?.assigned_estimator_id} estimators={review.context?.estimators} history={review.context?.history} bidId={bid.id} review={review.context?.review ?? null} admin={isAdmin} editor={canEdit} busy={review.busy || snapshotting} blocked={saves.pending > 0 || actionBusy > 0} available={!!review.context} error={review.error} onAction={reviewAction} onRetry={() => void review.reload()} />}
       {uniqueWarnings.length > 0 && (
         <details className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
           <summary className="cursor-pointer font-semibold">
@@ -707,10 +709,33 @@ export default function Estimate() {
         </details>
       )}
 
+      <div className={isAdmin ? "estimate-section-toolbar" : undefined}>
       <nav className="estimate-section-tabs index-tabs" aria-label="Estimate sections">
 {([['takeoff', 'Estimate'], ['finishes', 'Finishes & hardware'], ['costs', 'Added costs'], ['changes', 'Change orders'], ['revisions', 'Revisions']] as const).map(([key, label]) => <button key={key} aria-pressed={estimateSection === key} onClick={() => setEstimateSection(key)}>{label}{key === 'revisions' && <span>{revisions.length}</span>}</button>)}
 </nav>
 <label className="mobile-estimate-section">Section<select value={estimateSection} onChange={event => setEstimateSection(event.target.value)}><option value="takeoff">Estimate</option><option value="finishes">Finishes &amp; hardware</option><option value="costs">Added costs</option><option value="changes">Change orders</option><option value="revisions">Revisions ({revisions.length})</option></select></label>
+        {isAdmin && <button type="button" className="index-secondary estimate-shop-rate-toggle"
+          aria-expanded={shopRateOpen} aria-controls="estimate-shop-rate"
+          onClick={() => setShopRateOpen(open => !open)}>
+          Shop rate · {fmtMoney(ctx.settings.price_shop_rate ?? 0)}/hr
+        </button>}
+      </div>
+      {isAdmin && (
+        <ShopRateOverride
+          key={bid.id}
+          hidden={!shopRateOpen}
+          rate={bid.shop_rate_override}
+          defaultRate={Number(settings.find(setting => setting.key === 'price_shop_rate')?.value ?? 0)}
+          disabled={snapshotting || actionBusy > 0 || !!saves.error}
+          onSave={shop_rate_override => {
+            setBid(current => current ? { ...current, shop_rate_override } : current)
+            saves.queue.enqueue('Shop hourly rate', async () => {
+              await checkedWrite(supabase!.from('bids').update({ shop_rate_override }).eq('id', bid.id).select('id').single())
+            })
+          }}
+        />
+      )}
+
 <div aria-busy={actionBusy > 0} inert={actionBusy > 0} className={`estimate-workspace ${estimateSection !== 'takeoff' ? 'estimate-workspace-wide' : ''}`}>
 <nav className="estimate-area-nav" aria-label="Estimate areas" hidden={estimateSection !== 'takeoff'}><h2>Areas</h2>
 {areas.map(area => <button key={area.id} aria-pressed={area.id === (areas.some(a => a.id === selectedAreaId) ? selectedAreaId : areas[0]?.id)} onClick={() => setSelectedAreaId(area.id)}><span>{area.name}<small>{area.sheet_ref && `${area.sheet_ref} · `}{area.change_order_id ? `CO #${coNumberByAreaId.get(area.id) ?? '—'} · ${area.is_alternate ? 'Draft' : 'Approved'}` : area.is_alternate ? 'Option · priced separately' : 'Base scope'}</small></span><span>{linesByArea.get(area.id)?.length ?? 0}</span></button>)}
@@ -2002,5 +2027,40 @@ function LineRow({
         </button>
       </td>
     </tr>
+  )
+}
+
+function ShopRateOverride({ rate, defaultRate, disabled, hidden, onSave }: {
+  hidden: boolean
+  rate: number | null | undefined
+  defaultRate: number
+  disabled: boolean
+  onSave: (rate: number | null) => void
+}) {
+  const [draft, setDraft] = useState(rate == null ? '' : String(rate))
+  const value = draft === '' ? null : Number(draft)
+  return (
+    <div id="estimate-shop-rate" hidden={hidden} className="estimate-shop-rate-panel">
+      <form className="flex flex-wrap items-end gap-3" onSubmit={event => {
+        event.preventDefault()
+        if (rate !== undefined && !disabled && value !== rate) onSave(value)
+      }}>
+        <label className="text-sm">
+          Shop labor charge ($/hr)
+          <input type="number" min="0.01" max="999999.99" step="0.01" className="input mt-1 block w-40"
+            value={draft} placeholder={defaultRate.toFixed(2)} disabled={disabled || rate === undefined}
+            aria-describedby="shop-rate-help" onChange={event => setDraft(event.target.value)} />
+        </label>
+        <button type="submit" className="index-primary" disabled={disabled || rate === undefined || value === rate}>Save rate</button>
+        {rate != null && (
+          <button type="button" className="index-secondary" disabled={disabled} onClick={() => { setDraft(''); onSave(null) }}>Use company rate</button>
+        )}
+        <p id="shop-rate-help" className="basis-full text-sm">
+          {rate === undefined
+            ? 'Saving this rate will be available after the database update.'
+            : 'Company default: ' + fmtMoney(defaultRate) + '/hr. Leave blank to use it.'}
+        </p>
+      </form>
+    </div>
   )
 }

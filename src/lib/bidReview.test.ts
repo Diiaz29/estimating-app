@@ -13,14 +13,14 @@ describe('bid review actions and notifications', () => {
   })
   it('counts outstanding work, excluding completed reviews and closed bids', () => {
     const item = (stage: string, status='working') => ({ stage, bid: { status } }) as ReviewQueueItem
-    expect(reviewAttentionCount([item('ready'),item('approved'),item('signed'),item('changes_requested'),item('ready','won'),item('ready','lost')])).toBe(2)
+    expect(reviewAttentionCount([item('ready'),item('approved'),item('signed'),item('changes_requested'),item('ready','won'),item('ready','lost'), { ...item('ready','won'), bid: { ...item('ready','won').bid!, completed_at: '2026-11-27' } }])).toBe(3)
     expect(reviewAttentionCount([])).toBe(0)
   })
   it('keeps input-invalidated reviews in the admin queue until an admin sends feedback', () => {
     const item = (reviewed_by: string | null, status = 'working') => ({
       stage: 'changes_requested', reviewed_by, bid: { status },
     }) as ReviewQueueItem
-    expect(reviewAttentionCount([item(null), item('admin'), item(null, 'won'), item(null, 'lost')])).toBe(1)
+    expect(reviewAttentionCount([item(null), item('admin'), item(null, 'won'), { ...item(null, 'won'), revision: { rev_number: 1, contract_amount: 100 } }, item(null, 'lost')])).toBe(2)
     expect(canReviewAction('return', 'changes_requested', true, true)).toBe(true)
     expect(canReviewAction('return', 'changes_requested', false, true)).toBe(false)
     expect(canReviewAction('approve', 'changes_requested', true, true)).toBe(false)
@@ -36,7 +36,7 @@ describe('bid review actions and notifications', () => {
     expect(estimatorAttentionCount([returned], 'joel')).toBe(1)
     expect(estimatorAttentionCount([returned], 'another-estimator')).toBe(0)
     expect(estimatorAttentionCount([{ ...returned, stage: 'ready' }, { ...returned, reviewed_by: null }], 'joel')).toBe(0)
-    expect(estimatorAttentionCount([{ ...returned, bid: { ...returned.bid!, status: 'won' } }], 'joel')).toBe(0)
+    expect(estimatorAttentionCount([{ ...returned, bid: { ...returned.bid!, status: 'won', completed_at: '2026-11-27' } }], 'joel')).toBe(0)
   })
   it('falls back to legacy submitters but respects explicit unassignment', () => {
     const legacy = { submitted_by: 'joel', bid: { status: 'working' } } as ReviewQueueItem

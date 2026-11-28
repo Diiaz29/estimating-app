@@ -41,7 +41,7 @@ export default function ProjectEstimatePreview({ bid }: { bid: Bid }) {
         if (!areaMap.has(o.area_id)) areaMap.set(o.area_id, new Map())
         areaMap.get(o.area_id)!.set(o.from_material_id, o.to_material_id)
       }
-      const context = buildContext(settings.data as Setting[], asm.data as Assembly[], bom.data as AssemblyMaterial[], mat.data as Material[], bf.data as BidFinish[], new Map((overrides.data as BidMaterialOverride[]).map(o => [o.from_material_id, o.to_material_id])), areaMap, areaFinishes)
+      const context = buildContext(settings.data as Setting[], asm.data as Assembly[], bom.data as AssemblyMaterial[], mat.data as Material[], bf.data as BidFinish[], new Map((overrides.data as BidMaterialOverride[]).map(o => [o.from_material_id, o.to_material_id])), areaMap, areaFinishes, bid.shop_rate_override)
       const linesByArea = new Map<string, LineItem[]>()
       for (const line of lines) {
         if (!linesByArea.has(line.area_id)) linesByArea.set(line.area_id, [])
