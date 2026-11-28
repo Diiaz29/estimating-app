@@ -27,3 +27,7 @@ $$;
 revoke all on function private.guard_office_time_correction() from public, anon, authenticated;
 create trigger guard_office_time_correction before update on public.time_entries
   for each row execute function private.guard_office_time_correction();
+
+create policy "office delete team time" on public.time_entries
+  for delete to authenticated
+  using ((select public.role_of()) = 'office');
