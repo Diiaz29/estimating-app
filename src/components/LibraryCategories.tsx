@@ -1,4 +1,4 @@
-type Category = { name: string; count: number }
+type Category = { name: string; count: number; number?: string }
 
 export default function LibraryCategories({ categories, selected, onSelect }: {
   categories: Category[]
@@ -11,9 +11,10 @@ export default function LibraryCategories({ categories, selected, onSelect }: {
       <button type="button" aria-pressed={selected === null} onClick={() => onSelect(null)}>
         All categories<span>{categories.reduce((total, category) => total + category.count, 0)}</span>
       </button>
-      {categories.map(({ name, count }) => (
+      {categories.map(({ name, count, number }) => (
         <button key={name} type="button" aria-pressed={selected === name} onClick={() => onSelect(name)}>
-          {name.charAt(0).toUpperCase() + name.slice(1).toLowerCase()}<span>{count}</span>
+          {(number ? number + ' · ' : '') + name.charAt(0).toUpperCase() + name.slice(1).toLowerCase()}
+          <span>{count}</span>
         </button>
       ))}
     </nav>
