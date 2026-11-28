@@ -8,6 +8,13 @@ describe('timeWeek', () => {
     expect(timeWeek('2026-11-13')).toEqual(week)
     expect(timeWeek('2026-11-15')).toEqual(week)
   })
+  it('supports Sunday through Saturday for the team report', () => {
+    const week = { start: '2026-11-22', end: '2026-11-28' }
+    expect(timeWeek('2026-11-22', 0, 'sunday')).toEqual(week)
+    expect(timeWeek('2026-11-28', 0, 'sunday')).toEqual(week)
+    expect(timeWeek('2026-11-29', 0, 'sunday')).toEqual({ start: '2026-11-29', end: '2026-12-05' })
+  })
+
   it('moves through year boundaries without gaps', () => {
     expect(timeWeek('2027-01-01')).toEqual({ start: '2026-12-28', end: '2027-01-03' })
     expect(timeWeek('2026-12-28', 1)).toEqual({ start: '2027-01-04', end: '2027-01-10' })
