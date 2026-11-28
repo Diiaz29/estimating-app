@@ -86,6 +86,9 @@ function PersonalTimeClock() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [{ start: repFrom, end: repTo }, setReportRange] = useState(() => timeWeek(toDay(new Date()), 0, 'sunday'))
+  function moveReportWeek(offset: -1 | 1) {
+    setReportRange(range => timeWeek(range.start || toDay(new Date()), offset, 'sunday'))
+  }
   const [report, setReport] = useState<TimeEntry[]>([])
   // empty selection = show everyone / all jobs
   const [pickedWorkers, setPickedWorkers] = useState<string[]>([])
@@ -417,6 +420,13 @@ function PersonalTimeClock() {
                 <span className="font-mono text-[10px] uppercase tracking-widest text-slate-500">To</span>
                 <input type="date" value={repTo} onChange={(e) => setReportRange({ start: repFrom, end: e.target.value })} className="input mt-0.5 py-1.5" />
               </label>
+            </div>
+
+            <div className="flex items-center gap-2" role="group" aria-label="Report week navigation">
+              <button type="button" className="index-secondary" aria-label="Previous week" title="Previous week"
+                onClick={() => moveReportWeek(-1)}><UiIcon name="left" /></button>
+              <button type="button" className="index-secondary" aria-label="Next week" title="Next week"
+                onClick={() => moveReportWeek(1)}><UiIcon name="right" /></button>
             </div>
 
           {/* who / which jobs — a popup keeps this tidy when the lists grow */}
