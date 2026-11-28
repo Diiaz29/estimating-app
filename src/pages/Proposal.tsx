@@ -1,3 +1,4 @@
+import { proposalFinishes } from '../lib/proposalFinishes'
 import UiIcon from '../components/UiIcon'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -24,6 +25,7 @@ interface SnapshotRevision {
   created_at: string
   snapshot: {
     display?: {
+      finishes_used_only?: boolean
       areas: {
         name: string
         sheet_ref: string | null
@@ -280,7 +282,7 @@ export default function Proposal() {
           inclusions: a.inclusions ?? null,
           exclusions: a.exclusions ?? null,
           hardware: a.hardware ?? [],
-          finishes: Array.isArray(a.finishes) && a.finishes.length > 0 && typeof a.finishes[0] === 'object'
+          finishes: Array.isArray(a.finishes) && ((d.finishes_used_only && a.finishes.length === 0) || typeof a.finishes[0] === 'object')
             ? (a.finishes as { slot: string; name: string }[])
             : d.finishes,
           breakdown: a.lines.map((l) => {
@@ -346,17 +348,10 @@ export default function Proposal() {
           ),
         ]
         // the job finish list with this room's picks swapped in for their slots
-        const finName = (fin: { name: string; color_code: string | null } | undefined) => `${fin?.name ?? ''}${fin?.color_code ? ` ${fin.color_code}` : ''}`
-        const roomOvr = areaFinishOverrides.filter((o) => o.area_id === area.id && o.finish)
-        const roomFinishes = [
-          ...bidFinishes.map((bf) => {
-            const o = roomOvr.find((x) => x.slot === bf.slot)
-            return { slot: bf.slot, name: finName(o?.finish ?? bf.finish) }
-          }),
-          ...roomOvr
-            .filter((o) => !bidFinishes.some((bf) => bf.slot === o.slot))
-            .map((o) => ({ slot: o.slot, name: finName(o.finish) })),
-        ]
+        const roomFinishes = proposalFinishes(
+          linesByArea.get(area.id) ?? [], ctx.bomByAssembly, bidFinishes,
+          areaFinishOverrides.filter(o => o.area_id === area.id),
+        )
         return {
           name: area.name,
           sheet_ref: area.sheet_ref,
