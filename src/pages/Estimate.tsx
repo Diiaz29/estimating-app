@@ -1,3 +1,4 @@
+import { matchesAssembly } from '../lib/assemblySearch'
 import { proposalFinishes } from '../lib/proposalFinishes'
 import UiIcon from '../components/UiIcon'
 import SaveFeedback from '../components/SaveFeedback'
@@ -1462,6 +1463,7 @@ function AreaCard({
   const [name, setName] = useState(area.name)
   const [sheetRef, setSheetRef] = useState(area.sheet_ref ?? '')
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [assemblySearch, setAssemblySearch] = useState('')
   const [hardwareOpen, setHardwareOpen] = useState(false)
   const [finishesOpen, setFinishesOpen] = useState(false)
   const [notesOpen, setNotesOpen] = useState(false)
@@ -1504,11 +1506,12 @@ function AreaCard({
   const grouped = useMemo(() => {
     const map = new Map<string, Assembly[]>()
     for (const a of assemblies) {
+      if (!matchesAssembly(a, assemblySearch)) continue
       if (!map.has(a.category)) map.set(a.category, [])
       map.get(a.category)!.push(a)
     }
     return [...map.entries()]
-  }, [assemblies])
+  }, [assemblies, assemblySearch])
 
   const isCo = coNumber != null
   return (
@@ -1792,21 +1795,24 @@ function AreaCard({
           </>
         ) : (
           <>
+            <input type="search" autoFocus aria-label="Search assemblies" placeholder="Product number or name"
+              className="input mt-0 min-w-0 max-w-xs" value={assemblySearch} onChange={e => setAssemblySearch(e.target.value)} />
             <select
-              autoFocus
+              aria-label="Assembly"
               defaultValue=""
               onChange={(e) => {
                 if (e.target.value) onAddLine({ kind: 'assembly', assembly_id: e.target.value, quantity: 1 })
+                setAssemblySearch('')
                 setPickerOpen(false)
               }}
               className="input mt-0 min-w-0 max-w-md flex-1"
             >
-              <option value="">Pick from the library…</option>
+              <option value="">{grouped.length ? 'Pick from the library…' : 'No matching assemblies'}</option>
               {grouped.map(([cat, items]) => (
                 <optgroup key={cat} label={cat}>
                   {items.map((a) => (
                     <option key={a.id} value={a.id}>
-                      {a.name} ({a.pricing_unit})
+                      {a.product_number ? a.product_number + ' · ' : ''}{a.name} ({a.pricing_unit})
                     </option>
                   ))}
                 </optgroup>
@@ -1814,7 +1820,7 @@ function AreaCard({
             </select>
             {/* phones never fire blur on an untouched select, so give an explicit way out */}
             <button
-              onClick={() => setPickerOpen(false)}
+              onClick={() => { setAssemblySearch(''); setPickerOpen(false) }}
               className="px-2 py-2 text-sm text-slate-400 hover:text-slate-700"
             >
               cancel
