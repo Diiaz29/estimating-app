@@ -67,7 +67,7 @@ export default function ShopRecentTime({ worker, refresh }: { worker: ShopWorker
         <button type="button" className="index-secondary" disabled={week.start === currentWeek.start} onClick={() => changeWeek(currentWeek)}>This week</button>
         <button type="button" className="index-secondary" onClick={() => changeWeek(timeWeek(week.start, 1))}>Next week</button>
       </div>
-      <p className="mt-3 text-sm text-slate-500">Monday–Sunday. Need a correction? Ask an admin.</p>
+      <p className="mt-3 text-sm text-slate-500">Sunday–Saturday. Need a correction? Ask the office or an admin.</p>
     </div>
     {error ? <div className="p-5"><LoadError error={error} subject="recent time entries" retry={() => setRetry(current => current + 1)} /></div>
       : loading ? <p className="p-5 text-sm text-slate-500" role="status">Loading recent time…</p>

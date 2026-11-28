@@ -148,6 +148,6 @@ export default function ShopTimeClock() {
     </section>
     {selected && <ShopRecentTime key={selected.id} worker={selected} refresh={recentRefresh} />}
     </div>
-    <p className="text-sm text-slate-500">Only workers assigned to this shared login are listed. Saved time can only be edited or deleted by an admin.</p>
+    <p className="text-sm text-slate-500">Only workers assigned to this shared login are listed. Office staff and admins can edit or delete saved time.</p>
   </div>
 }
