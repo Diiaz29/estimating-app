@@ -15,16 +15,26 @@ export default function Assemblies() {
   const [assemblies, setAssemblies] = useState<Assembly[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
+  const [addingCategory, setAddingCategory] = useState(false)
+  const [savedCategories, setSavedCategories] = useState<string[]>([])
+  const [categoriesAvailable, setCategoriesAvailable] = useState(false)
 
   async function load() {
-    const { data, error } = await supabase!
-      .from('assemblies')
-      .select('*')
-      .eq('active', true)
-      .order('sort_order')
-      .order('name')
-    if (error) setError(error.message)
-    else setAssemblies(data as Assembly[])
+    const [library, categories] = await Promise.all([
+      supabase!.from('assemblies').select('*').eq('active', true).order('sort_order').order('name'),
+      supabase!.from('assembly_categories').select('name').order('name'),
+    ])
+    if (library.error) {
+      setError(library.error.message)
+      return
+    }
+    if (categories.error && !['42P01', 'PGRST205'].includes(categories.error.code)) {
+      setError(categories.error.message)
+      return
+    }
+    setAssemblies(library.data as Assembly[])
+    setSavedCategories((categories.data ?? []).map(row => row.name))
+    setCategoriesAvailable(!categories.error)
   }
 
   useEffect(() => {
@@ -72,13 +82,13 @@ export default function Assemblies() {
   }
 
   const grouped = useMemo(() => {
-    const map = new Map<string, Assembly[]>()
+    const map = new Map<string, Assembly[]>(savedCategories.map(name => [name, []]))
     for (const a of assemblies ?? []) {
       if (!map.has(a.category)) map.set(a.category, [])
       map.get(a.category)!.push(a)
     }
-    return [...map.entries()]
-  }, [assemblies])
+    return [...map.entries()].sort(([a], [b]) => a.localeCompare(b))
+  }, [assemblies, savedCategories])
 
   const selectedCategory = grouped.some(([category]) => category === categoryFilter) ? categoryFilter : null
   const visibleGroups = grouped.filter(([category]) => selectedCategory === null || category === selectedCategory)
@@ -91,18 +101,16 @@ export default function Assemblies() {
 
   return (
     <div className="zaid-page zaid-assemblies">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <p className="text-sm text-slate-500">
           Cabinet types with their labor minutes and bill of materials. Priced per box (EA) or per
           foot (LF).
         </p>
         {canEdit && (
-          <button
-            onClick={() => setAdding(true)}
-            className="ml-auto shrink-0 rounded-md bg-slate-900 px-3 py-1.5 text-sm font-semibold text-white hover:bg-slate-700"
-          >
-            + Add assembly
-          </button>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <button type="button" className="index-secondary" onClick={() => setAddingCategory(true)}>+ Add category</button>
+            <button type="button" className="index-primary" onClick={() => setAdding(true)}>+ Add assembly</button>
+          </div>
         )}
       </div>
 
@@ -124,6 +132,7 @@ export default function Assemblies() {
       {visibleGroups.map(([category, items]) => (
         <section key={category} id={`library-${category}`}>
           <GroupTitle>{category}</GroupTitle>
+          {items.length === 0 ? <p className="py-2 text-sm text-slate-500">No assemblies in this category yet.</p> : (
           <div className="overflow-hidden rounded-lg border-2 border-slate-800 bg-white">
             {items.map((a, i) => (
               <Link
@@ -165,13 +174,28 @@ export default function Assemblies() {
               </Link>
             ))}
           </div>
+          )}
         </section>
       ))}
       </div></div>
 
+      {addingCategory && (
+        <AddAssemblyCategoryForm
+          existing={grouped.map(([name]) => name)}
+          available={categoriesAvailable}
+          onClose={() => setAddingCategory(false)}
+          onCreated={name => {
+            setSavedCategories(current => [...current, name])
+            setCategoryFilter(name)
+            setAddingCategory(false)
+          }}
+        />
+      )}
+
       {adding && (
         <AddAssemblyForm
-          categories={[...new Set(assemblies.map((a) => a.category))]}
+          categories={grouped.map(([name]) => name)}
+          initialCategory={selectedCategory}
           onClose={() => setAdding(false)}
           onCreated={() => {
             setAdding(false)
@@ -185,15 +209,17 @@ export default function Assemblies() {
 
 function AddAssemblyForm({
   categories,
+  initialCategory,
   onClose,
   onCreated,
 }: {
   categories: string[]
+  initialCategory: string | null
   onClose: () => void
   onCreated: () => void
 }) {
   const [name, setName] = useState('')
-  const [category, setCategory] = useState(categories[0] ?? 'Base Cabinets')
+  const [category, setCategory] = useState(initialCategory ?? categories[0] ?? 'Base Cabinets')
   const [pricingUnit, setPricingUnit] = useState<'EA' | 'LF' | 'SF'>('EA')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -261,6 +287,54 @@ function AddAssemblyForm({
             </button>
           </div>
         </form>
+    </Modal>
+  )
+}
+
+function AddAssemblyCategoryForm({ existing, available, onClose, onCreated }: {
+  existing: string[]
+  available: boolean
+  onClose: () => void
+  onCreated: (name: string) => void
+}) {
+  const [name, setName] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    const trimmed = name.trim()
+    if (!trimmed || busy || !available) return
+    if (existing.some(category => category.toLowerCase() === trimmed.toLowerCase())) {
+      setError('A category with this name already exists.')
+      return
+    }
+    setBusy(true)
+    setError(null)
+    const result = await supabase!.from('assembly_categories').insert({ name: trimmed })
+    setBusy(false)
+    if (result.error) {
+      setError(result.error.code === '23505' ? 'A category with this name already exists.' : result.error.message)
+      return
+    }
+    onCreated(trimmed)
+  }
+
+  return (
+    <Modal title="Add assembly category" onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4 p-5">
+        <label className="block text-sm font-medium">
+          Category name
+          <input className="input mt-1" value={name} onChange={event => { setName(event.target.value); setError(null) }}
+            placeholder="For example, Panels and finished ends" required maxLength={80} autoFocus disabled={busy} />
+        </label>
+        {!available && <p role="status" className="text-sm text-slate-500">Category saving will be available after the database update.</p>}
+        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <div className="flex justify-end gap-2">
+          <button type="button" className="index-secondary" onClick={onClose} disabled={busy}>Cancel</button>
+          <button type="submit" className="index-primary" disabled={!available || busy || !name.trim()}>{busy ? 'Adding…' : 'Add category'}</button>
+        </div>
+      </form>
     </Modal>
   )
 }
