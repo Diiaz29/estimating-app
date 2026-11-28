@@ -1,3 +1,4 @@
+import { assemblyCategory, assemblyProductNumber } from '../../lib/assemblySearch'
 import UiIcon from '../../components/UiIcon'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -42,6 +43,7 @@ export default function AssemblyDetail() {
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
   if (!assembly) return <p className="text-sm text-slate-500">Loading…</p>
 
+  const productNumber = assemblyProductNumber(assembly)
   const isEA = assembly.pricing_unit === 'EA'
   const isSF = assembly.pricing_unit === 'SF'
   const unitWord = isEA ? 'box' : isSF ? 'sq ft' : 'foot'
@@ -99,13 +101,14 @@ export default function AssemblyDetail() {
 
   return (
     <div className="zaid-page zaid-assemblydetail space-y-5">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Link to="/libraries/assemblies" className="text-sm text-slate-500 hover:text-slate-900">
           <UiIcon name="left" /> Assemblies
         </Link>
         <span className="rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-slate-500">
-          {assembly.category}
+          {assemblyCategory(assembly)}
         </span>
+        {productNumber && <span className="font-mono text-sm tabular-nums">Product # {productNumber}</span>}
         {canEdit ? (
           <span className="flex gap-1" title="How this assembly is priced. Labor minutes and BOM quantities below are per this unit — re-check them after switching.">
             {(['EA', 'LF', 'SF'] as const).map((u) => (

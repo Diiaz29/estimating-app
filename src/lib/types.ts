@@ -109,6 +109,7 @@ export interface Finish {
 export type PricingUnit = 'EA' | 'LF' | 'SF'
 
 export interface Assembly {
+  product_number?: string | null
   id: string
   category: string
   name: string
