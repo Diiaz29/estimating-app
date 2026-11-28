@@ -333,5 +333,16 @@ await db.query('update bids set shop_rate_override=null where id=$1', [id(10)])
 await owner('select 1')
 eq((await db.query('select private.bid_review_fingerprint($1) as fingerprint', [id(10)])).rows[0].fingerprint, fingerprintBefore)
 
+await owner("alter table assemblies add column category text not null default 'Base Cabinets'")
+const beforeNumbering = (await db.query('select private.bid_review_fingerprint($1) as fingerprint', [id(10)])).rows[0].fingerprint
+await db.exec(await readFile(new URL('../supabase/migrations/20261128164900_assembly_product_numbers.sql', import.meta.url), 'utf8'))
+eq((await db.query('select private.bid_review_fingerprint($1) as fingerprint', [id(10)])).rows[0].fingerprint, beforeNumbering)
+const initialProducts = (await db.query('select id, product_number from assemblies order by product_number')).rows
+eq(initialProducts[0].product_number, 'ASM-00001')
+const product = (await db.query("insert into assemblies(id,name,category,product_number) values($1,'Duplicate style','Wall Cabinets','ASM-00001') returning product_number", [id(401)])).rows[0].product_number
+eq(product, 'ASM-' + String(initialProducts.length + 1).padStart(5, '0'))
+eq((await db.query("update assemblies set name='Renamed style', category='Base Cabinets' where id=$1 returning product_number", [id(401)])).rows[0].product_number, product)
+await denied(() => db.query("update assemblies set product_number='ASM-99999' where id=$1", [id(401)]), /permanent/)
+
 console.log(`Bid review database checks passed: ${checks}. Isolated fixtures only; no live database used.`)
 await db.close()

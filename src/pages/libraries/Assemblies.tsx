@@ -1,3 +1,4 @@
+import { matchesAssembly } from '../../lib/assemblySearch'
 import LibraryCategories from '../../components/LibraryCategories'
 import Modal from '../../components/Modal'
 import UiIcon from '../../components/UiIcon'
@@ -15,6 +16,7 @@ export default function Assemblies() {
   const [assemblies, setAssemblies] = useState<Assembly[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
+  const [search, setSearch] = useState('')
 
   async function load() {
     const { data, error } = await supabase!
@@ -81,7 +83,10 @@ export default function Assemblies() {
   }, [assemblies])
 
   const selectedCategory = grouped.some(([category]) => category === categoryFilter) ? categoryFilter : null
-  const visibleGroups = grouped.filter(([category]) => selectedCategory === null || category === selectedCategory)
+  const visibleGroups = grouped
+    .filter(([category]) => selectedCategory === null || category === selectedCategory)
+    .map(([category, items]) => [category, items.filter(a => matchesAssembly(a, search))] as const)
+    .filter(([, items]) => items.length > 0)
 
   if (error)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
@@ -121,6 +126,11 @@ export default function Assemblies() {
           onSelect={setCategoryFilter}
         />
         <div className="library-records">
+          <label className="mb-4 block max-w-sm text-sm font-semibold">Search assemblies
+            <input type="search" value={search} onChange={e => setSearch(e.target.value)}
+              className="input mt-1" placeholder="Product number or name" />
+          </label>
+          {visibleGroups.length === 0 && <p className="text-sm text-slate-500">{search.trim() ? 'No assemblies match your search.' : 'No assemblies in this category.'}</p>}
       {visibleGroups.map(([category, items]) => (
         <section key={category} id={`library-${category}`}>
           <GroupTitle>{category}</GroupTitle>
@@ -134,6 +144,7 @@ export default function Assemblies() {
                 <span className="rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-slate-500">
                   {a.pricing_unit}
                 </span>
+                {a.product_number && <span className="font-mono text-xs text-slate-500">{a.product_number}</span>}
                 <span className="min-w-0 flex-1 basis-40 truncate text-sm font-medium">{a.name}</span>
                 <span className="text-xs text-slate-500 tabular-nums whitespace-nowrap">
                   {Number(a.build_minutes)} min build · {Number(a.install_minutes)} min install

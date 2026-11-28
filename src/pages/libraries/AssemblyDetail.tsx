@@ -54,7 +54,7 @@ export default function AssemblyDetail() {
   async function save() {
     if (!assembly) return
     setBusy(true)
-    const { id: _id, created_at, updated_at, ...fields } = assembly as Assembly & { created_at?: string; updated_at?: string }
+    const { id: _id, product_number: _productNumber, created_at, updated_at, ...fields } = assembly as Assembly & { created_at?: string; updated_at?: string }
     const { error } = await supabase!.from('assemblies').update(fields).eq('id', assembly.id)
     setBusy(false)
     if (error) setError(error.message)
@@ -141,6 +141,7 @@ export default function AssemblyDetail() {
         </div>
       </div>
 
+      {assembly.product_number && <p className="mb-1 text-sm text-slate-500">Product number <span className="font-mono">{assembly.product_number}</span></p>}
       <input
         value={assembly.name}
         onChange={(e) => patch({ name: e.target.value })}
