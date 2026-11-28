@@ -85,9 +85,9 @@ function PersonalTimeClock() {
   const [night, setNight] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [{ start: repFrom, end: repTo }, setReportRange] = useState(() => timeWeek(toDay(new Date()), 0, 'sunday'))
+  const [{ start: repFrom, end: repTo }, setReportRange] = useState(() => timeWeek(toDay(new Date())))
   function moveReportWeek(offset: -1 | 1) {
-    setReportRange(range => timeWeek(range.start || toDay(new Date()), offset, 'sunday'))
+    setReportRange(range => timeWeek(range.start || toDay(new Date()), offset))
   }
   const [report, setReport] = useState<TimeEntry[]>([])
   // empty selection = show everyone / all jobs
