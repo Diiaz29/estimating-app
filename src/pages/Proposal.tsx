@@ -1,3 +1,4 @@
+import { canReviewEstimate } from '../lib/bidReview'
 import { proposalFinishes } from '../lib/proposalFinishes'
 import UiIcon from '../components/UiIcon'
 import { useEffect, useMemo, useState } from 'react'
@@ -236,8 +237,9 @@ export default function Proposal() {
       new Map(overrides.map((o) => [o.from_material_id, o.to_material_id])),
       areaMap,
       areaFinishOverrides,
+      bid?.shop_rate_override,
     )
-  }, [settings, assemblies, bom, materials, bidFinishes, overrides, areaOverrides, areaFinishOverrides])
+  }, [settings, assemblies, bom, materials, bidFinishes, overrides, areaOverrides, areaFinishOverrides, bid?.shop_rate_override])
   const linesByArea = useMemo(() => {
     const map = new Map<string, LineItem[]>()
     for (const l of lines) {
@@ -431,13 +433,13 @@ export default function Proposal() {
 
   const lockedRev = revisions.find((r) => r.id === source)
   const reviewRecord = review.context?.review
-  const requiresBidReview = !!bid && ['received', 'working', 'sent'].includes(bid.status)
+  const requiresBidReview = !!bid && canReviewEstimate(bid) && (bid.status !== 'won' || !revisions.some(r => r.rev_number != null))
   const matchesReview = !!reviewRecord && reviewRecord.revision_id === source
   const reviewedSignature = matchesReview && reviewRecord.stage === 'signed' ? reviewRecord : null
   const signatureVisible = !!reviewedSignature || (!requiresBidReview && !reviewRecord && signed)
   const canSignReviewed = isAdmin && matchesReview && reviewRecord?.stage === 'approved' && !!review.context && !review.error
   const canSignLegacy = isAdmin && !requiresBidReview && !reviewRecord && !!review.context && !review.error
-  const canApproveExisting = isAdmin && requiresBidReview && lockedRev?.rev_number != null
+  const canApproveExisting = isAdmin && !!bid && canReviewEstimate(bid) && lockedRev?.rev_number != null
     && !(matchesReview && (reviewRecord?.stage === 'approved' || reviewRecord?.stage === 'signed'))
   const signer = reviewedSignature ?? (matchesReview
     ? signers.find((p) => p.id === session?.user.id)

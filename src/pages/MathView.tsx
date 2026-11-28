@@ -71,8 +71,9 @@ export default function MathView() {
       new Map(overrides.map((o) => [o.from_material_id, o.to_material_id])),
       areaMap,
       areaFinishOverrides,
+      bid?.shop_rate_override,
     )
-  }, [settings, assemblies, bom, materials, bidFinishes, overrides, areaOverrides, areaFinishOverrides])
+  }, [settings, assemblies, bom, materials, bidFinishes, overrides, areaOverrides, areaFinishOverrides, bid?.shop_rate_override])
   const linesByArea = useMemo(() => {
     const map = new Map<string, LineItem[]>()
     for (const l of lines) {

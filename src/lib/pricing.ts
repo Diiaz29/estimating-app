@@ -50,9 +50,11 @@ export function buildContext(
   materialOverrides: Map<string, string> = new Map(),
   areaOverrides: Map<string, Map<string, string>> = new Map(),
   areaFinishOverrides: AreaFinishOverride[] = [],
+  shopRateOverride?: number | null,
 ): PricingContext {
   const s: Record<string, number> = {}
   for (const row of settings) s[row.key] = Number(row.value)
+  if (shopRateOverride != null) s.price_shop_rate = Number(shopRateOverride)
   const bomMap = new Map<string, AssemblyMaterial[]>()
   for (const row of bom) {
     if (!bomMap.has(row.assembly_id)) bomMap.set(row.assembly_id, [])

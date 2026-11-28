@@ -124,6 +124,7 @@ function ctxWith(opts: {
   finishes?: BidFinish[]
   materialOverrides?: Map<string, string>
   areaOverrides?: Map<string, Map<string, string>>
+  shopRateOverride?: number | null
   areaFinishOverrides?: AreaFinishOverride[]
 } = {}) {
   return buildContext(
@@ -135,6 +136,7 @@ function ctxWith(opts: {
     opts.materialOverrides,
     opts.areaOverrides,
     opts.areaFinishOverrides,
+    opts.shopRateOverride,
   )
 }
 
@@ -144,6 +146,19 @@ function ctxWith(opts: {
 //   labor price = (60/60) × 60 = 60 ; labor cost = (60/60) × 30 = 30
 //   line price = 38.4 + 60 = 98.4 ; line cost = 32 + 30 = 62
 //   install hours = 30/60 = 0.5 ; lfEquivalent = 24/12 = 2
+it('uses the job hourly charge without changing labor cost or other jobs', () => {
+  const line = assemblyLine()
+  const area = makeArea()
+  const custom = priceLine(line, area, ctxWith({ shopRateOverride: 85.50 }))
+  const standard = priceLine(line, area, ctxWith({ shopRateOverride: null }))
+  expect(custom.laborPrice).toBe(85.50)
+  expect(standard.laborPrice).toBe(60)
+  expect(custom.laborCost).toBe(standard.laborCost)
+  expect(custom.linePrice - standard.linePrice).toBeCloseTo(25.50)
+  const fixed = assemblyLine({ rate_override: 150 })
+  expect(priceLine(fixed, area, ctxWith({ shopRateOverride: 85.50 })).linePrice).toBe(150)
+})
+
 const ONE_CAB = { price: 98.4, cost: 62, materialCost: 32, installHours: 0.5, lf: 2 }
 
 // --- priceLine --------------------------------------------------------------

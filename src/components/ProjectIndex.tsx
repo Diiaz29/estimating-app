@@ -7,9 +7,10 @@ import StatusBadge from './StatusBadge'
 import ProjectEstimatePreview from './ProjectEstimatePreview'
 import UiIcon from './UiIcon'
 
-export default function ProjectIndex({ bids, contractor, valueFor, valuesLoading = false, onNew, title = 'Your projects', followupDays = 7, statusFilter, onStatusFilter, jobControls, archiveControls }: {
+export default function ProjectIndex({ bids, contractor, valueFor, isWorkingValue, valuesLoading = false, onNew, title = 'Your projects', followupDays = 7, statusFilter, onStatusFilter, jobControls, archiveControls }: {
   bids: Bid[]
   contractor: (id: string) => string | null
+  isWorkingValue?: (bid: Bid) => boolean
   valueFor: (bid: Bid) => number | null
   valuesLoading?: boolean
   onNew?: () => void
@@ -94,7 +95,7 @@ export default function ProjectIndex({ bids, contractor, valueFor, valuesLoading
             {visible.map(b => <tr key={b.id} className={showPreview && selected?.id === b.id ? 'construction-selected-row' : undefined}>
               <td data-label="Job number" className="construction-job-number">{b.job_number}</td>
               <td data-label="Project"><button className="construction-project-select" aria-label={`${showPreview && selected?.id === b.id ? 'Open details for' : 'Show overview for'} ${b.name}`} aria-pressed={showPreview && selected?.id === b.id} onClick={() => { if (showPreview && selected?.id === b.id) navigate(`/bids/${b.id}`); else { setSelectedId(b.id); setShowPreview(true) } }}><strong>{b.name}</strong></button></td>
-              <td data-label="Contractor">{contractor(b.id) ?? '—'}</td>{!jobControls && <td data-label="Due date"><span className={isOverdue(b) ? 'construction-overdue' : undefined}>{isOverdue(b) && 'Overdue · '}{b.due_at ? fmtDueDate(b.due_at) : 'Not set'}</span></td>}<td data-label="Status"><div className="flex items-center gap-3"><span>{jobControls ? b.completed_at ? 'Completed' : 'Active' : <StatusBadge status={b.status} />}</span></div></td>{seesMoney && <td data-label={jobControls ? 'Contract value' : 'Estimate total'} className="construction-money">{valueFor(b) == null ? valuesLoading ? 'Loading…' : '—' : fmtMoney(valueFor(b)!)}</td>}
+              <td data-label="Contractor">{contractor(b.id) ?? '—'}</td>{!jobControls && <td data-label="Due date"><span className={isOverdue(b) ? 'construction-overdue' : undefined}>{isOverdue(b) && 'Overdue · '}{b.due_at ? fmtDueDate(b.due_at) : 'Not set'}</span></td>}<td data-label="Status"><div className="flex items-center gap-3"><span>{jobControls ? b.completed_at ? 'Completed' : 'Active' : <StatusBadge status={b.status} />}</span></div></td>{seesMoney && <td data-label={jobControls ? 'Contract value' : 'Estimate total'} className="construction-money">{valueFor(b) == null ? valuesLoading ? 'Loading…' : '—' : <>{fmtMoney(valueFor(b)!)}{isWorkingValue?.(b) && <small className="block font-normal">Estimate</small>}</>}</td>}
               {jobControls?.onToggleComplete && <td data-label="" style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{jobControls?.onToggleComplete && <button className="index-secondary construction-complete-job" onClick={() => jobControls.onToggleComplete?.(b)}>{b.completed_at ? 'Reopen' : <><UiIcon name="check" /> Complete</>}</button>}</td>}
             </tr>)}
           </tbody></table>
@@ -110,7 +111,7 @@ export default function ProjectIndex({ bids, contractor, valueFor, valuesLoading
           <dl className="index-detail-grid"><div><dt>Project number</dt><dd>{selected.job_number}</dd></div><div><dt>Due</dt><dd>{selected.due_at ? fmtDueDate(selected.due_at) : 'Not set'}</dd></div><div><dt>Drawings</dt><dd>{selected.drawings_date ? fmtDueDate(selected.drawings_date) : 'Not set'}</dd></div><div><dt>Tax</dt><dd>{selected.tax_exempt ? 'Exempt' : 'Taxable'}</dd></div></dl>
           {!isOffice && seesMoney ? <ProjectEstimatePreview bid={selected} /> : <h3>Project overview</h3>}
           {selected.address && <div className="index-address"><p>{selected.address}</p><CopyAddress address={selected.address} /></div>}
-          {seesMoney && <div className="index-preview-total"><span>{jobControls ? 'Contract value' : 'Estimate total'}</span><strong className={valueFor(selected) == null ? 'index-recorded-empty' : undefined}>{valueFor(selected) == null ? valuesLoading ? 'Loading…' : 'Unavailable' : fmtMoney(valueFor(selected)!)}</strong></div>}
+          {seesMoney && <div className="index-preview-total"><span>{isWorkingValue?.(selected) ? 'Working estimate' : jobControls ? 'Contract value' : 'Estimate total'}</span><strong className={valueFor(selected) == null ? 'index-recorded-empty' : undefined}>{valueFor(selected) == null ? valuesLoading ? 'Loading…' : 'Unavailable' : fmtMoney(valueFor(selected)!)}</strong></div>}
 
           <div className="index-preview-links"><Link to={`/bids/${selected.id}`}>Details</Link><Link to={`/bids/${selected.id}/proposal`}>Proposal</Link>{!isOffice && <><Link to={`/bids/${selected.id}/order`}>Order sheet</Link><Link to={`/bids/${selected.id}/schedule`}>Schedule</Link></>}{(isAdmin || isOffice) && <Link to={`/bids/${selected.id}/actuals`}>Actuals</Link>}</div>
         </aside>}

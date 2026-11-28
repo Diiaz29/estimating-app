@@ -1,6 +1,7 @@
+import { useJobEstimateTotals } from '../lib/useJobEstimateTotals'
 import ProjectIndex from '../components/ProjectIndex'
 import ConfirmDialog from '../components/ConfirmDialog'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import type { Bid, Revision } from '../lib/types'
@@ -12,7 +13,7 @@ interface GcLink {
 }
 
 export default function Jobs() {
-  const { canManageBids: canEdit } = useAuth()
+  const { canManageBids: canEdit, seesMoney } = useAuth()
   const [jobs, setJobs] = useState<Bid[] | null>(null)
   const [gcLinks, setGcLinks] = useState<GcLink[]>([])
   const [revisions, setRevisions] = useState<Revision[]>([])
@@ -45,12 +46,13 @@ export default function Jobs() {
     await supabase!.from('bids').update({ completed_at }).eq('id', b.id)
   }
 
+  const latestRev = useMemo(() => new Map(revisions.map(r => [r.bid_id, Number(r.contract_amount)])), [revisions])
+  const draft = useJobEstimateTotals(jobs, latestRev, seesMoney)
+
   if (error)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
   if (!jobs) return <p className="text-sm text-slate-500">Loading…</p>
 
-  const latestRev = new Map<string, Revision>()
-  for (const r of revisions) latestRev.set(r.bid_id, r)
 
   const gcFor = (bidId: string) => {
     const links = gcLinks.filter((l) => l.bid_id === bidId && l.customer)
@@ -60,18 +62,20 @@ export default function Jobs() {
   }
   const valueFor = (b: Bid) => {
     const rev = latestRev.get(b.id)
-    return rev ? Number(rev.contract_amount) : b.bid_value == null ? null : Number(b.bid_value)
+    return rev ?? (b.bid_value == null ? null : Number(b.bid_value))
   }
   const activeJobs = jobs.filter((b) => !b.completed_at)
   const totalValue = activeJobs.reduce((s, b) => s + (valueFor(b) ?? 0), 0)
 
   return (
     <div className="zaid-page zaid-jobs space-y-4">
+      {draft.error && <p role="status">Working estimates are unavailable. Refresh to retry.</p>}
       <ProjectIndex
         title="Jobs"
         bids={jobs}
         contractor={gcFor}
-        valueFor={valueFor}
+        valueFor={b => valueFor(b) ?? draft.totals.get(b.id) ?? null}
+        isWorkingValue={b => valueFor(b) == null && draft.totals.has(b.id)}
         jobControls={{
           showCompleted,
           onShowCompleted: setShowCompleted,

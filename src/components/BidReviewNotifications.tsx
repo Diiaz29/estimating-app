@@ -5,7 +5,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { profileName } from '../lib/profileName'
-import { estimatorAttentionCount, needsAdminReview, reviewAttentionCount, reviewBelongsTo, reviewStageLabel, type ReviewQueueItem } from '../lib/bidReview'
+import { canReviewEstimate, estimatorAttentionCount, needsAdminReview, reviewAttentionCount, reviewBelongsTo, reviewStageLabel, type ReviewQueueItem } from '../lib/bidReview'
 import { fmtMoney } from '../lib/format'
 import { ReviewNotifications, useReviewNotifications } from '../lib/reviewNotificationsContext'
 
@@ -23,7 +23,7 @@ export function BidReviewNotificationsProvider({ children }: { children: ReactNo
     if (!canEdit) { setItems([]); setLoading(false); setError(null); return }
     try {
       const [archives, dismissed] = await Promise.all([loadBidArchives(), isAdmin && currentUserId ? loadReviewDismissals(currentUserId) : Promise.resolve(new Set<string>())])
-      const { data, error: loadError } = await supabase!.from('bid_reviews').select('*, bid:bids(id,job_number,name,status,assignment:bid_estimator_assignments(estimator_id)), submitter:profiles!bid_reviews_submitted_by_fkey(first_name,last_name,email), revision:revisions(rev_number,contract_amount)').order('submitted_at')
+      const { data, error: loadError } = await supabase!.from('bid_reviews').select('*, bid:bids(id,job_number,name,status,completed_at,assignment:bid_estimator_assignments(estimator_id)), submitter:profiles!bid_reviews_submitted_by_fkey(first_name,last_name,email), revision:revisions(rev_number,contract_amount)').order('submitted_at')
       if (request.current !== current) return
       setLoading(false)
       setError(loadError ? 'Review notifications are unavailable. Please retry.' : null)
@@ -61,7 +61,7 @@ export function BidReviewQueue({ items, admin, userId }: { items: ReviewQueueIte
     catch (error) { setDismissError(error instanceof Error ? error.message : 'Could not update the notification. Please retry.') }
     finally { setBusy(false) }
   }
-  const active = items.filter(r => r.bid && !['won', 'lost'].includes(r.bid.status) && (admin ? needsAdminReview(r) : reviewBelongsTo(r, userId)))
+  const active = items.filter(r => r.bid && canReviewEstimate(r.bid) && (admin ? needsAdminReview(r) : reviewBelongsTo(r, userId)))
   return <section id="bid-review-queue" className="bid-review-queue" aria-label={admin ? 'Bids needing your attention' : 'Your bids'}>
     <div className="review-queue-heading"><h2>{admin ? 'Needs your attention' : 'Your bids'}</h2><span className="review-count">{active.length}</span></div>
     {dismissError && <p className="review-queue-empty" role="alert">{dismissError}</p>}
