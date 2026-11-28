@@ -55,6 +55,7 @@ function PersonalTimeClock() {
   const [savedMessage, setSavedMessage] = useState('')
   const personName = (entry: Pick<TimeEntry, 'worker' | 'created_by' | 'shop_worker_id'>) => timeEntryName(entry, people)
   const seesEveryone = canSchedule || isOffice
+  const canCorrectTime = isAdmin || isOffice
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [reportLoading, setReportLoading] = useState(true)
@@ -193,7 +194,7 @@ function PersonalTimeClock() {
 
   async function saveEdit(e: FormEvent) {
     e.preventDefault()
-    if (!isAdmin || !editing || editBusy) return
+    if (!canCorrectTime || !editing || editBusy) return
     if (!editing.bid_id || !editing.work_date || !Number.isFinite(Number(editing.hours)) || Number(editing.hours) <= 0 || Number(editing.hours) > 24) {
       setEditError('Choose a job and date, and enter hours greater than 0 and no more than 24.')
       return
@@ -253,7 +254,7 @@ function PersonalTimeClock() {
       </div>
 
       <div className={`construction-time-workspace ${seesEveryone ? '' : 'construction-time-personal'}`}>
-      {isAdmin && editing && <form onSubmit={saveEdit} className="construction-time-editor print:hidden">
+      {canCorrectTime && editing && <form onSubmit={saveEdit} className="construction-time-editor print:hidden">
         <h2>Edit time for {personName(editing)}</h2>
         <fieldset disabled={editBusy} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label>Job<select className="input" value={editing.bid_id} onChange={e => setEditing({ ...editing, bid_id: e.target.value })}>{allBids.map(j => <option key={j.id} value={j.id}>{j.job_number} — {j.name}</option>)}</select></label>
@@ -355,7 +356,8 @@ function PersonalTimeClock() {
                 </span>
                 {t.note && <span className="hidden min-w-0 truncate text-xs text-slate-500 sm:block">{t.note}</span>}
                 <span className="ml-auto font-semibold tabular-nums">{Number(t.hours).toFixed(1)} hrs</span>
-                {isAdmin && <><button className="index-secondary" disabled={deleteBusy} onClick={() => edit(t)}>Edit</button><button aria-label="Delete time entry" disabled={deleteBusy} onClick={() => setDeleting(t)} className="index-secondary">Delete</button></>}
+                {canCorrectTime && <button className="index-secondary" disabled={deleteBusy} onClick={() => edit(t)}>Edit</button>}
+                {isAdmin && <button aria-label="Delete time entry" disabled={deleteBusy} onClick={() => setDeleting(t)} className="index-secondary">Delete</button>}
               </div>
             ))}
           </div>
@@ -486,7 +488,7 @@ function PersonalTimeClock() {
               </div>
               <div className="construction-table-scroll">
                 <table className="responsive-record-table construction-register-table construction-time-table">
-                  <thead><tr><th>Day</th><th>Person</th><th>Job</th><th>Category</th><th>Notes</th><th>Hours</th>{isAdmin && <th>Actions</th>}</tr></thead>
+                  <thead><tr><th>Day</th><th>Person</th><th>Job</th><th>Category</th><th>Notes</th><th>Hours</th>{canCorrectTime && <th>Actions</th>}</tr></thead>
                   <tbody>
                     {filtered.map((t) => (
                       <tr key={t.id}>
@@ -496,10 +498,10 @@ function PersonalTimeClock() {
                         <td data-label="Category">{kindLabel(t.kind)}{t.night ? ' night' : ''}</td>
                         <td data-label="Notes">{t.note || '—'}</td>
                         <td data-label="Hours" className="construction-money">{Number(t.hours).toFixed(1)}</td>
-                        {isAdmin && <td data-label="Actions"><div className="flex justify-end gap-2"><button className="index-secondary" disabled={deleteBusy} onClick={() => edit(t)}>Edit</button><button className="index-secondary" disabled={deleteBusy} aria-label={`Delete time entry for ${personName(t)} on ${fmtDay(t.work_date)}`} onClick={() => setDeleting(t)}>Delete</button></div></td>}
+                        {canCorrectTime && <td data-label="Actions"><div className="flex justify-end gap-2"><button className="index-secondary" disabled={deleteBusy} onClick={() => edit(t)}>Edit</button>{isAdmin && <button className="index-secondary" disabled={deleteBusy} aria-label={`Delete time entry for ${personName(t)} on ${fmtDay(t.work_date)}`} onClick={() => setDeleting(t)}>Delete</button>}</div></td>}
                       </tr>
                     ))}
-                    {filtered.length === 0 && <tr><td colSpan={isAdmin ? 7 : 6} className="construction-time-table-empty">No hours logged in this range.</td></tr>}
+                    {filtered.length === 0 && <tr><td colSpan={canCorrectTime ? 7 : 6} className="construction-time-table-empty">No hours logged in this range.</td></tr>}
                   </tbody>
                 </table>
               </div>
