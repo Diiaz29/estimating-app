@@ -35,6 +35,18 @@ const fmtDay = (iso: string) =>
 
 const isoDaysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10)
 
+async function loadSelfLoggedTime(email: string) {
+  const personalEntries = () => supabase!.from('time_entries').select('*')
+    .eq('created_by', email)
+    .is('shop_worker_id', null)
+    .order('work_date', { ascending: false })
+    .limit(30)
+
+  const result = await personalEntries().is('logged_for_profile_id', null)
+  // Older databases have only self-logged entries and shared shop workers.
+  return result.error?.code === '42703' ? personalEntries() : result
+}
+
 /** Shop time clock: pick the job you worked on, log the hours.
  *  Office/PM/admin also get a printable team time report. */
 export default function TimeClock() {
@@ -92,12 +104,7 @@ function PersonalTimeClock() {
       const [jobRes, allRes, mineRes, peopleRes, workersRes, delegatedRes] = await Promise.all([
         supabase!.from('bids').select('*').eq('status', 'won').is('completed_at', null).order('job_number'),
         supabase!.from('bids').select('id, job_number, name'),
-        supabase!
-          .from('time_entries')
-          .select('*')
-          .eq('created_by', session?.user.email ?? '')
-          .order('work_date', { ascending: false })
-          .limit(30),
+        loadSelfLoggedTime(session?.user.email ?? ''),
         supabase!.from('profiles').select('id, email, first_name, last_name, role').order('first_name').order('last_name').order('email'),
         canManageTimeEntries ? supabase!.from('shop_workers').select('*').eq('active', true).order('first_name').order('last_name') : Promise.resolve({ data: [], error: null }),
         supabase!.from('time_entries').select('*').eq('logged_for_profile_id', session?.user.id ?? '').order('work_date', { ascending: false }).limit(30),

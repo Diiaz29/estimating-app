@@ -55,6 +55,14 @@ assert.deepEqual(added, [
   {worker:'Jorge Worker',created_by:'office6@test.invalid',logged_for_profile_id:null,shop_worker_id:id(11)},
   {worker:'pm7@test.invalid',created_by:'office6@test.invalid',logged_for_profile_id:id(7),shop_worker_id:null},
 ])
+const personalRows = (email, profileId) => db.query(
+  'select id from time_entries where (created_by=$1 and shop_worker_id is null and logged_for_profile_id is null) or logged_for_profile_id=$2',
+  [email, profileId],
+)
+assert.deepEqual((await personalRows('office6@test.invalid', id(6))).rows, [])
+await login(7)
+assert.deepEqual((await personalRows('pm7@test.invalid', id(7))).rows, [{id:forPm}])
+await login(6)
 await assert.rejects(logFor(13,true),/valid team member/)
 await assert.rejects(logFor(1,false),/valid team member/)
 await assert.rejects(logFor(7,false,7.5,23),/active job/)
