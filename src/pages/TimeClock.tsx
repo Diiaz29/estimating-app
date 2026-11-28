@@ -1,3 +1,5 @@
+import { timeWeek } from '../lib/timeWeek'
+import { toDay } from '../lib/schedule'
 import LoadError from '../components/LoadError'
 import { requireLoaded, errorMessage } from '../lib/loadResults'
 import { profileName } from '../lib/profileName'
@@ -32,8 +34,6 @@ const kindLabel = timeCategoryLabel
 
 const fmtDay = (iso: string) =>
   new Date(`${iso}T12:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
-
-const isoDaysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10)
 
 async function loadSelfLoggedTime(email: string) {
   const personalEntries = () => supabase!.from('time_entries').select('*')
@@ -85,9 +85,7 @@ function PersonalTimeClock() {
   const [night, setNight] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // report range — defaults to the last 7 days
-  const [repFrom, setRepFrom] = useState(() => isoDaysAgo(6))
-  const [repTo, setRepTo] = useState(() => new Date().toISOString().slice(0, 10))
+  const [{ start: repFrom, end: repTo }, setReportRange] = useState(() => timeWeek(toDay(new Date())))
   const [report, setReport] = useState<TimeEntry[]>([])
   // empty selection = show everyone / all jobs
   const [pickedWorkers, setPickedWorkers] = useState<string[]>([])
@@ -413,11 +411,11 @@ function PersonalTimeClock() {
             <div className="construction-time-range">
               <label className="block">
                 <span className="font-mono text-[10px] uppercase tracking-widest text-slate-500">From</span>
-                <input type="date" value={repFrom} onChange={(e) => setRepFrom(e.target.value)} className="input mt-0.5 py-1.5" />
+                <input type="date" value={repFrom} onChange={(e) => setReportRange({ start: e.target.value, end: repTo })} className="input mt-0.5 py-1.5" />
               </label>
               <label className="block">
                 <span className="font-mono text-[10px] uppercase tracking-widest text-slate-500">To</span>
-                <input type="date" value={repTo} onChange={(e) => setRepTo(e.target.value)} className="input mt-0.5 py-1.5" />
+                <input type="date" value={repTo} onChange={(e) => setReportRange({ start: repFrom, end: e.target.value })} className="input mt-0.5 py-1.5" />
               </label>
             </div>
 
