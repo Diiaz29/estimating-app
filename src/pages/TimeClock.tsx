@@ -25,6 +25,7 @@ interface TimeEntry {
   night: boolean
   created_by: string | null
   shop_worker_id?: string | null
+  logged_for_profile_id?: string | null
 }
 
 const kindLabel = timeCategoryLabel
@@ -49,11 +50,11 @@ function PersonalTimeClock() {
   const [deleting, setDeleting] = useState<TimeEntry | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const worker = profile ? profileName(profile) : session?.user.email ?? 'unknown'
-  const [people, setPeople] = useState<Pick<Profile, 'email' | 'first_name' | 'last_name'>[]>([])
+  const [people, setPeople] = useState<Pick<Profile, 'id' | 'email' | 'first_name' | 'last_name' | 'role'>[]>([])
   const [shopWorkers, setShopWorkers] = useState<ShopWorker[]>([])
   const [logWorkerId, setLogWorkerId] = useState('')
   const [savedMessage, setSavedMessage] = useState('')
-  const personName = (entry: Pick<TimeEntry, 'worker' | 'created_by' | 'shop_worker_id'>) => timeEntryName(entry, people)
+  const personName = (entry: Pick<TimeEntry, 'worker' | 'created_by' | 'shop_worker_id' | 'logged_for_profile_id'>) => timeEntryName(entry, people)
   const seesEveryone = canSchedule || isOffice
   const canManageTimeEntries = isAdmin || isOffice
   const [loading, setLoading] = useState(true)
@@ -88,7 +89,7 @@ function PersonalTimeClock() {
     setLoading(true)
     setLoadError(null)
     try {
-      const [jobRes, allRes, mineRes, peopleRes, workersRes] = await Promise.all([
+      const [jobRes, allRes, mineRes, peopleRes, workersRes, delegatedRes] = await Promise.all([
         supabase!.from('bids').select('*').eq('status', 'won').is('completed_at', null).order('job_number'),
         supabase!.from('bids').select('id, job_number, name'),
         supabase!
@@ -97,10 +98,11 @@ function PersonalTimeClock() {
           .eq('created_by', session?.user.email ?? '')
           .order('work_date', { ascending: false })
           .limit(30),
-        supabase!.from('profiles').select('email, first_name, last_name'),
-        isAdmin ? supabase!.from('shop_workers').select('*').eq('active', true).order('first_name').order('last_name') : Promise.resolve({ data: [], error: null }),
+        supabase!.from('profiles').select('id, email, first_name, last_name, role').order('first_name').order('last_name').order('email'),
+        canManageTimeEntries ? supabase!.from('shop_workers').select('*').eq('active', true).order('first_name').order('last_name') : Promise.resolve({ data: [], error: null }),
+        supabase!.from('time_entries').select('*').eq('logged_for_profile_id', session?.user.id ?? '').order('work_date', { ascending: false }).limit(30),
       ])
-      requireLoaded({ jobs: jobRes, projects: allRes, time: mineRes, people: peopleRes, workers: workersRes })
+      requireLoaded({ jobs: jobRes, projects: allRes, time: mineRes, delegated: delegatedRes.error?.code === '42703' ? { error: null } : delegatedRes, people: peopleRes, workers: workersRes })
       setPeople(peopleRes.data ?? [])
       setShopWorkers(workersRes.data ?? [])
       {
@@ -109,7 +111,9 @@ function PersonalTimeClock() {
         setJobId((cur) => cur || rows[0]?.id || '')
       }
       if (allRes.data) setAllBids(allRes.data as Pick<Bid, 'id' | 'job_number' | 'name'>[])
-      if (mineRes.data) setMine(mineRes.data as TimeEntry[])
+      const recent = [...(mineRes.data ?? []), ...(delegatedRes.data ?? [])] as TimeEntry[]
+      setMine([...new Map(recent.map(entry => [entry.id, entry])).values()]
+        .sort((a, b) => b.work_date.localeCompare(a.work_date)).slice(0, 30))
       const { data: co } = await supabase!.from('text_settings').select('key, value').eq('group_name', 'Company')
       if (co) setCompany(Object.fromEntries((co as { key: string; value: string }[]).map((t) => [t.key, t.value])))
     } catch (e) { setLoadError(errorMessage(e)) } finally { setLoading(false) }
@@ -118,7 +122,7 @@ function PersonalTimeClock() {
   useEffect(() => {
     void load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [canManageTimeEntries, session?.user.id])
 
   useEffect(() => {
     if (!seesEveryone) return
@@ -143,13 +147,23 @@ function PersonalTimeClock() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     if (!jobId || !hours || busy) return
-    const selectedWorker = isAdmin && logWorkerId ? shopWorkers.find(w => w.id === logWorkerId) : null
-    if (isAdmin && logWorkerId && !selectedWorker) { setError('Choose an active Shop worker.'); return }
-    const loggedName = selectedWorker ? `${selectedWorker.first_name} ${selectedWorker.last_name}` : worker
+    const isShopWorker = logWorkerId.startsWith('shop:')
+    const recipientId = canManageTimeEntries && logWorkerId ? logWorkerId.split(':')[1] : undefined
+    const selectedWorker = isShopWorker ? shopWorkers.find(w => w.id === recipientId) : undefined
+    const selectedProfile = !isShopWorker ? people.find(p => p.id === recipientId && p.role !== 'shop') : undefined
+    if (recipientId && !selectedWorker && !selectedProfile) { setError('Choose a team member.'); return }
+    const loggedName = selectedWorker
+      ? selectedWorker.first_name + ' ' + selectedWorker.last_name
+      : selectedProfile ? profileName(selectedProfile) : worker
     setBusy(true)
     setError(null)
     setSavedMessage('')
-    const { error } = await supabase!.from('time_entries').insert({
+    const { error } = recipientId && !(isAdmin && isShopWorker)
+      ? await supabase!.rpc('log_team_time', {
+        p_person_id: recipientId, p_is_shop_worker: isShopWorker, p_bid_id: jobId,
+        p_work_date: date, p_hours: Number(hours), p_note: note.trim() || null, p_kind: kind, p_night: night,
+      })
+      : await supabase!.from('time_entries').insert({
       bid_id: jobId,
       worker: loggedName,
       shop_worker_id: selectedWorker?.id ?? null,
@@ -161,10 +175,11 @@ function PersonalTimeClock() {
       created_by: session?.user.email ?? null,
     })
     setBusy(false)
-    if (error) setError(selectedWorker && error.code === '42501' ? 'Logging for Shop workers needs the pending database update. Your entry has not been saved.' : error.message)
+    if (error) setError(recipientId && error.code === 'PGRST202' ? 'Logging for another person needs the pending database update.' : error.message)
     else {
       setSavedMessage(`Time logged for ${loggedName}.`)
       setReportReload(n => n + 1)
+      setLogWorkerId('')
       setHours('')
       setNote('')
       setNight(false)
@@ -248,7 +263,7 @@ function PersonalTimeClock() {
         <div>
         <h1 className="text-lg font-semibold tracking-tight">Time</h1>
         <p className="mt-0.5 text-sm text-slate-500">
-          {isAdmin ? 'Log time for yourself or select a Shop worker below.' : <>Log your hours against the job you worked on. Logging as <span className="font-semibold">{worker}</span>.</>}
+          {canManageTimeEntries ? 'Log time for yourself or another team member.' : <>Log your hours against the job you worked on. Logging as <span className="font-semibold">{worker}</span>.</>}
         </p>
         </div>
       </div>
@@ -275,11 +290,16 @@ function PersonalTimeClock() {
         </p>
       ) : (
         <form onSubmit={handleSubmit} className="construction-time-form space-y-3 print:hidden">
-          {isAdmin && <label className="block">
+          {canManageTimeEntries && <label className="block">
             <span className="font-mono text-[11px] uppercase tracking-widest text-slate-500">Person</span>
             <select className="input" value={logWorkerId} onChange={e => { setLogWorkerId(e.target.value); setSavedMessage(''); setError(null) }}>
               <option value="">{worker} (me)</option>
-              {shopWorkers.map(w => <option key={w.id} value={w.id}>{w.first_name} {w.last_name}</option>)}
+              <optgroup label="Team accounts">
+                {people.filter(p => p.id !== session?.user.id && p.role !== 'shop').map(p => <option key={p.id} value={'profile:' + p.id}>{profileName(p)}</option>)}
+              </optgroup>
+              {shopWorkers.length > 0 && <optgroup label="Shop workers">
+                {shopWorkers.map(w => <option key={w.id} value={'shop:' + w.id}>{w.first_name} {w.last_name}</option>)}
+              </optgroup>}
             </select>
           </label>}
           <label className="block">
@@ -349,7 +369,7 @@ function PersonalTimeClock() {
             {mine.map((t, i) => (
               <div key={t.id} className={`flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2 text-sm ${i > 0 ? 'border-t border-slate-100' : ''}`}>
                 <span className="w-24 font-mono text-xs text-slate-500">{fmtDay(t.work_date)}</span>
-                {t.shop_worker_id && <span className="font-medium">{personName(t)}</span>}
+                {(t.shop_worker_id || t.logged_for_profile_id) && <span className="font-medium">{personName(t)}</span>}
                 <span className="min-w-0 flex-1 basis-40 truncate font-medium">{jobName(t.bid_id)}</span>
                 <span className="rounded border border-slate-200 px-1 font-mono text-[9px] uppercase text-slate-400">
                   {kindLabel(t.kind)}{t.night ? ' night' : ''}

@@ -43,5 +43,27 @@ assert.equal((await db.query('delete from time_entries returning id')).rows.leng
 for (const n of [0,2,3,4,5,6,7]) { await login(n); await assert.rejects(()=>save()); checks++ }
 await db.exec('reset role; set role anon;')
 await assert.rejects(()=>save(),/permission denied/);checks++
+await db.exec('reset role; alter table profiles add column first_name text; alter table profiles add column last_name text; alter table shop_workers enable row level security; grant select on shop_workers to authenticated;')
+await db.exec(await readFile(new URL('../supabase/migrations/20261128055414_office_log_team_time.sql', import.meta.url), 'utf8'))
+const logFor = (person, shop, hours=7.5, job=21) => db.query("select public.log_team_time($1,$2,$3,'2026-11-26',$4,' note ','shop',false) as id",[id(person),shop,id(job),hours])
+await login(6)
+assert.equal((await db.query('select count(*)::int as count from shop_workers')).rows[0].count,2)
+const forPm = (await logFor(7,false)).rows[0].id
+const forShop = (await logFor(11,true)).rows[0].id
+const added = (await db.query('select worker,created_by,logged_for_profile_id,shop_worker_id from time_entries where id in ($1,$2) order by worker', [forPm, forShop])).rows
+assert.deepEqual(added, [
+  {worker:'Jorge Worker',created_by:'office6@test.invalid',logged_for_profile_id:null,shop_worker_id:id(11)},
+  {worker:'pm7@test.invalid',created_by:'office6@test.invalid',logged_for_profile_id:id(7),shop_worker_id:null},
+])
+await assert.rejects(logFor(13,true),/valid team member/)
+await assert.rejects(logFor(1,false),/valid team member/)
+await assert.rejects(logFor(7,false,7.5,23),/active job/)
+await assert.rejects(logFor(7,false,25),/valid date/)
+await assert.rejects(db.query('insert into time_entries(logged_for_profile_id) values($1)',[id(7)]),/row-level security/)
+await login(3); await logFor(7,false)
+for (const n of [0,1,4,5,7]) { await login(n); await assert.rejects(logFor(11,true),/Only office staff and admins/) }
+await db.exec('reset role; set role anon;')
+await assert.rejects(logFor(11,true),/permission denied/)
+console.log('Office and admin delegation, both recipient types, attribution and role restrictions passed.')
 console.log(`Shop manual time checks passed: ${checks}. Isolated fixtures only.`)
 await db.close()
