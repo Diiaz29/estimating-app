@@ -157,15 +157,17 @@ export default function Assemblies() {
         return first.localeCompare(second)
       })
     }
-    return [...map.entries()].sort(([a], [b]) => a.localeCompare(b))
-  }, [assemblies, savedCategories, previewAssemblies])
+    return [...map.entries()]
+      .map(([name, items]) => {
+        const prefix = categoryNumbers.get(name) ?? series.find(row => row.category === name)?.prefix
+        return [name, items, prefix] as const
+      })
+      .sort(([a, , aPrefix], [b, , bPrefix]) => Number(aPrefix ?? Infinity) - Number(bPrefix ?? Infinity) || a.localeCompare(b))
+  }, [assemblies, savedCategories, previewAssemblies, series])
 
-  const sidebarCategories = grouped
-    .map(([name, items]) => {
-      const prefix = categoryNumbers.get(name) ?? series.find(row => row.category === name)?.prefix
-      return { name, count: items.length, number: prefix?.padStart(3, '0') }
-    })
-    .sort((a, b) => Number(a.number ?? Infinity) - Number(b.number ?? Infinity) || a.name.localeCompare(b.name))
+  const sidebarCategories = grouped.map(([name, items, prefix]) => ({
+    name, count: items.length, number: prefix?.padStart(3, '0'),
+  }))
 
   const selectedCategory = grouped.some(([category]) => category === categoryFilter) ? categoryFilter : null
   const visibleGroups = grouped
