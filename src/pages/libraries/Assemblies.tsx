@@ -161,7 +161,10 @@ export default function Assemblies() {
   }, [assemblies, savedCategories, previewAssemblies])
 
   const sidebarCategories = grouped
-    .map(([name, items]) => ({ name, count: items.length, number: categoryNumbers.get(name) ?? series.find(row => row.category === name)?.prefix }))
+    .map(([name, items]) => {
+      const prefix = categoryNumbers.get(name) ?? series.find(row => row.category === name)?.prefix
+      return { name, count: items.length, number: prefix?.padStart(3, '0') }
+    })
     .sort((a, b) => Number(a.number ?? Infinity) - Number(b.number ?? Infinity) || a.name.localeCompare(b.name))
 
   const selectedCategory = grouped.some(([category]) => category === categoryFilter) ? categoryFilter : null
