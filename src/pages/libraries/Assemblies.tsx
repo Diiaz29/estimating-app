@@ -1,4 +1,4 @@
-import { assemblyCategory, assemblyProductNumber, matchesAssembly } from '../../lib/assemblySearch'
+import { assemblyCategory, assemblyProductNumber, formatAssemblyNumber, matchesAssembly } from '../../lib/assemblySearch'
 import { nextAssemblyNumber, previewAssemblyNumberSeries, type AssemblyNumberSeries } from '../../lib/assemblyNumberSeries'
 import LibraryCategories from '../../components/LibraryCategories'
 import Modal from '../../components/Modal'
@@ -203,7 +203,7 @@ export default function Assemblies() {
       )}
 
       {savedNumber && <p role="status" className="mt-3 text-sm text-slate-500">
-        {numberingPreview ? 'Preview assembly added as' : 'Assembly added as'} {savedNumber}.
+        {numberingPreview ? 'Preview assembly added as' : 'Assembly added as'} {formatAssemblyNumber(savedNumber)}.
       </p>}
 
       <div className="library-workspace">
@@ -406,7 +406,7 @@ function AddAssemblyForm({
                 <select className="input" value={subcategory} required disabled={busy}
                   onChange={event => { setSubcategory(event.target.value); setError(null) }}>
                   <option value="">Choose a subcategory</option>
-                  {categorySeries.map(row => <option key={row.prefix} value={row.prefix}>{row.prefix} · {row.subcategory}</option>)}
+                  {categorySeries.map(row => <option key={row.prefix} value={row.prefix}>{row.prefix.padStart(3, '0')} · {row.subcategory}</option>)}
                 </select>
               </label>
             )}
@@ -431,7 +431,7 @@ function AddAssemblyForm({
               </div>
             </div>
           </div>
-          {nextNumber && <p role="status" className="text-sm text-slate-500">Next product number <strong className="font-mono">{nextNumber}</strong></p>}
+          {nextNumber && <p role="status" className="text-sm text-slate-500">Next product number <strong className="font-mono">{formatAssemblyNumber(nextNumber)}</strong></p>}
           {!categorySeries.length && <p role="status" className="text-sm text-slate-500">Product numbering is unavailable for this category.</p>}
           {selectedSeries && !nextNumber && <p role="status" className="text-sm text-slate-500">This product number sequence is full.</p>}
           {preview && <p className="text-xs text-slate-500">Preview assemblies disappear when you refresh the page.</p>}
@@ -462,8 +462,9 @@ function AddAssemblyCategoryForm({ existing, available, series, preview, onClose
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const validPrefix = /^(8[0-9]|9[0-9]|[1-9][0-9]{2})$/.test(prefix)
-  const prefixInUse = series.some(row => row.prefix === prefix)
+  const normalizedPrefix = prefix.replace(/^0(?=[0-9]{2}$)/, '')
+  const validPrefix = /^(8[0-9]|9[0-9]|[1-9][0-9]{2})$/.test(normalizedPrefix)
+  const prefixInUse = series.some(row => row.prefix === normalizedPrefix)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -474,12 +475,12 @@ function AddAssemblyCategoryForm({ existing, available, series, preview, onClose
       return
     }
     if (preview) {
-      onCreated(trimmed, prefix)
+      onCreated(trimmed, normalizedPrefix)
       return
     }
     setBusy(true)
     setError(null)
-    const result = await supabase!.from('assembly_categories').insert({ name: trimmed, prefix })
+    const result = await supabase!.from('assembly_categories').insert({ name: trimmed, prefix: normalizedPrefix })
     setBusy(false)
     if (result.error) {
       if (result.error.code === '23505') {
@@ -489,7 +490,7 @@ function AddAssemblyCategoryForm({ existing, available, series, preview, onClose
       } else setError(result.error.message)
       return
     }
-    onCreated(trimmed, prefix)
+    onCreated(trimmed, normalizedPrefix)
   }
 
   return (
@@ -508,8 +509,8 @@ function AddAssemblyCategoryForm({ existing, available, series, preview, onClose
         </label>
         <p id="assembly-prefix-help" className="text-sm text-slate-500">
           {prefixInUse ? 'This prefix is already in use.'
-            : validPrefix ? `The first assembly will be ${prefix}-001.`
-              : 'Choose an unused number from 80 to 999. Prefixes 10 to 79 are reserved for standard categories.'}
+            : validPrefix ? `The first assembly will be ${formatAssemblyNumber(normalizedPrefix + '-001')}.`
+              : 'Choose an unused prefix from 080 to 999. Prefixes 010 to 079 are reserved for standard categories.'}
         </p>
         {preview && <p className="text-xs text-slate-500">Preview categories disappear when you refresh.</p>}
         {!available && <p role="status" className="text-sm text-slate-500">Category saving will be available after the database update.</p>}

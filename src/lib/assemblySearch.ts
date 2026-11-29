@@ -10,8 +10,13 @@ const previewAssignments = import.meta.env.DEV
     ))
   : undefined
 
+export function formatAssemblyNumber(number: string) {
+  return number.replace(/^\d{2}(?=-)/, prefix => '0' + prefix)
+}
+
 export function assemblyProductNumber(assembly: Assembly) {
-  return assembly.product_number ?? (assembly.active ? previewAssignments?.get(assembly.id)?.number : undefined)
+  const number = assembly.product_number ?? (assembly.active ? previewAssignments?.get(assembly.id)?.number : undefined)
+  return number ? formatAssemblyNumber(number) : undefined
 }
 
 export function assemblyCategory(assembly: Assembly) {
