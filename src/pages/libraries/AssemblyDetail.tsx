@@ -21,6 +21,7 @@ export default function AssemblyDetail() {
   const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [removeError, setRemoveError] = useState<string | null>(null)
 
   async function load() {
     const [asmRes, bomRes, matRes] = await Promise.all([
@@ -91,7 +92,16 @@ export default function AssemblyDetail() {
   }
 
   async function removeAssembly() {
-    await supabase!.from('assemblies').update({ active: false }).eq('id', assembly!.id)
+    if (!assembly || busy) return
+    setBusy(true)
+    setRemoveError(null)
+    const { error } = await supabase!.rpc('remove_library_assembly', { p_assembly_id: assembly.id })
+    setBusy(false)
+    setConfirmDelete(false)
+    if (error) {
+      setRemoveError(error.code === 'PGRST202' ? 'Assembly removal will be available after the database update.' : error.message)
+      return
+    }
     navigate('/libraries/assemblies')
   }
 
@@ -290,7 +300,8 @@ export default function AssemblyDetail() {
 
       {canEdit && (
         <div className="border-t border-slate-200 pt-4">
-          <button onClick={() => setConfirmDelete(true)} className="text-xs text-red-500 hover:text-red-700 hover:underline">
+          {removeError && <p role="alert" className="mb-3 text-sm text-red-700">{removeError}</p>}
+          <button disabled={busy} onClick={() => setConfirmDelete(true)} className="text-xs text-red-500 hover:text-red-700 hover:underline">
             Remove this assembly
           </button>
         </div>
@@ -299,7 +310,7 @@ export default function AssemblyDetail() {
       {confirmDelete && (
         <ConfirmDialog
           title="Remove assembly"
-          message={`Remove ${assembly.name} from the library? Past estimates keep their numbers; it just disappears from pick lists.`}
+          message={`Remove ${assembly.name} from the library? If it has been used in a bid, it will be archived. Otherwise it will be deleted and its number can be reused.`}
           confirmLabel="Remove"
           onConfirm={() => void removeAssembly()}
           onCancel={() => setConfirmDelete(false)}
