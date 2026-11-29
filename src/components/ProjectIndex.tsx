@@ -7,6 +7,10 @@ import StatusBadge from './StatusBadge'
 import ProjectEstimatePreview from './ProjectEstimatePreview'
 import UiIcon from './UiIcon'
 
+function matchesBidStatus(bid: Bid, status: BidStatus | null) {
+  return status === null ? bid.status !== 'won' && bid.status !== 'lost' : bid.status === status
+}
+
 export default function ProjectIndex({ bids, contractor, valueFor, isWorkingValue, valuesLoading = false, onNew, title = 'Your projects', followupDays = 7, statusFilter, onStatusFilter, jobControls, archiveControls }: {
   bids: Bid[]
   contractor: (id: string) => string | null
@@ -45,13 +49,12 @@ export default function ProjectIndex({ bids, contractor, valueFor, isWorkingValu
     `${b.name} ${b.job_number} ${contractor(b.id) ?? ''}`.toLowerCase().includes(query.trim().toLowerCase()) &&
     b.job_number.toLowerCase().includes(jobNumber.trim().toLowerCase()) &&
     (!contractorFilter || (contractorFilter === '__unassigned__' ? !contractor(b.id) : contractor(b.id) === contractorFilter))
-  const visible = bids.filter(b => (archiveControls?.showArchived ? true : jobControls ? !!b.completed_at === jobControls.showCompleted : statusFilter !== undefined ? statusFilter ? b.status === statusFilter : b.status !== 'won' : matches(b, filter)) && matchesDetails(b))
+  const visible = bids.filter(b => (archiveControls?.showArchived ? true : jobControls ? !!b.completed_at === jobControls.showCompleted : statusFilter !== undefined ? matchesBidStatus(b, statusFilter) : matches(b, filter)) && matchesDetails(b))
   const hasDetailFilters = !!(query || jobNumber || contractorFilter)
   function clearDetailFilters() { setQuery(''); setJobNumber(''); setContractorFilter('') }
   if (!jobControls && (statusFilter === null || statusFilter === 'received' || statusFilter === 'working' || (statusFilter === undefined && filter === 'bids'))) {
     visible.sort((a, b) => !a.due_at ? !b.due_at ? 0 : 1 : !b.due_at ? -1 : new Date(a.due_at).getTime() - new Date(b.due_at).getTime())
   }
-  if (!sort && statusFilter === null) visible.sort((a, b) => Number(a.status === 'lost') - Number(b.status === 'lost'))
   if (sort) visible.sort((a, b) => {
     const first = sort.key === 'name' ? a.name : sort.key === 'number' ? a.job_number : sort.key === 'contractor' ? contractor(a.id) ?? '' : sort.key === 'due' ? a.due_at ?? '9999' : a.status
     const second = sort.key === 'name' ? b.name : sort.key === 'number' ? b.job_number : sort.key === 'contractor' ? contractor(b.id) ?? '' : sort.key === 'due' ? b.due_at ?? '9999' : b.status
@@ -72,7 +75,7 @@ export default function ProjectIndex({ bids, contractor, valueFor, isWorkingValu
         <div className="project-index-column">
           <div className="project-index-tools">
             <nav className="index-tabs" aria-label="Project filters">
-              {archiveControls?.showArchived ? <button onClick={() => { clearDetailFilters(); archiveControls.onShowArchived(false) }}>← Back to bids</button> : jobControls ? ([false, true] as const).map(completed => <button key={String(completed)} aria-pressed={jobControls.showCompleted === completed} onClick={() => jobControls.onShowCompleted(completed)}>{completed ? 'Completed' : 'Active'}<span>{bids.filter(b => !!b.completed_at === completed).length}</span></button>) : onStatusFilter ? ([null, 'received', 'working', 'sent', 'lost', 'won'] as const).map(key => <button key={key ?? 'all'} aria-pressed={statusFilter === key} onClick={() => onStatusFilter(key)}>{key == null ? 'All bids' : ({ received: 'Received', working: 'Working', sent: 'Sent', lost: 'Lost', won: 'Jobs' })[key]}<span>{bids.filter(b => key ? b.status === key : b.status !== 'won').length}</span></button>) : (['bids', 'sent', 'jobs', 'all'] as const).map(key => <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>{({ bids: 'Bids', sent: 'Sent', jobs: 'Jobs', all: 'All' })[key]} <span>{bids.filter(b => matches(b, key)).length}</span></button>)}
+              {archiveControls?.showArchived ? <button onClick={() => { clearDetailFilters(); archiveControls.onShowArchived(false) }}>← Back to bids</button> : jobControls ? ([false, true] as const).map(completed => <button key={String(completed)} aria-pressed={jobControls.showCompleted === completed} onClick={() => jobControls.onShowCompleted(completed)}>{completed ? 'Completed' : 'Active'}<span>{bids.filter(b => !!b.completed_at === completed).length}</span></button>) : onStatusFilter ? ([null, 'received', 'working', 'sent', 'lost', 'won'] as const).map(key => <button key={key ?? 'all'} aria-pressed={statusFilter === key} onClick={() => onStatusFilter(key)}>{key == null ? 'Open bids' : ({ received: 'Received', working: 'Working', sent: 'Sent', lost: 'Lost', won: 'Jobs' })[key]}<span>{bids.filter(b => matchesBidStatus(b, key)).length}</span></button>) : (['bids', 'sent', 'jobs', 'all'] as const).map(key => <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>{({ bids: 'Bids', sent: 'Sent', jobs: 'Jobs', all: 'All' })[key]} <span>{bids.filter(b => matches(b, key)).length}</span></button>)}
               {archiveControls && <button style={{ marginLeft: 'auto' }} aria-pressed={archiveControls.showArchived} onClick={() => { clearDetailFilters(); archiveControls.onShowArchived(!archiveControls.showArchived) }}>Archived <span>{archiveControls.count}</span></button>}
             </nav>
             <div className="construction-register-filters">
