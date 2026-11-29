@@ -15,7 +15,7 @@ export default function ProjectEstimatePreview({ bid }: { bid: Bid }) {
       const [a, bf, asm, bom, mat, settings, overrides] = await Promise.all([
         supabase!.from('areas').select('*').eq('bid_id', bid.id).order('sort_order').order('created_at'),
         supabase!.from('bid_finishes').select('*, finish:finishes(*)').eq('bid_id', bid.id),
-        supabase!.from('assemblies').select('*').eq('active', true).order('sort_order'),
+        supabase!.from('assemblies').select('*').order('sort_order'),
         supabase!.from('assembly_materials').select('*'),
         supabase!.from('materials').select('*'),
         supabase!.from('settings').select('*'),

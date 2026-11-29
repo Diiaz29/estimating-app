@@ -5,11 +5,13 @@ export interface AssemblyNumberSeries {
   category: string
   subcategory: string | null
   last_number: number
+  available_numbers?: number[]
 }
 
 export function nextAssemblyNumber(series: AssemblyNumberSeries) {
-  if (series.last_number >= 999) return null
-  return series.prefix + '-' + String(series.last_number + 1).padStart(3, '0')
+  const available = series.available_numbers ?? []
+  const next = available.length ? Math.min(...available) : series.last_number + 1
+  return next <= 999 ? series.prefix + '-' + String(next).padStart(3, '0') : null
 }
 
 export function previewAssemblyNumberSeries(categories: string[], productNumbers: (string | null)[]) {

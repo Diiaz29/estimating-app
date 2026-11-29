@@ -18,7 +18,7 @@ async function rows<T>(query: (from: number, to: number) => PromiseLike<{ data: 
 export async function loadWorkingEstimateTotals(bids: Bid[], { requireLineItems = false } = {}): Promise<Map<string, number>> {
   if (!bids.length) return new Map()
   const [assemblies, bom, materials, settings] = await Promise.all([
-    rows<Assembly>((a, b) => supabase!.from('assemblies').select('*').eq('active', true).order('id').range(a, b)),
+    rows<Assembly>((a, b) => supabase!.from('assemblies').select('*').order('id').range(a, b)),
     rows<AssemblyMaterial>((a, b) => supabase!.from('assembly_materials').select('*').order('id').range(a, b)),
     rows<Material>((a, b) => supabase!.from('materials').select('*').order('id').range(a, b)),
     rows<Setting>((a, b) => supabase!.from('settings').select('*').order('key').range(a, b)),

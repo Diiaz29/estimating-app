@@ -82,7 +82,7 @@ export default function Estimate() {
       supabase!.from('bids').select('*').eq('id', id!).single(),
       supabase!.from('areas').select('*').eq('bid_id', id!).order('sort_order').order('created_at'),
       supabase!.from('bid_finishes').select('*, finish:finishes(*)').eq('bid_id', id!),
-      supabase!.from('assemblies').select('*').eq('active', true).order('sort_order'),
+      supabase!.from('assemblies').select('*').order('sort_order'),
       supabase!.from('assembly_materials').select('*'),
       supabase!.from('materials').select('*'),
       supabase!.from('finishes').select('*').eq('active', true).order('type').order('name'),
@@ -1506,7 +1506,7 @@ function AreaCard({
   const grouped = useMemo(() => {
     const map = new Map<string, Assembly[]>()
     for (const a of assemblies) {
-      if (!matchesAssembly(a, assemblySearch)) continue
+      if (!a.active || !matchesAssembly(a, assemblySearch)) continue
       const category = assemblyCategory(a)
       if (!map.has(category)) map.set(category, [])
       map.get(category)!.push(a)
