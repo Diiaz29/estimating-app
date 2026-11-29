@@ -41,10 +41,11 @@ export default function Assemblies() {
   const [savedNumber, setSavedNumber] = useState<string | null>(null)
 
   async function load() {
-    const [library, categories, numbering] = await Promise.all([
+    const [library, categories, numbering, prefixSupport] = await Promise.all([
       supabase!.from('assemblies').select('*').eq('active', true).order('sort_order').order('name'),
       supabase!.from('assembly_categories').select('name').order('name'),
       supabase!.from('assembly_number_series').select('prefix, category, subcategory, last_number').order('prefix'),
+      supabase!.from('assembly_categories').select('prefix').limit(1),
     ])
     if (library.error) {
       setError(library.error.message)
@@ -73,10 +74,11 @@ export default function Assemblies() {
     } else {
       setSeries(numbering.data ?? [])
     }
-    setNumberingPreview(preview)
+    const prefixPreview = Boolean(import.meta.env.DEV && prefixSupport.error && ['42703', 'PGRST204'].includes(prefixSupport.error.code))
+    setNumberingPreview(preview || prefixPreview)
     setAssemblies(library.data as Assembly[])
     setSavedCategories(names)
-    setCategoriesAvailable(!categories.error)
+    setCategoriesAvailable(!categories.error && (!prefixSupport.error || prefixPreview))
   }
 
   useEffect(() => {
@@ -276,12 +278,14 @@ export default function Assemblies() {
         <AddAssemblyCategoryForm
           existing={grouped.map(([name]) => name)}
           available={categoriesAvailable}
+          series={series}
+          preview={numberingPreview}
           onClose={() => setAddingCategory(false)}
-          onCreated={name => {
+          onCreated={(name, prefix) => {
             setSavedCategories(current => [...current, name])
+            setSeries(current => [...current, { prefix, category: name, subcategory: null, last_number: 0 }])
             setCategoryFilter(name)
             setAddingCategory(false)
-            void load()
           }}
         />
       )}
@@ -442,33 +446,47 @@ function AddAssemblyForm({
   )
 }
 
-function AddAssemblyCategoryForm({ existing, available, onClose, onCreated }: {
+function AddAssemblyCategoryForm({ existing, available, series, preview, onClose, onCreated }: {
   existing: string[]
   available: boolean
+  series: AssemblyNumberSeries[]
+  preview: boolean
   onClose: () => void
-  onCreated: (name: string) => void
+  onCreated: (name: string, prefix: string) => void
 }) {
   const [name, setName] = useState('')
+  const [prefix, setPrefix] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const validPrefix = /^(8[0-9]|9[0-9]|[1-9][0-9]{2})$/.test(prefix)
+  const prefixInUse = series.some(row => row.prefix === prefix)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     const trimmed = name.trim()
-    if (!trimmed || busy || !available) return
+    if (!trimmed || busy || !available || !validPrefix || prefixInUse) return
     if (existing.some(category => category.toLowerCase() === trimmed.toLowerCase())) {
       setError('A category with this name already exists.')
       return
     }
-    setBusy(true)
-    setError(null)
-    const result = await supabase!.from('assembly_categories').insert({ name: trimmed })
-    setBusy(false)
-    if (result.error) {
-      setError(result.error.code === '23505' ? 'A category with this name already exists.' : result.error.message)
+    if (preview) {
+      onCreated(trimmed, prefix)
       return
     }
-    onCreated(trimmed)
+    setBusy(true)
+    setError(null)
+    const result = await supabase!.from('assembly_categories').insert({ name: trimmed, prefix })
+    setBusy(false)
+    if (result.error) {
+      if (result.error.code === '23505') {
+        setError(result.error.message.includes('assembly_number_series_pkey')
+          ? 'This prefix is already in use.'
+          : 'A category with this name already exists.')
+      } else setError(result.error.message)
+      return
+    }
+    onCreated(trimmed, prefix)
   }
 
   return (
@@ -479,11 +497,23 @@ function AddAssemblyCategoryForm({ existing, available, onClose, onCreated }: {
           <input className="input mt-1" value={name} onChange={event => { setName(event.target.value); setError(null) }}
             placeholder="For example, Panels and finished ends" required maxLength={80} autoFocus disabled={busy} />
         </label>
+        <label className="block text-sm font-medium">
+          Product number prefix
+          <input className="input mt-1" value={prefix} inputMode="numeric" placeholder="For example, 105"
+            required maxLength={3} disabled={busy} aria-describedby="assembly-prefix-help"
+            onChange={event => { setPrefix(event.target.value); setError(null) }} />
+        </label>
+        <p id="assembly-prefix-help" className="text-sm text-slate-500">
+          {prefixInUse ? 'This prefix is already in use.'
+            : validPrefix ? `The first assembly will be ${prefix}-001.`
+              : 'Choose an unused number from 80 to 999. Prefixes 10 to 79 are reserved for standard categories.'}
+        </p>
+        {preview && <p className="text-xs text-slate-500">Preview categories disappear when you refresh.</p>}
         {!available && <p role="status" className="text-sm text-slate-500">Category saving will be available after the database update.</p>}
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         <div className="flex justify-end gap-2">
           <button type="button" className="index-secondary" onClick={onClose} disabled={busy}>Cancel</button>
-          <button type="submit" className="index-primary" disabled={!available || busy || !name.trim()}>{busy ? 'Adding…' : 'Add category'}</button>
+          <button type="submit" className="index-primary" disabled={!available || busy || !name.trim() || !validPrefix || prefixInUse}>{busy ? 'Adding…' : 'Add category'}</button>
         </div>
       </form>
     </Modal>
