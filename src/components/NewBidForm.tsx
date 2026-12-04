@@ -22,6 +22,8 @@ export default function NewBidForm({
   const [dueDate, setDueDate] = useState('')
   const [dueTime, setDueTime] = useState('14:00')
   const [bidValue, setBidValue] = useState('')
+  const [shopHeads, setShopHeads] = useState('2')
+  const [installHeads, setInstallHeads] = useState('4')
   const [selectedGCs, setSelectedGCs] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -38,6 +40,8 @@ export default function NewBidForm({
         name: name.trim(),
         due_at,
         bid_value: bidValue ? Number(bidValue) : null,
+        labor_heads: Number(shopHeads),
+        install_heads: Number(installHeads),
       })
       .select('id')
       .single()
@@ -99,6 +103,16 @@ export default function NewBidForm({
                 placeholder="optional"
                 className="input"
               />
+            </Field>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Shop heads">
+              <input type="number" min="1" step="1" required value={shopHeads}
+                onChange={(e) => setShopHeads(e.target.value)} className="input" />
+            </Field>
+            <Field label="Install heads">
+              <input type="number" min="1" step="1" required value={installHeads}
+                onChange={(e) => setInstallHeads(e.target.value)} className="input" />
             </Field>
           </div>
           <Field label="Bidding to (GCs)">
