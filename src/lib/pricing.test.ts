@@ -78,7 +78,7 @@ const LAMINATE: Finish = {
 // BOM: 0.5 sheet melamine (no waste) + 6 sq ft CABINET_LAM slot (no waste).
 const BASE_CAB: Assembly = {
   id: 'asm-base', category: 'base', name: 'Base Cabinet', description: null,
-  pricing_unit: 'EA', build_minutes: 60, install_minutes: 30, typical_width_in: 24,
+  pricing_unit: 'EA', build_minutes: 120, install_minutes: 120, typical_width_in: 24,
   width_confirmed: true, active: true, sort_order: 0,
 }
 const BASE_BOM: AssemblyMaterial[] = [

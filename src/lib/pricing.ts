@@ -1,3 +1,4 @@
+import { assemblyMinutesPerPerson } from './assemblyMinutes'
 // The pricing engine — plan §5, implemented as pure functions.
 // Everything reads from the libraries and Settings; nothing is hardcoded here.
 import type {
@@ -206,10 +207,11 @@ export function priceLine(line: LineItem, area: Area, ctx: PricingContext, crew:
   const s = ctx.settings
   const materialCost = unitMaterialCost * mult
   const materialPrice = materialCost * (s.material_markup ?? 1)
-  const shopHours = (Number(assembly.build_minutes) / 60) * mult * crew.shop
+  const minutes = assemblyMinutesPerPerson(assembly)
+  const shopHours = (minutes.build / 60) * mult * crew.shop
   const laborPrice = shopHours * (s.price_shop_rate ?? 0)
   const laborCost = shopHours * (s.cost_shop_rate ?? 0)
-  const installHours = (Number(assembly.install_minutes) / 60) * mult * crew.install
+  const installHours = (minutes.install / 60) * mult * crew.install
 
   const computedPrice = materialPrice + laborPrice
   const linePrice = line.rate_override != null ? Number(line.rate_override) * mult : computedPrice

@@ -1,3 +1,4 @@
+import { assemblyMinutesPerPerson, storeBuildMinutes, storeInstallMinutes } from '../../lib/assemblyMinutes'
 import { assemblyCategory, assemblyProductNumber, formatAssemblyNumber, matchesAssembly } from '../../lib/assemblySearch'
 import { nextAssemblyNumber, previewAssemblyNumberSeries, type AssemblyNumberSeries } from '../../lib/assemblyNumberSeries'
 import ConfirmDialog from '../../components/ConfirmDialog'
@@ -280,7 +281,7 @@ export default function Assemblies() {
                     }} />
                   ) : (
                     <span className="text-xs text-slate-500 tabular-nums whitespace-nowrap">
-                      {Number(a.build_minutes)} min build per person · {Number(a.install_minutes)} min install per person
+                      {assemblyMinutesPerPerson(a).build} min build per person · {assemblyMinutesPerPerson(a).install} min install per person
                     </span>
                   )}
                   {a.pricing_unit === 'EA' && (
@@ -389,14 +390,15 @@ function AssemblyMinutesEditor({ assembly, onSaved }: {
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const values = draft ?? { build: String(assembly.build_minutes), install: String(assembly.install_minutes) }
+  const minutes = assemblyMinutesPerPerson(assembly)
+  const values = draft ?? { build: String(minutes.build), install: String(minutes.install) }
   const build = Number(values.build)
   const install = Number(values.install)
   const valid = values.build !== '' && values.install !== '' &&
     Number.isFinite(build) && Number.isFinite(install) && build >= 0 && install >= 0
   const changes: Partial<AssemblyMinutes> = {}
-  if (build !== Number(assembly.build_minutes)) changes.build_minutes = build
-  if (install !== Number(assembly.install_minutes)) changes.install_minutes = install
+  if (build !== minutes.build) changes.build_minutes = storeBuildMinutes(build)
+  if (install !== minutes.install) changes.install_minutes = storeInstallMinutes(install)
   const dirty = Object.keys(changes).length > 0
 
   function change(field: 'build' | 'install', value: string) {

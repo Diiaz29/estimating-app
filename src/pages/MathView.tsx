@@ -1,3 +1,4 @@
+import { assemblyMinutesPerPerson } from '../lib/assemblyMinutes'
 import UiIcon from '../components/UiIcon'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -225,7 +226,7 @@ export default function MathView() {
                       </MathStep>
 
                       <MathStep label="Shop labor price">
-                        {n(Number(assembly!.build_minutes))} min per person ÷ 60 × {crew.shop} shop heads × {fmtMoney(s.price_shop_rate ?? 0)}/hr × {n(mult, 3)} ={' '}
+                        {n(assemblyMinutesPerPerson(assembly!).build)} min per person ÷ 60 × {crew.shop} shop heads × {fmtMoney(s.price_shop_rate ?? 0)}/hr × {n(mult, 3)} ={' '}
                         <b>{fmtMoney(p.laborPrice)}</b>
                       </MathStep>
 
@@ -242,7 +243,7 @@ export default function MathView() {
                       </MathStep>
 
                       <MathStep label="Also counted for added costs" muted>
-                        install {n(Number(assembly!.install_minutes))} min per person ÷ 60 × {crew.install} install heads × {n(mult, 3)} = {n(p.installHours)} labor hrs ·{' '}
+                        install {n(assemblyMinutesPerPerson(assembly!).install)} min per person ÷ 60 × {crew.install} install heads × {n(mult, 3)} = {n(p.installHours)} labor hrs ·{' '}
                         {n(p.lfEquivalent)} LF
                       </MathStep>
                     </>
