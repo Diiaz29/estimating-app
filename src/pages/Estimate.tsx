@@ -1614,345 +1614,465 @@ function AreaCard({
           className="-my-1 inline-flex h-10 w-10 items-center justify-center text-lg leading-none text-slate-300 hover:text-red-600 sm:my-0 sm:h-auto sm:w-auto sm:text-base"
           title="Delete area"
         >
-          <Ui…9976 tokens truncated…hop?: string; install?: string } | null>(null)
-  const localCrew = previewCrew?.bidId === id ? previewCrew : null
-  const bid = useMemo(() => {
-    if (!savedBid || !import.meta.env.DEV || !localCrew) return savedBid
-    const shop = Number(localCrew.shop)
-    const install = Number(localCrew.install)
-    return {
-      ...savedBid,
-      labor_heads: Number.isSafeInteger(shop) && shop >= 1 ? shop : savedBid.labor_heads,
-      install_heads: Number.isSafeInteger(install) && install >= 1 ? install : savedBid.install_heads,
-    }
-  }, [savedBid, localCrew])
-  const [areas, setAreas] = useState<Area[]>([])
-  const [lines, setLines] = useState<LineItem[]>([])
-  const [areaOverrides, setAreaOverrides] = useState<AreaMaterialOverride[]>([])
-  const [areaFinishOverrides, setAreaFinishOverrides] = useState<AreaFinishOverride[]>([])
-  const [assemblies, setAssemblies] = useState<Assembly[]>([])
-  const [bom, setBom] = useState<AssemblyMaterial[]>([])
-  const [materials, setMaterials] = useState<Material[]>([])
-  const [bidFinishes, setBidFinishes] = useState<BidFinish[]>([])
-  const [overrides, setOverrides] = useState<BidMaterialOverride[]>([])
-  const [settings, setSettings] = useState<Setting[]>([])
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    ;(async () => {
-      const [bidRes, areaRes, asmRes, bomRes, matRes, bfRes, ovrRes, setRes] = await Promise.all([
-        supabase!.from('bids').select('*').eq('id', id!).single(),
-        supabase!.from('areas').select('*').eq('bid_id', id!).order('sort_order'),
-        supabase!.from('assemblies').select('*'),
-        supabase!.from('assembly_materials').select('*'),
-        supabase!.from('materials').select('*'),
-        supabase!.from('bid_finishes').select('*, finish:finishes(*)').eq('bid_id', id!),
-        supabase!.from('bid_material_overrides').select('*').eq('bid_id', id!),
-        supabase!.from('settings').select('*'),
-      ])
-      if (bidRes.error) return setError(bidRes.error.message)
-      setBid(bidRes.data as Bid)
-      const areaRows = (areaRes.data ?? []) as Area[]
-      setAreas(areaRows)
-      if (areaRows.length > 0) {
-        const [lineRes, aoRes, afoRes] = await Promise.all([
-          supabase!.from('line_items').select('*').in('area_id', areaRows.map((a) => a.id)).order('sort_order'),
-          supabase!.from('area_material_overrides').select('*').in('area_id', areaRows.map((a) => a.id)),
-          supabase!.from('area_finish_overrides').select('*, finish:finishes(*)').in('area_id', areaRows.map((a) => a.id)),
-        ])
-        setLines((lineRes.data ?? []) as LineItem[])
-        setAreaOverrides((aoRes.data ?? []) as AreaMaterialOverride[])
-        setAreaFinishOverrides((afoRes.data ?? []) as AreaFinishOverride[])
-      }
-      setAssemblies((asmRes.data ?? []) as Assembly[])
-      setBom((bomRes.data ?? []) as AssemblyMaterial[])
-      setMaterials((matRes.data ?? []) as Material[])
-      setBidFinishes((bfRes.data ?? []) as BidFinish[])
-      setOverrides((ovrRes.data ?? []) as BidMaterialOverride[])
-      setSettings((setRes.data ?? []) as Setting[])
-    })()
-  }, [id])
-
-  const ctx = useMemo(() => {
-    const areaMap = new Map<string, Map<string, string>>()
-    for (const o of areaOverrides) {
-      if (!areaMap.has(o.area_id)) areaMap.set(o.area_id, new Map())
-      areaMap.get(o.area_id)!.set(o.from_material_id, o.to_material_id)
-    }
-    return buildContext(
-      settings, assemblies, bom, materials, bidFinishes,
-      new Map(overrides.map((o) => [o.from_material_id, o.to_material_id])),
-      areaMap,
-      areaFinishOverrides,
-      bid?.shop_rate_override,
-    )
-  }, [settings, assemblies, bom, materials, bidFinishes, overrides, areaOverrides, areaFinishOverrides, bid?.shop_rate_override])
-  const linesByArea = useMemo(() => {
-    const map = new Map<string, LineItem[]>()
-    for (const l of lines) {
-      if (!map.has(l.area_id)) map.set(l.area_id, [])
-      map.get(l.area_id)!.push(l)
-    }
-    return map
-  }, [lines])
-  const pricing = useMemo(
-    () => (bid ? priceBid(bid, areas, linesByArea, ctx) : null),
-    [bid, areas, linesByArea, ctx],
-  )
-
-  if (error)
-    return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
-  if (!bid || !pricing) return <p className="text-sm text-slate-500">Loading…</p>
-  const crew = crewHeads(bid)
-
-  const s = ctx.settings
-  const n = (x: number, d = 2) => Number(x.toFixed(d)).toLocaleString()
-
-  return (
-    <div className="zaid-page zaid-mathview max-w-4xl space-y-6 pb-16">
-      <div className="flex flex-wrap items-center gap-3">
-        <Link to={`/bids/${bid.id}/estimate`} className="text-sm text-slate-500 hover:text-slate-900">
-          <UiIcon name="left" /> Back to estimate
-        </Link>
-        <span className="rounded-full border border-blue-400 bg-blue-50 px-3 py-1 font-mono text-[11px] uppercase tracking-wider text-blue-800">
-          The math — check page
-        </span>
+          <UiIcon name="close" />
+        </button>
       </div>
-      <h1 className="text-lg font-semibold tracking-tight">
-        <span className="mr-2 font-mono text-sm text-slate-500">{bid.job_number}</span>
-        {bid.name}
-      </h1>
-      <p className="text-sm text-slate-500">
-        Every number below comes from the same engine that prices the estimate. If a step here
-        looks wrong, the estimate is wrong the same way.
-      </p>
 
-      {import.meta.env.DEV && <section className="rounded-lg border border-slate-200 p-4">
-        <h2 className="text-sm font-semibold">Preview crew sizes</h2>
-        <div className="mt-2 flex flex-wrap gap-3">
-          <label className="text-sm">Shop heads
-            <input type="number" min="1" step="1" className="input w-24" value={localCrew?.shop ?? crew.shop}
-              onChange={event => id && setPreviewCrew({ ...localCrew, bidId: id, shop: event.target.value })} />
-          </label>
-          <label className="text-sm">Install heads
-            <input type="number" min="1" step="1" className="input w-24" value={localCrew?.install ?? crew.install}
-              onChange={event => id && setPreviewCrew({ ...localCrew, bidId: id, install: event.target.value })} />
-          </label>
+      {lines.length > 0 && (
+        <div className="overflow-x-auto">
+          <table className="estimate-items-table w-full text-sm">
+            <thead><tr><th scope="col" className="px-3 text-left sm:px-4">Assembly / item</th><th scope="col" className="px-1 text-right">Qty</th><th scope="col" className="px-1 text-center">Unit</th><th scope="col" className="hidden px-2 text-right sm:table-cell">Unit price</th><th scope="col" className="px-1 text-right sm:px-2">Total</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+            <tbody>
+              {lines.map((line) => (
+                <LineRow
+                  key={line.id}
+                  line={line}
+                  area={area}
+                  ctx={ctx}
+                  crew={crew}
+                  onPatch={(f) => onPatchLine(line, f)}
+                  onRemove={() => onRemoveLine(line)}
+                />
+              ))}
+            </tbody>
+          </table>
         </div>
-        <p className="mt-2 text-xs text-slate-500">Changes here recalculate this preview only.</p>
-      </section>}
+      )}
 
-      {/* Per line */}
-      {areas.map((area) => (
-        <section key={area.id} className="space-y-4">
-          <h2 className="font-mono text-[11px] uppercase tracking-widest text-slate-500">
-            {area.name} {area.is_alternate && '(ALTERNATE — not in base bid)'}{' '}
-            {Number(area.multiplier) > 1 && `— everything ×${Number(area.multiplier)} (typ)`}
-          </h2>
-          {(linesByArea.get(area.id) ?? []).map((line) => {
-            const p = priceLine(line, area, ctx, crew)
-            const assembly = line.assembly_id ? ctx.assemblies.get(line.assembly_id) : undefined
-            const mult = Number(line.quantity) * Number(area.multiplier)
-            const unitWord =
-              assembly?.pricing_unit === 'LF' ? (mult === 1 ? 'foot' : 'feet')
-              : assembly?.pricing_unit === 'SF' ? 'sq ft'
-              : mult === 1 ? 'box' : 'boxes'
-            return (
-              <div key={line.id} className="rounded-lg border-2 border-slate-800 bg-white">
-                <div className="flex flex-wrap items-center gap-2 border-b-2 border-slate-800 px-4 py-2">
-                  <span className="text-sm font-semibold">
-                    {line.kind === 'assembly' ? assembly?.name : line.name}
+      {finishesOpen && roomSlots.length > 0 && (
+        <div className="border-t border-slate-100 bg-slate-50 px-4 py-2.5">
+          <div className="mb-1.5 font-mono text-[10px] uppercase tracking-widest text-slate-500">
+            Finishes in this room — overrides the job pick
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {roomSlots.map((slot) => {
+              const jobPick = ctx.finishBySlot.get(slot)
+              const current = areaFinOvr?.get(slot)?.id ?? ''
+              const options = allFinishes
+                .filter((fin) => fin.active && (slot.startsWith('SS') ? fin.type === 'Solid surface' : fin.type === 'Laminate'))
+                .sort((a, b) => a.name.localeCompare(b.name))
+              return (
+                <label key={slot} className="block" title={slot}>
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
+                    {slotLabel(slot)}
+                    {areaFinOvr?.has(slot) && <span className="ml-1 font-semibold text-violet-700">— this room</span>}
                   </span>
-                  <span className="font-mono text-[10px] uppercase text-slate-400">
-                    {line.kind === 'assembly' ? assembly?.category : line.kind}
+                  <select
+                    value={current}
+                    onChange={(e) => onSetAreaFinish(slot, e.target.value || null)}
+                    className="input mt-0.5 py-1.5"
+                  >
+                    <option value="">{jobPick ? `${jobPick.name} (job pick)` : '— same as job (unassigned) —'}</option>
+                    {options.map((fin) => (
+                      <option key={fin.id} value={fin.id}>
+                        {fin.name}{fin.color_code ? ` ${fin.color_code}` : ''} — {fmtCost(fin.cost)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
+      {hardwareOpen && roomHardware.length > 0 && (
+        <div className="border-t border-slate-100 bg-slate-50 px-4 py-2.5">
+          <div className="mb-1.5 font-mono text-[10px] uppercase tracking-widest text-slate-500">
+            Hardware in this room — overrides the job pick
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {roomHardware.map((std) => {
+              const jobDefault = ctx.materialOverrides.get(std.id) ?? std.id
+              const current = areaOvr?.get(std.id) ?? jobDefault
+              const options = allMaterials
+                .filter((m) => m.active && (m.category === 'HARDWARE' || m.category === 'EQUIPMENT'))
+                .sort((a, b) => a.name.localeCompare(b.name))
+              return (
+                <label key={std.id} className="block" title={`Standard: ${std.name}`}>
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
+                    {std.name}
+                    {areaOvr?.has(std.id) && <span className="ml-1 font-semibold text-violet-700">— this room</span>}
                   </span>
-                  <span className="ml-auto text-sm font-semibold tabular-nums">{fmtMoney(p.linePrice)}</span>
-                </div>
-                <div className="space-y-3 p-4 text-sm">
-                  {/* quantity */}
-                  <MathStep label="How many">
-                    {line.entry_mode === 'feet' && assembly?.typical_width_in ? (
-                      assembly.pricing_unit === 'SF' ? (
-                        <>
-                          {n(Number(line.entry_value ?? 0))} ft × {n(Number(assembly.typical_width_in) / 12)} ft deep ={' '}
-                          <b>{n(Number(line.quantity), 3)} sq ft</b>
-                          {Number(area.multiplier) > 1 && <> × {Number(area.multiplier)} (typ) = <b>{n(mult, 3)}</b></>}
-                        </>
-                      ) : (
-                        <>
-                          {n(Number(line.entry_value ?? 0))} ft ÷ {n(Number(assembly.typical_width_in) / 12)} ft per box ={' '}
-                          <b>{n(Number(line.quantity), 3)} boxes</b>
-                          {Number(area.multiplier) > 1 && <> × {Number(area.multiplier)} (typ) = <b>{n(mult, 3)}</b></>}
-                        </>
-                      )
-                    ) : (
-                      <>
-                        {n(Number(line.quantity), 3)} {line.kind === 'assembly' ? unitWord : 'each'}
-                        {Number(area.multiplier) > 1 && <> × {Number(area.multiplier)} (typ) = <b>{n(mult, 3)}</b></>}
-                      </>
-                    )}
-                  </MathStep>
-
-                  {line.kind === 'assembly' && (
-                    <>
-                      {/* materials */}
-                      <MathStep label={`Materials in one ${unitWord}`}>
-                        <table className="mt-1 w-full text-xs">
-                          <tbody>
-                            {p.bomDetail.map((r, i) => (
-                              <tr key={i} className="border-t border-slate-100 first:border-t-0">
-                                <td className="py-1 pr-2">{r.source}</td>
-                                <td className="py-1 pr-2 text-right tabular-nums whitespace-nowrap">
-                                  {n(r.qty, 3)}
-                                  {r.wastePct > 0 && ` × ${n(1 + r.wastePct)} waste`}
-                                  {' × '}
-                                  {r.unitCost == null ? <span className="font-semibold text-red-600">NO COST</span> : fmtCost(r.unitCost)}
-                                </td>
-                                <td className="w-20 py-1 text-right tabular-nums">{fmtCost(r.rowCost)}</td>
-                              </tr>
-                            ))}
-                            <tr className="border-t-2 border-slate-300 font-semibold">
-                              <td className="py-1">materials per {unitWord}</td>
-                              <td></td>
-                              <td className="py-1 text-right tabular-nums">{fmtCost(p.unitMaterialCost)}</td>
-                            </tr>
-                          </tbody>
-                        </table>
-                      </MathStep>
-
-                      <MathStep label="Material price">
-                        {fmtCost(p.unitMaterialCost)} × {n(mult, 3)} × {n(s.material_markup ?? 1)} markup ={' '}
-                        <b>{fmtMoney(p.materialPrice)}</b>
-                      </MathStep>
-
-                      <MathStep label="Shop labor price">
-                        {n(Number(assembly!.build_minutes))} min per person ÷ 60 × {crew.shop} shop heads × {fmtMoney(s.price_shop_rate ?? 0)}/hr × {n(mult, 3)} ={' '}
-                        <b>{fmtMoney(p.laborPrice)}</b>
-                      </MathStep>
-
-                      <MathStep label="Line total">
-                        {line.rate_override != null ? (
-                          <>
-                            override: {fmtCost(Number(line.rate_override))} × {n(mult, 3)} = <b>{fmtMoney(p.linePrice)}</b>
-                          </>
-                        ) : (
-                          <>
-                            {fmtMoney(p.materialPrice)} + {fmtMoney(p.laborPrice)} = <b>{fmtMoney(p.linePrice)}</b>
-                          </>
-                        )}
-                      </MathStep>
-
-                      <MathStep label="Also counted for added costs" muted>
-                        install {n(Number(assembly!.install_minutes))} min per person ÷ 60 × {crew.install} install heads × {n(mult, 3)} = {n(p.installHours)} labor hrs ·{' '}
-                        {n(p.lfEquivalent)} LF
-                      </MathStep>
-                    </>
-                  )}
-
-                  {line.kind === 'sub' && (
-                    <MathStep label="Sub quote × markup">
-                      {fmtMoney(Number(line.unit_price ?? 0))} × {n(mult, 3)} × {n(line.markup_override != null ? Number(line.markup_override) : s.sub_markup ?? 1)}
-                      {line.markup_override != null && ' (this quote)'} ={' '}
-                      <b>{fmtMoney(p.linePrice)}</b>
-                    </MathStep>
-                  )}
-                  {line.kind === 'manual' && (
-                    <MathStep label="One-off price">
-                      {fmtMoney(Number(line.unit_price ?? 0))} × {n(mult, 3)} = <b>{fmtMoney(p.linePrice)}</b>
-                    </MathStep>
-                  )}
-                </div>
-              </div>
-            )
-          })}
-        </section>
-      ))}
-
-      {/* Adders */}
-      <section className="space-y-3">
-        <h2 className="font-mono text-[11px] uppercase tracking-widest text-slate-500">Added costs</h2>
-        <div className="rounded-lg border-2 border-slate-800 bg-white p-4 text-sm space-y-3">
-          <MathStep label="Job facts the added costs use" muted>
-            {n(pricing.installHours)} install hrs · {n(pricing.lfTotal)} LF · {n(Number(bid.distance_miles ?? 0))} miles ·{' '}
-            {crew.install} install heads. "Cabinet work" below means assembly
-            lines only — one-offs and subs don't get the percentage added costs.
-          </MathStep>
-          {pricing.adders.map((a) => (
-            <MathStep key={a.key} label={a.label + (a.enabled ? '' : ' (OFF)')}>
-              <AdderFormula adderKey={a.key} pricing={pricing} s={s} bid={bid} /> = <b>{fmtMoney(a.price)}</b>
-            </MathStep>
-          ))}
+                  <select
+                    value={current}
+                    onChange={(e) => onSetAreaOverride(std.id, e.target.value === jobDefault ? null : e.target.value)}
+                    className="input mt-0.5 py-1.5"
+                  >
+                    {options.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.id === jobDefault ? `${m.name} (job default)` : m.name} — {fmtCost(m.cost)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )
+            })}
+          </div>
         </div>
-      </section>
+      )}
 
-      {/* Totals */}
-      <section className="space-y-3">
-        <h2 className="font-mono text-[11px] uppercase tracking-widest text-slate-500">Totals</h2>
-        <div className="rounded-lg border-2 border-slate-800 bg-white p-4 text-sm space-y-2">
-          <MathStep label="Base bid">all line totals added up = <b>{fmtMoney(pricing.cabinetTotal)}</b></MathStep>
-          <MathStep label="Contract">
-            {fmtMoney(pricing.cabinetTotal)} + {fmtMoney(pricing.addersTotal)} added costs
-            {pricing.adjustment !== 0 && <> + {fmtMoney(pricing.adjustment)} adjustment</>} ={' '}
-            <b>{fmtMoney(pricing.contractAmount)}</b>
-          </MathStep>
-          <MathStep label="Tax">
-            {bid.tax_exempt ? 'tax exempt = $0' : <>{fmtMoney(pricing.contractAmount)} × {n((s.tax_rate ?? 0) * 100)}% = <b>{fmtMoney(pricing.tax)}</b></>}
-          </MathStep>
-          <MathStep label="True cost">
-            materials at cost + labor at {fmtMoney(s.cost_shop_rate ?? 0)}/hr + adder costs = <b>{fmtMoney(pricing.trueCost)}</b>
-          </MathStep>
-          <MathStep label="Projected profit">
-            {fmtMoney(pricing.contractAmount)} − {fmtMoney(pricing.trueCost)} = <b>{fmtMoney(pricing.profit)}</b>{' '}
-            ({pricing.marginPct == null ? '—' : `${(pricing.marginPct * 100).toFixed(1)}%`})
-          </MathStep>
+      {notesOpen && (
+        <div className="grid gap-3 border-t border-slate-100 bg-slate-50 px-4 py-2.5 sm:grid-cols-2">
+          <label className="block">
+            <span className="font-mono text-[10px] uppercase tracking-widest text-slate-500">
+              Inclusions — this room
+            </span>
+            <textarea
+              rows={3}
+              value={inclusions}
+              onChange={(e) => setInclusions(e.target.value)}
+              onBlur={() => (inclusions.trim() || null) !== area.inclusions && onPatch({ inclusions: inclusions.trim() || null })}
+              placeholder="Shows on this room's block on the proposal…"
+              className="input"
+            />
+          </label>
+          <label className="block">
+            <span className="font-mono text-[10px] uppercase tracking-widest text-slate-500">
+              Exclusions — this room
+            </span>
+            <textarea
+              rows={3}
+              value={exclusions}
+              onChange={(e) => setExclusions(e.target.value)}
+              onBlur={() => (exclusions.trim() || null) !== area.exclusions && onPatch({ exclusions: exclusions.trim() || null })}
+              placeholder="NIC items for this room only…"
+              className="input"
+            />
+          </label>
         </div>
-      </section>
-    </div>
+      )}
+
+      <div className="flex flex-wrap gap-2 border-t border-slate-100 px-4 py-2">
+        {!pickerOpen ? (
+          <>
+            <button onClick={() => setPickerOpen(true)} className="rounded-md border border-slate-300 px-2.5 py-2 text-xs font-medium sm:py-1 text-slate-600 hover:bg-slate-100">
+              + Cabinet / countertop
+            </button>
+            {roomSlots.length > 0 && (
+              <button
+                onClick={() => setFinishesOpen((v) => !v)}
+                className={`rounded-md border px-2.5 py-2 text-xs font-medium sm:py-1 ${
+                  roomFinishCount > 0
+                    ? 'border-violet-500 bg-violet-50 text-violet-800'
+                    : 'border-slate-300 text-slate-600 hover:bg-slate-100'
+                }`}
+                title="Laminate / solid surface for just this room — the rest of the job keeps the pick from the panel above"
+              >
+                Finishes{roomFinishCount > 0 ? ` (${roomFinishCount} custom)` : ''} <UiIcon name={finishesOpen ? 'up' : 'down'} />
+              </button>
+            )}
+            {roomHardware.length > 0 && (
+              <button
+                onClick={() => setHardwareOpen((v) => !v)}
+                className={`rounded-md border px-2.5 py-2 text-xs font-medium sm:py-1 ${
+                  roomSwapCount > 0
+                    ? 'border-violet-500 bg-violet-50 text-violet-800'
+                    : 'border-slate-300 text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                Hardware{roomSwapCount > 0 ? ` (${roomSwapCount} custom)` : ''} <UiIcon name={hardwareOpen ? 'up' : 'down'} />
+              </button>
+            )}
+            <button
+              onClick={() => setNotesOpen((v) => !v)}
+              className={`rounded-md border px-2.5 py-2 text-xs font-medium sm:py-1 ${
+                area.inclusions || area.exclusions
+                  ? 'border-violet-500 bg-violet-50 text-violet-800'
+                  : 'border-slate-300 text-slate-600 hover:bg-slate-100'
+              }`}
+              title="Inclusions and exclusions for just this room — printed on its proposal block"
+            >
+              In/Exclusions{(area.inclusions || area.exclusions) && <UiIcon name="check" />} <UiIcon name={notesOpen ? 'up' : 'down'} />
+            </button>
+            <button
+              onClick={() => onAddLine({ kind: 'manual', name: 'One-off item', quantity: 1 })}
+              className="rounded-md border border-slate-300 px-2.5 py-2 text-xs font-medium sm:py-1 text-slate-600 hover:bg-slate-100"
+            >
+              + One-off item
+            </button>
+            <button
+              onClick={() => onAddLine({ kind: 'sub', name: 'Sub-contract (quote)', quantity: 1 })}
+              className="rounded-md border border-slate-300 px-2.5 py-2 text-xs font-medium sm:py-1 text-slate-600 hover:bg-slate-100"
+            >
+              + Sub quote
+            </button>
+          </>
+        ) : (
+          <>
+            <input type="search" autoFocus aria-label="Search assemblies" placeholder="Product number or name"
+              className="input mt-0 min-w-0 max-w-xs" value={assemblySearch} onChange={e => setAssemblySearch(e.target.value)} />
+            <select
+              aria-label="Assembly"
+              defaultValue=""
+              onChange={(e) => {
+                if (e.target.value) onAddLine({ kind: 'assembly', assembly_id: e.target.value, quantity: 1 })
+                setAssemblySearch('')
+                setPickerOpen(false)
+              }}
+              className="input mt-0 min-w-0 max-w-md flex-1"
+            >
+              <option value="">{grouped.length ? 'Pick from the library…' : 'No matching assemblies'}</option>
+              {grouped.map(([cat, items]) => (
+                <optgroup key={cat} label={cat}>
+                  {items.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {[assemblyProductNumber(a), a.name].filter(Boolean).join(' · ')} ({a.pricing_unit})
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+            {/* phones never fire blur on an untouched select, so give an explicit way out */}
+            <button
+              onClick={() => { setAssemblySearch(''); setPickerOpen(false) }}
+              className="px-2 py-2 text-sm text-slate-400 hover:text-slate-700"
+            >
+              cancel
+            </button>
+          </>
+        )}
+      </div>
+    </section>
   )
 }
 
-function MathStep({ label, children, muted }: { label: string; children: React.ReactNode; muted?: boolean }) {
-  return (
-    <div className={muted ? 'text-slate-400' : ''}>
-      <div className="font-mono text-[10px] uppercase tracking-widest text-slate-400">{label}</div>
-      <div className="tabular-nums">{children}</div>
-    </div>
-  )
-}
+// ---------------- Line row ----------------
 
-function AdderFormula({
-  adderKey, pricing, s, bid,
-}: {
-  adderKey: string
-  pricing: NonNullable<ReturnType<typeof priceBid>>
-  s: Record<string, number>
-  bid: Bid
-}) {
-  const n = (x: number, d = 2) => Number(x.toFixed(d)).toLocaleString()
-  const dist = Number(bid.distance_miles ?? 0)
-  const heads = crewHeads(bid).install
-  switch (adderKey) {
-    case 'install':
-      return <>{n(pricing.installHours)} hrs × {fmtMoney(s.install_rate ?? 0)}/hr + 2 trips × {n(dist)} mi × {fmtMoney(s.fuel_price_per_mile ?? 0)}/mi</>
-    case 'delivery':
-      return <>{n(pricing.lfTotal)} LF × rate {dist >= (s.delivery_distance_threshold ?? Infinity) ? fmtMoney(s.delivery_rate_out_of_town ?? 0) : fmtMoney(s.delivery_rate_in_town ?? 0)}/LF{pricing.lfTotal >= (s.equipment_kicker_threshold_lf ?? Infinity) ? <> + {fmtMoney(s.equipment_kicker ?? 0)} kicker (over {n(s.equipment_kicker_threshold_lf ?? 0)} LF)</> : null}</>
-    case 'design':
-      return <>{n(pricing.lfTotal)} LF × {n(s.design_hours_per_lf ?? 0)} hrs/LF × {fmtMoney(s.install_rate ?? 0)}/hr + {n(dist)} mi × {fmtMoney(s.fuel_price_per_mile ?? 0)}/mi</>
-    case 'punch':
-      return <>{n(dist)} mi × {fmtMoney(s.fuel_price_per_mile ?? 0)}/mi + cabinet work × {n((s.punch_pct ?? 0) * 100)}%</>
-    case 'per_diem':
-      return dist >= (s.per_diem_distance_threshold ?? Infinity)
-        ? <>{n(pricing.installHours)} hrs ÷ {heads} heads ÷ {n(s.per_diem_workday_hours ?? 10)} = days × {heads} × {fmtMoney(s.per_diem_rate ?? 0)}</>
-        : <>{n(dist)} mi is under the {n(s.per_diem_distance_threshold ?? 0)}-mile line</>
-    case 'lodging':
-      return dist >= (s.per_diem_distance_threshold ?? Infinity)
-        ? <>{Math.ceil(heads / 2)} rooms × {fmtMoney(s.hotel_rate ?? 0)} × {pricing.installDays} nights</>
-        : <>{n(dist)} mi is under the {n(s.per_diem_distance_threshold ?? 0)}-mile line</>
-    case 'general_conditions':
-      return <>cabinet work × {n((s.gc_pct_price ?? 0) * 100)}%</>
-    case 'insurance':
-      return <>(cabinet work + added costs above, minus one-offs/per diem/lodging) × {n((s.insurance_pct ?? 0) * 100)}%</>
-    default:
-      return null
+/** Markup % for one sub quote. Blank = the Settings sub markup. */
+function SubMarkupInput({ value, fallback, onSave }: { value: number | null; fallback: number; onSave: (v: number | null) => void }) {
+  const toPct = (f: number) => String(Math.round((f - 1) * 10000) / 100)
+  const [draft, setDraft] = useState(value == null ? '' : toPct(Number(value)))
+  useEffect(() => setDraft(value == null ? '' : toPct(Number(value))), [value])
+  function commit() {
+    const clean = draft.replace(/[^0-9.-]/g, '')
+    const next = clean === '' ? null : 1 + Number(clean) / 100
+    if (next != null && Number.isNaN(next)) return
+    if (next !== (value == null ? null : Number(value))) onSave(next)
   }
+  return (
+    <label
+      className="mt-0.5 flex items-center justify-end gap-1 font-mono text-[10px] font-normal text-slate-400"
+      title="Markup for this quote only — leave blank to use the default from Settings"
+    >
+      markup
+      <input
+        type="text"
+        inputMode="decimal"
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+        placeholder={toPct(fallback)}
+        className={`w-12 rounded border px-1 py-0.5 text-right text-xs tabular-nums focus:border-slate-800 focus:outline-none ${
+          value != null ? 'border-violet-500 bg-violet-50 text-violet-800' : 'border-slate-200'
+        }`}
+      />
+      %
+    </label>
+  )
+}
+
+function LineRow({
+  line, area, ctx, crew, onPatch, onRemove,
+}: {
+  line: LineItem
+  area: Area
+  ctx: ReturnType<typeof buildContext>
+  crew: CrewHeads
+  onPatch: (fields: Partial<LineItem>) => void
+  onRemove: () => void
+}) {
+  const assembly = line.assembly_id ? ctx.assemblies.get(line.assembly_id) : undefined
+  const p = priceLine(line, area, ctx, crew)
+  const [qtyDraft, setQtyDraft] = useState('')
+  const [nameDraft, setNameDraft] = useState(line.name ?? '')
+  const [priceDraft, setPriceDraft] = useState(line.unit_price == null ? '' : String(line.unit_price))
+  const [showWarn, setShowWarn] = useState(false)
+
+  useEffect(() => setNameDraft(line.name ?? ''), [line.name])
+  useEffect(() => setPriceDraft(line.unit_price == null ? '' : String(line.unit_price)), [line.unit_price])
+
+  const isFeet = line.entry_mode === 'feet'
+  const isSF = assembly?.pricing_unit === 'SF'
+  const widthFt = assembly?.typical_width_in ? Number(assembly.typical_width_in) / 12 : isSF ? 25 / 12 : 2
+  // EA: feet of run ÷ width = boxes · SF: feet of run × depth = square feet
+  const feetToQty = (ft: number) => (isSF ? ft * widthFt : ft / widthFt)
+  const qtyToFeet = (q: number) => (isSF ? q / widthFt : q * widthFt)
+  const displayQty = isFeet ? (line.entry_value ?? qtyToFeet(Number(line.quantity))) : Number(line.quantity)
+
+  useEffect(() => setQtyDraft(String(Math.round(displayQty * 1000) / 1000)), [displayQty])
+
+  function commitQty() {
+    const v = Number(qtyDraft)
+    if (Number.isNaN(v) || v < 0) return
+    if (isFeet) onPatch({ entry_value: v, quantity: feetToQty(v) })
+    else onPatch({ quantity: v, entry_value: null })
+  }
+
+  const canUseFeet = line.kind === 'assembly' && (assembly?.pricing_unit === 'EA' || isSF)
+  const unitLabel =
+    line.kind === 'assembly' ? (isFeet ? 'FT' : assembly?.pricing_unit ?? 'EA') : line.kind === 'sub' ? 'quote' : 'EA'
+
+  return (
+    <tr className="border-t border-slate-100">
+      <td className="px-3 py-1.5 sm:px-4">
+        {line.kind === 'assembly' ? (
+          <span>
+            {assembly?.name ?? '?'}
+            <span className="ml-1.5 font-mono text-[10px] uppercase text-slate-400">{assembly?.category}</span>
+          </span>
+        ) : (
+          <input
+            aria-label={`Item name in ${area.name}`}
+            value={nameDraft}
+            onChange={(e) => setNameDraft(e.target.value)}
+            onBlur={() => nameDraft !== line.name && onPatch({ name: nameDraft })}
+            className="w-full min-w-24 rounded border border-slate-200 px-2 py-1 text-base focus:border-slate-800 focus:outline-none sm:min-w-32 sm:text-sm"
+          />
+        )}
+        {p.warnings.length > 0 && (
+          // tooltips never show on touch — tapping the glyph prints the warnings under the name
+          <button
+            onClick={() => setShowWarn((v) => !v)}
+            className="-my-2 ml-0.5 px-2 py-2 align-middle text-amber-500"
+            title={p.warnings.map((w) => w.message).join('\n')}
+          >
+            <UiIcon name="warning" />
+          </button>
+        )}
+        {showWarn && p.warnings.length > 0 && (
+          <div className="mt-0.5 text-[11px] leading-snug text-amber-600">
+            {p.warnings.map((w) => w.message).join(' · ')}
+          </div>
+        )}
+        {/* on phones the rate column is hidden for every row, so manual/sub prices move here */}
+        {line.kind !== 'assembly' && (
+          <div className="mt-1 sm:hidden">
+            <input
+              type="number" step="any" min="0"
+              aria-label={`Unit price for ${assembly?.name ?? line.name ?? 'line item'} in ${area.name}`}
+              value={priceDraft}
+              onChange={(e) => setPriceDraft(e.target.value)}
+              onBlur={() => onPatch({ unit_price: priceDraft === '' ? null : Number(priceDraft) })}
+              placeholder={line.kind === 'sub' ? 'quote $' : 'price $'}
+              className="w-28 rounded border border-slate-200 px-1.5 py-1 text-right text-base tabular-nums focus:border-slate-800 focus:outline-none"
+            />
+          </div>
+        )}
+      </td>
+      <td className="w-20 px-1 py-1.5 text-right whitespace-nowrap sm:w-24 sm:px-2">
+        <input
+          type="number" step="any" min="0"
+          aria-label={`Quantity for ${assembly?.name ?? line.name ?? 'line item'} in ${area.name}`}
+          value={qtyDraft}
+          onChange={(e) => setQtyDraft(e.target.value)}
+          onBlur={commitQty}
+          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+          className="w-16 rounded border border-slate-200 px-1.5 py-1 text-right text-base tabular-nums focus:border-slate-800 focus:outline-none sm:w-20 sm:text-sm"
+        />
+      </td>
+      <td className="w-12 px-1 py-1.5 text-center">
+        {canUseFeet ? (
+          <button
+            onClick={() => {
+              if (isFeet) onPatch({ entry_mode: 'unit', entry_value: null, quantity: Math.round(Number(line.quantity) * 1000) / 1000 })
+              else onPatch({ entry_mode: 'feet', entry_value: qtyToFeet(Number(line.quantity)) })
+            }}
+            className="ml-1 w-10 rounded border border-slate-300 px-1 py-2 font-mono text-[10px] uppercase text-slate-500 hover:border-slate-800 sm:w-8 sm:py-1"
+            title={
+              isFeet
+                ? isSF
+                  ? `Entered in feet of run — converts at ${assembly!.typical_width_in ?? 25}″ deep. Tap for square feet.`
+                  : `Entered in feet — converts at ${assembly!.typical_width_in}″ per box. Tap for boxes.`
+                : 'Tap to enter this run in feet instead'
+            }
+          >
+            {unitLabel}
+          </button>
+        ) : (
+          <span className="ml-1 inline-block w-10 text-center font-mono text-[10px] uppercase text-slate-400 sm:w-8">{unitLabel}</span>
+        )}
+        {isFeet && (
+          <div className="mt-0.5 font-mono text-[10px] text-slate-400">
+            = {(Number(line.quantity)).toFixed(2)} {isSF ? 'SF' : 'boxes'}
+          </div>
+        )}
+      </td>
+      {/* rate/price column is desktop-only — hidden for EVERY row kind on phones so
+          mixed cabinet/one-off tables keep their columns aligned */}
+      <td className="hidden w-28 px-2 py-1.5 text-right tabular-nums whitespace-nowrap sm:table-cell">
+        {line.kind === 'assembly' ? (
+          <span className="text-xs text-slate-500" title="Computed: materials × markup + shop labor">
+            {Number(line.quantity) > 0 ? fmtCost(p.linePrice / (Number(line.quantity) * Number(area.multiplier))) : '—'}
+            /{assembly?.pricing_unit ?? 'EA'}
+          </span>
+        ) : (
+          <input
+            type="number" step="any" min="0"
+            aria-label={`Unit price for ${assembly?.name ?? line.name ?? 'line item'} in ${area.name}`}
+            value={priceDraft}
+            onChange={(e) => setPriceDraft(e.target.value)}
+            onBlur={() => onPatch({ unit_price: priceDraft === '' ? null : Number(priceDraft) })}
+            placeholder={line.kind === 'sub' ? 'quote $' : 'price $'}
+            className="w-24 rounded border border-slate-200 px-1.5 py-1 text-right text-sm tabular-nums focus:border-slate-800 focus:outline-none"
+          />
+        )}
+      </td>
+      <td className="w-24 px-1 py-1.5 text-right font-medium tabular-nums whitespace-nowrap sm:w-28 sm:px-2">
+        {fmtMoney(p.linePrice)}
+        {line.kind === 'sub' && (
+          <SubMarkupInput
+            value={line.markup_override ?? null}
+            fallback={ctx.settings.sub_markup ?? 1}
+            onSave={(markup_override) => onPatch({ markup_override })}
+          />
+        )}
+      </td>
+      <td className="w-10 px-0 py-0 text-right sm:w-8 sm:px-3 sm:py-1.5">
+        <button
+          onClick={onRemove}
+          aria-label="Remove line item"
+          className="inline-flex h-10 w-9 items-center justify-center text-lg leading-none text-slate-300 hover:text-red-600 sm:h-auto sm:w-auto sm:text-sm"
+        >
+          <UiIcon name="close" />
+        </button>
+      </td>
+    </tr>
+  )
+}
+
+function ShopRateOverride({ rate, defaultRate, disabled, hidden, onSave }: {
+  hidden: boolean
+  rate: number | null | undefined
+  defaultRate: number
+  disabled: boolean
+  onSave: (rate: number | null) => void
+}) {
+  const [draft, setDraft] = useState(rate == null ? '' : String(rate))
+  const value = draft === '' ? null : Number(draft)
+  return (
+    <div id="estimate-shop-rate" hidden={hidden} className="estimate-shop-rate-panel">
+      <form className="flex flex-wrap items-end gap-3" onSubmit={event => {
+        event.preventDefault()
+        if (rate !== undefined && !disabled && value !== rate) onSave(value)
+      }}>
+        <label className="text-sm">
+          Shop labor charge ($/hr)
+          <input type="number" min="0.01" max="999999.99" step="0.01" className="input mt-1 block w-40"
+            value={draft} placeholder={defaultRate.toFixed(2)} disabled={disabled || rate === undefined}
+            aria-describedby="shop-rate-help" onChange={event => setDraft(event.target.value)} />
+        </label>
+        <button type="submit" className="index-primary" disabled={disabled || rate === undefined || value === rate}>Save rate</button>
+        {rate != null && (
+          <button type="button" className="index-secondary" disabled={disabled} onClick={() => { setDraft(''); onSave(null) }}>Use company rate</button>
+        )}
+        <p id="shop-rate-help" className="basis-full text-sm">
+          {rate === undefined
+            ? 'Saving this rate will be available after the database update.'
+            : 'Company default: ' + fmtMoney(defaultRate) + '/hr. Leave blank to use it.'}
+        </p>
+      </form>
+    </div>
+  )
 }
