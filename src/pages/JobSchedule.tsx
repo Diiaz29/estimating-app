@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabase'
 import type {
   Area, Assembly, AssemblyMaterial, Bid, BidFinish, BidMaterialOverride, LineItem, Material, Setting,
 } from '../lib/types'
-import { buildContext, priceLine } from '../lib/pricing'
+import { buildContext, crewHeads, priceLine } from '../lib/pricing'
 import type { JobTask } from '../lib/schedule'
 import { completionDate, fmtDay, nextWorkday, parseDay, toDay } from '../lib/schedule'
 import ConfirmDialog from '../components/ConfirmDialog'
@@ -86,9 +86,7 @@ export default function JobSchedule() {
 
   async function seed() {
     setSeeding(true)
-    const heads = Math.max(1, Number(bid!.labor_heads ?? 1))
-    const installHeads = Math.max(1, Number(bid!.install_heads ?? 1))
-    const shopRate = ctx.settings.cost_shop_rate ?? 0
+    const crew = crewHeads(bid!)
 
     // shop hours + install hours per area, from the same engine the estimate uses
     let installHoursTotal = 0
@@ -97,11 +95,11 @@ export default function JobSchedule() {
       .map((area) => {
         let hours = 0
         for (const line of lines.filter((l) => l.area_id === area.id)) {
-          const p = priceLine(line, area, ctx)
-          hours += shopRate > 0 ? p.laborCost / shopRate : 0
+          const p = priceLine(line, area, ctx, crew)
+          hours += p.shopHours
           installHoursTotal += p.installHours
         }
-        return { area, days: Math.max(1, Math.ceil(hours / heads / 8)) }
+        return { area, days: Math.max(1, Math.ceil(hours / crew.shop / 8)) }
       })
 
     const today = nextWorkday(new Date(), holidays)
@@ -124,7 +122,7 @@ export default function JobSchedule() {
 
     push('Prepare casework and countertops for shipping', cursor, 1)
     cursor = nextWorkday(completionDate(cursor, 1, holidays), holidays)
-    const installDays = Math.max(1, Math.ceil(installHoursTotal / installHeads / 8))
+    const installDays = Math.max(1, Math.ceil(installHoursTotal / crew.install / 8))
     push('Install millwork', cursor, installDays)
 
     const { error } = await supabase!.from('job_tasks').insert(rows)

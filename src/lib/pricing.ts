@@ -1,3 +1,4 @@
+import { assemblyMinutesPerPerson } from './assemblyMinutes'
 // The pricing engine — plan §5, implemented as pure functions.
 // Everything reads from the libraries and Settings; nothing is hardcoded here.
 import type {
@@ -81,6 +82,15 @@ export function buildContext(
   }
 }
 
+export interface CrewHeads {
+  shop: number
+  install: number
+}
+
+export function crewHeads(bid: Pick<Bid, 'labor_heads' | 'install_heads'>): CrewHeads {
+  return { shop: Math.max(1, Number(bid.labor_heads ?? 1)), install: Math.max(1, Number(bid.install_heads ?? 1)) }
+}
+
 export interface Warning {
   kind: 'no-cost' | 'stale' | 'unassigned-slot' | 'no-assembly'
   message: string
@@ -103,6 +113,7 @@ export interface LinePricing {
   materialPrice: number
   laborPrice: number
   laborCost: number
+  shopHours: number
   installHours: number
   linePrice: number
   lineCost: number
@@ -113,7 +124,7 @@ export interface LinePricing {
 }
 
 /** Price one line item (already includes the area multiplier). */
-export function priceLine(line: LineItem, area: Area, ctx: PricingContext): LinePricing {
+export function priceLine(line: LineItem, area: Area, ctx: PricingContext, crew: CrewHeads = { shop: 1, install: 1 }): LinePricing {
   const mult = Number(area.multiplier) * Number(line.quantity)
   const warnings: Warning[] = []
 
@@ -122,7 +133,7 @@ export function priceLine(line: LineItem, area: Area, ctx: PricingContext): Line
     const unitCost = line.unit_cost == null ? unit : Number(line.unit_cost)
     if (line.unit_price == null) warnings.push({ kind: 'no-cost', message: `${line.name}: no price entered` })
     return {
-      materialCost: 0, materialPrice: 0, laborPrice: 0, laborCost: 0, installHours: 0,
+      materialCost: 0, materialPrice: 0, laborPrice: 0, laborCost: 0, shopHours: 0, installHours: 0,
       linePrice: unit * mult, lineCost: unitCost * mult, lfEquivalent: 0,
       unitMaterialCost: 0, bomDetail: [], warnings,
     }
@@ -134,7 +145,7 @@ export function priceLine(line: LineItem, area: Area, ctx: PricingContext): Line
     const markup = line.markup_override != null ? Number(line.markup_override) : ctx.settings.sub_markup ?? 1
     // entered forward: quote × markup — no back-division (plan §5)
     return {
-      materialCost: 0, materialPrice: 0, laborPrice: 0, laborCost: 0, installHours: 0,
+      materialCost: 0, materialPrice: 0, laborPrice: 0, laborCost: 0, shopHours: 0, installHours: 0,
       linePrice: quote * markup * mult, lineCost: quote * mult, lfEquivalent: 0,
       unitMaterialCost: 0, bomDetail: [], warnings,
     }
@@ -143,7 +154,7 @@ export function priceLine(line: LineItem, area: Area, ctx: PricingContext): Line
   const assembly = line.assembly_id ? ctx.assemblies.get(line.assembly_id) : undefined
   if (!assembly) {
     return {
-      materialCost: 0, materialPrice: 0, laborPrice: 0, laborCost: 0, installHours: 0,
+      materialCost: 0, materialPrice: 0, laborPrice: 0, laborCost: 0, shopHours: 0, installHours: 0,
       linePrice: 0, lineCost: 0, lfEquivalent: 0,
       unitMaterialCost: 0, bomDetail: [],
       warnings: [{ kind: 'no-assembly', message: 'Line has no assembly' }],
@@ -196,9 +207,11 @@ export function priceLine(line: LineItem, area: Area, ctx: PricingContext): Line
   const s = ctx.settings
   const materialCost = unitMaterialCost * mult
   const materialPrice = materialCost * (s.material_markup ?? 1)
-  const laborPrice = (Number(assembly.build_minutes) / 60) * (s.price_shop_rate ?? 0) * mult
-  const laborCost = (Number(assembly.build_minutes) / 60) * (s.cost_shop_rate ?? 0) * mult
-  const installHours = (Number(assembly.install_minutes) / 60) * mult
+  const minutes = assemblyMinutesPerPerson(assembly)
+  const shopHours = (minutes.build / 60) * mult * crew.shop
+  const laborPrice = shopHours * (s.price_shop_rate ?? 0)
+  const laborCost = shopHours * (s.cost_shop_rate ?? 0)
+  const installHours = (minutes.install / 60) * mult * crew.install
 
   const computedPrice = materialPrice + laborPrice
   const linePrice = line.rate_override != null ? Number(line.rate_override) * mult : computedPrice
@@ -217,6 +230,7 @@ export function priceLine(line: LineItem, area: Area, ctx: PricingContext): Line
     materialPrice,
     laborPrice,
     laborCost,
+    shopHours,
     installHours,
     linePrice,
     lineCost: materialCost + laborCost,
@@ -282,6 +296,7 @@ export function priceBid(
   computeOptionPrices = true,
 ): BidPricing {
   const s = ctx.settings
+  const crew = crewHeads(bid)
   const areaTotals = new Map<string, { price: number; warnings: Warning[] }>()
   let cabinetTotal = 0
   let alternatesTotal = 0
@@ -303,7 +318,7 @@ export function priceBid(
     let areaPrice = 0
     const areaWarnings: Warning[] = []
     for (const line of linesByArea.get(area.id) ?? []) {
-      const p = priceLine(line, area, ctx)
+      const p = priceLine(line, area, ctx, crew)
       areaPrice += p.linePrice
       areaWarnings.push(...p.warnings)
       if (!area.is_alternate) {
@@ -314,8 +329,7 @@ export function priceBid(
           assemblyTotal += p.linePrice
           costMaterials += p.materialCost
           costShopLabor += p.laborCost
-          const rate = ctx.settings.cost_shop_rate ?? 0
-          costShopHours += rate > 0 ? p.laborCost / rate : 0
+          costShopHours += p.shopHours
         } else if (line.kind === 'sub') {
           costSubs += p.lineCost
         } else {
@@ -330,7 +344,7 @@ export function priceBid(
   }
 
   const distance = Number(bid.distance_miles ?? 0)
-  const heads = Math.max(1, Number(bid.install_heads ?? 1))
+  const heads = crew.install
   // V9 basis: a per-diem "day" is install hours per head ÷ workday hours (fractional)
   const workday = s.per_diem_workday_hours ?? 10
   const installDaysFrac = installHours > 0 ? installHours / heads / workday : 0

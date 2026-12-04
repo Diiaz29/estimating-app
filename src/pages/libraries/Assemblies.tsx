@@ -1,3 +1,4 @@
+import { assemblyMinutesPerPerson, storeBuildMinutes, storeInstallMinutes } from '../../lib/assemblyMinutes'
 import { assemblyCategory, assemblyProductNumber, formatAssemblyNumber, matchesAssembly } from '../../lib/assemblySearch'
 import { nextAssemblyNumber, previewAssemblyNumberSeries, type AssemblyNumberSeries } from '../../lib/assemblyNumberSeries'
 import ConfirmDialog from '../../components/ConfirmDialog'
@@ -210,8 +211,7 @@ export default function Assemblies() {
     <div className="zaid-page zaid-assemblies">
       <div className="flex flex-wrap items-center gap-3">
         <p className="text-sm text-slate-500">
-          Cabinet types with their labor minutes and bill of materials. Priced per box (EA) or per
-          foot (LF).
+          Build and install minutes are per person, for one assembly unit.
         </p>
         {canEdit && (
           <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -281,7 +281,7 @@ export default function Assemblies() {
                     }} />
                   ) : (
                     <span className="text-xs text-slate-500 tabular-nums whitespace-nowrap">
-                      {Number(a.build_minutes)} min build · {Number(a.install_minutes)} min install
+                      {assemblyMinutesPerPerson(a).build} min build per person · {assemblyMinutesPerPerson(a).install} min install per person
                     </span>
                   )}
                   {a.pricing_unit === 'EA' && (
@@ -390,14 +390,15 @@ function AssemblyMinutesEditor({ assembly, onSaved }: {
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const values = draft ?? { build: String(assembly.build_minutes), install: String(assembly.install_minutes) }
+  const minutes = assemblyMinutesPerPerson(assembly)
+  const values = draft ?? { build: String(minutes.build), install: String(minutes.install) }
   const build = Number(values.build)
   const install = Number(values.install)
   const valid = values.build !== '' && values.install !== '' &&
     Number.isFinite(build) && Number.isFinite(install) && build >= 0 && install >= 0
   const changes: Partial<AssemblyMinutes> = {}
-  if (build !== Number(assembly.build_minutes)) changes.build_minutes = build
-  if (install !== Number(assembly.install_minutes)) changes.install_minutes = install
+  if (build !== minutes.build) changes.build_minutes = storeBuildMinutes(build)
+  if (install !== minutes.install) changes.install_minutes = storeInstallMinutes(install)
   const dirty = Object.keys(changes).length > 0
 
   function change(field: 'build' | 'install', value: string) {
@@ -428,15 +429,15 @@ function AssemblyMinutesEditor({ assembly, onSaved }: {
   return (
     <form className="relative z-10 flex flex-wrap items-end gap-x-2 gap-y-1" onSubmit={save}>
       <label className="block text-xs text-slate-500">
-        Build min
+        Build min / head
         <input type="number" min="0" step="any" required className="input mt-1 w-20 tabular-nums"
-          aria-label={`Build minutes for ${assembly.name}`} value={values.build}
+          aria-label={`Build minutes per shop head for ${assembly.name}`} value={values.build}
           disabled={busy} onChange={event => change('build', event.target.value)} />
       </label>
       <label className="block text-xs text-slate-500">
-        Install min
+        Install min / head
         <input type="number" min="0" step="any" required className="input mt-1 w-20 tabular-nums"
-          aria-label={`Install minutes for ${assembly.name}`} value={values.install}
+          aria-label={`Install minutes per install head for ${assembly.name}`} value={values.install}
           disabled={busy} onChange={event => change('install', event.target.value)} />
       </label>
       <button type="submit" className="index-secondary whitespace-nowrap" disabled={!dirty || !valid || busy}

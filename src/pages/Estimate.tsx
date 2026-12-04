@@ -12,7 +12,7 @@ import type {
   Area, AreaFinishOverride, AreaMaterialOverride, Assembly, AssemblyMaterial, Bid, BidAdders, BidFinish,
   BidMaterialOverride, ChangeOrder, Finish, LineItem, Material, Revision, Setting,
 } from '../lib/types'
-import { buildContext, priceBid, priceLine, resolveMaterialId } from '../lib/pricing'
+import { buildContext, crewHeads, priceBid, priceLine, resolveMaterialId, type CrewHeads } from '../lib/pricing'
 import { fmtCost, fmtDueDate, fmtMoney } from '../lib/format'
 import ConfirmDialog from '../components/ConfirmDialog'
 import ViewOnlyBanner from '../components/ViewOnlyBanner'
@@ -195,6 +195,7 @@ export default function Estimate() {
 
   if (error && !bid) return <div role="alert"><p>Could not load this estimate: {error}</p><button className="index-secondary" onClick={() => { setError(null); void loadAll().catch(e => setError(String(e))) }}>Retry loading</button></div>
   if (!bid || !pricing) return <p className="text-sm text-slate-500">Loading…</p>
+  const crew = crewHeads(bid)
 
   // ---------- mutations (optimistic where cheap) ----------
   async function addArea() {
@@ -384,7 +385,7 @@ export default function Estimate() {
     // this verbatim, so a snapshot never recalculates.
     const displayAreas = areas.map((area) => {
       const areaLines = (linesByArea.get(area.id) ?? []).map((line) => {
-        const p = priceLine(line, area, ctx)
+        const p = priceLine(line, area, ctx, crew)
         const assembly = line.assembly_id ? ctx.assemblies.get(line.assembly_id) : undefined
         return {
           label: line.kind === 'assembly' ? assembly?.name ?? '?' : line.name ?? '',
@@ -751,6 +752,7 @@ export default function Estimate() {
           lines={linesByArea.get(area.id) ?? []}
           assemblies={assemblies}
           ctx={ctx}
+          crew={crew}
           areaTotal={pricing.areaTotals.get(area.id)?.price ?? 0}
           optionAllIn={area.is_alternate ? pricing.alternateAllIn.get(area.id) ?? null : null}
           coNumber={coNumberByAreaId.get(area.id) ?? null}
@@ -1439,13 +1441,14 @@ function MaterialSwaps({
 // ---------------- Area card ----------------
 
 function AreaCard({
-  area, lines, assemblies, ctx, areaTotal, optionAllIn, coNumber, onPatch, onRemove, onDuplicate, onAddLine, onPatchLine, onRemoveLine,
+  area, lines, assemblies, ctx, crew, areaTotal, optionAllIn, coNumber, onPatch, onRemove, onDuplicate, onAddLine, onPatchLine, onRemoveLine,
   onSetAreaOverride, allMaterials, onSetAreaFinish, allFinishes,
 }: {
   area: Area
   lines: LineItem[]
   assemblies: Assembly[]
   ctx: ReturnType<typeof buildContext>
+  crew: CrewHeads
   areaTotal: number
   optionAllIn: number | null
   coNumber: number | null
@@ -1626,6 +1629,7 @@ function AreaCard({
                   line={line}
                   area={area}
                   ctx={ctx}
+                  crew={crew}
                   onPatch={(f) => onPatchLine(line, f)}
                   onRemove={() => onRemoveLine(line)}
                 />
@@ -1870,16 +1874,17 @@ function SubMarkupInput({ value, fallback, onSave }: { value: number | null; fal
 }
 
 function LineRow({
-  line, area, ctx, onPatch, onRemove,
+  line, area, ctx, crew, onPatch, onRemove,
 }: {
   line: LineItem
   area: Area
   ctx: ReturnType<typeof buildContext>
+  crew: CrewHeads
   onPatch: (fields: Partial<LineItem>) => void
   onRemove: () => void
 }) {
   const assembly = line.assembly_id ? ctx.assemblies.get(line.assembly_id) : undefined
-  const p = priceLine(line, area, ctx)
+  const p = priceLine(line, area, ctx, crew)
   const [qtyDraft, setQtyDraft] = useState('')
   const [nameDraft, setNameDraft] = useState(line.name ?? '')
   const [priceDraft, setPriceDraft] = useState(line.unit_price == null ? '' : String(line.unit_price))
