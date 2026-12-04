@@ -210,8 +210,7 @@ export default function Assemblies() {
     <div className="zaid-page zaid-assemblies">
       <div className="flex flex-wrap items-center gap-3">
         <p className="text-sm text-slate-500">
-          Cabinet types with their labor minutes and bill of materials. Priced per box (EA) or per
-          foot (LF).
+          Build and install minutes are per person, for one assembly unit.
         </p>
         {canEdit && (
           <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -281,7 +280,7 @@ export default function Assemblies() {
                     }} />
                   ) : (
                     <span className="text-xs text-slate-500 tabular-nums whitespace-nowrap">
-                      {Number(a.build_minutes)} min build · {Number(a.install_minutes)} min install
+                      {Number(a.build_minutes)} min build per person · {Number(a.install_minutes)} min install per person
                     </span>
                   )}
                   {a.pricing_unit === 'EA' && (
@@ -428,15 +427,15 @@ function AssemblyMinutesEditor({ assembly, onSaved }: {
   return (
     <form className="relative z-10 flex flex-wrap items-end gap-x-2 gap-y-1" onSubmit={save}>
       <label className="block text-xs text-slate-500">
-        Build min
+        Build min / head
         <input type="number" min="0" step="any" required className="input mt-1 w-20 tabular-nums"
-          aria-label={`Build minutes for ${assembly.name}`} value={values.build}
+          aria-label={`Build minutes per shop head for ${assembly.name}`} value={values.build}
           disabled={busy} onChange={event => change('build', event.target.value)} />
       </label>
       <label className="block text-xs text-slate-500">
-        Install min
+        Install min / head
         <input type="number" min="0" step="any" required className="input mt-1 w-20 tabular-nums"
-          aria-label={`Install minutes for ${assembly.name}`} value={values.install}
+          aria-label={`Install minutes per install head for ${assembly.name}`} value={values.install}
           disabled={busy} onChange={event => change('install', event.target.value)} />
       </label>
       <button type="submit" className="index-secondary whitespace-nowrap" disabled={!dirty || !valid || busy}

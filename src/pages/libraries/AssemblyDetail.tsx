@@ -170,7 +170,7 @@ export default function AssemblyDetail() {
       />
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <Field label={`Build minutes / ${unitWord}`}>
+        <Field label={`Build min per shop head / ${unitWord}`}>
           <input
             type="number" step="any" min="0"
             value={Number(assembly.build_minutes)}
@@ -179,7 +179,7 @@ export default function AssemblyDetail() {
             className="input"
           />
         </Field>
-        <Field label={`Install minutes / ${unitWord}`}>
+        <Field label={`Install min per install head / ${unitWord}`}>
           <input
             type="number" step="any" min="0"
             value={Number(assembly.install_minutes)}

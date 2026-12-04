@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import { buildContext, priceLine } from './pricing'
+import { buildContext, crewHeads, priceLine } from './pricing'
 import { completionDate, nextWorkday, parseDay, toDay } from './schedule'
 import type { Area, Assembly, AssemblyMaterial, Bid, BidFinish, BidMaterialOverride, LineItem, Material, Setting } from './types'
 
@@ -29,14 +29,12 @@ export async function estimateJobDates(job: Bid, start: string) {
   const lines = await supabase!.from('line_items').select('*').in('area_id', areas.map(row => row.id))
   if (lines.error) throw lines.error
   const ctx = buildContext(settings.data as Setting[], asm.data as Assembly[], bom.data as AssemblyMaterial[], mat.data as Material[], finish.data as BidFinish[], new Map((override.data as BidMaterialOverride[]).map(row => [row.from_material_id, row.to_material_id])))
-  const rate = ctx.settings.cost_shop_rate ?? 0
-  if (rate <= 0) throw new Error('Set a shop labor cost rate before estimating build time.')
-  const heads = Math.max(1, Number(job.labor_heads ?? 1))
+  const crew = crewHeads(job)
   let totalHours = 0
   const days = areas.reduce((total, area) => {
-    const hours = (lines.data as LineItem[]).filter(line => line.area_id === area.id).reduce((sum, line) => sum + priceLine(line, area, ctx).laborCost / rate, 0)
+    const hours = (lines.data as LineItem[]).filter(line => line.area_id === area.id).reduce((sum, line) => sum + priceLine(line, area, ctx, crew).shopHours, 0)
     totalHours += hours
-    return total + Math.max(1, Math.ceil(hours / heads / 8))
+    return total + Math.max(1, Math.ceil(hours / crew.shop / 8))
   }, 0)
   if (totalHours <= 0) throw new Error('This job has no estimated shop hours yet.')
   return { ...milestoneDates(start, days, new Set((hol.data as {day: string}[]).map(row => row.day))), days }

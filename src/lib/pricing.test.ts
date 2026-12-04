@@ -177,6 +177,24 @@ describe('priceLine — assembly', () => {
     expect(p.warnings).toHaveLength(0)
   })
 
+  it('scales build labor and install labor by their own crew sizes', () => {
+    const area = makeArea({ multiplier: 2 })
+    const line = assemblyLine({ quantity: 3 })
+    const p = priceLine(line, area, ctxWith(), { shop: 2, install: 3 })
+    expect(p.shopHours).toBe(12)
+    expect(p.laborPrice).toBe(12 * 60)
+    expect(p.laborCost).toBe(12 * 30)
+    expect(p.installHours).toBe(9)
+    expect(p.materialCost).toBe(6 * ONE_CAB.materialCost)
+    expect(p.shopHours / 2).toBe(6)
+    expect(p.installHours / 3).toBe(3)
+    const bid = makeBid({ labor_heads: 2, install_heads: 3, adders: { ...NO_ADDERS, install: true } })
+    const priced = priceBid(bid, [area], new Map([[area.id, [line]]]), ctxWith())
+    expect(priced.cabinetTotal).toBe(p.linePrice)
+    expect(priced.costBreakdown.shopHours).toBe(12)
+    expect(priced.adders.find(adder => adder.key === 'install')?.price).toBe(9 * 45)
+  })
+
   it('scales by line quantity and area multiplier together', () => {
     const p = priceLine(assemblyLine({ quantity: 3 }), makeArea({ multiplier: 2 }), ctxWith())
     // 3 × 2 = 6 units
@@ -372,12 +390,12 @@ describe('priceBid — totals and adders', () => {
   })
 
   it('per diem and lodging kick in past the distance threshold', () => {
-    // 60 cabs: installHours = 60×0.5 = 30 ; heads 2 ; workday 10 → daysFrac = 30/2/10 = 1.5, days=2
+    // 60 cabs × 0.5 hours per person × 2 heads = 60 labor hours, or three 10-hour crew days.
     const manyLines = new Map([['area-1', [assemblyLine({ quantity: 60 })]]])
     const bid = makeBid({ distance_miles: 60, install_heads: 2, adders: { ...NO_ADDERS, per_diem: true, lodging: true } })
     const r = priceBid(bid, areas, manyLines, ctxWith())
-    expect(r.adders.find((a) => a.key === 'per_diem')!.price).toBeCloseTo(1.5 * 2 * 50, 6) // 150
-    expect(r.adders.find((a) => a.key === 'lodging')!.price).toBeCloseTo(Math.ceil(2 / 2) * 175 * 2, 6) // 350
+    expect(r.adders.find((a) => a.key === 'per_diem')!.price).toBeCloseTo(3 * 2 * 50, 6)
+    expect(r.adders.find((a) => a.key === 'lodging')!.price).toBeCloseTo(Math.ceil(2 / 2) * 175 * 3, 6)
   })
 
   it('sums enabled adders into the contract and excludes disabled ones', () => {
