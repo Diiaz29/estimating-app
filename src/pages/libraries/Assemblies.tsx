@@ -255,25 +255,35 @@ export default function Assemblies() {
               const productNumber = assemblyProductNumber(a)
               const previewRow = previewAssemblies.find(row => row.id === a.id)
               return (
-                <Link
+                <div
                   key={a.id}
-                  to={previewRow ? '/libraries/assemblies' : `/libraries/assemblies/${a.id}`}
-                  onClick={previewRow ? event => event.preventDefault() : undefined}
-                  aria-disabled={previewRow ? true : undefined}
-                  tabIndex={previewRow ? -1 : undefined}
-                  className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-slate-50 ${i > 0 ? 'border-t border-slate-200' : ''}`}
+                  className={`relative flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 hover:bg-slate-50 ${i > 0 ? 'border-t border-slate-200' : ''}`}
                 >
                   <span className="rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-slate-500">
                     {a.pricing_unit}
                   </span>
-                  <span className="flex min-w-0 flex-1 basis-40 flex-wrap items-baseline gap-x-2">
-                    {productNumber && <span className="font-mono text-xs tabular-nums text-slate-500">{productNumber}</span>}
-                    <span className="min-w-0 truncate text-sm font-medium">{a.name}</span>
-                    {previewRow && <span className="text-xs text-slate-500">Preview</span>}
-                  </span>
-                  <span className="text-xs text-slate-500 tabular-nums whitespace-nowrap">
-                    {Number(a.build_minutes)} min build · {Number(a.install_minutes)} min install
-                  </span>
+                  {previewRow ? (
+                    <span className="flex min-w-0 flex-1 basis-40 flex-wrap items-baseline gap-x-2">
+                      {productNumber && <span className="font-mono text-xs tabular-nums text-slate-500">{productNumber}</span>}
+                      <span className="min-w-0 truncate text-sm font-medium">{a.name}</span>
+                      <span className="text-xs text-slate-500">Preview</span>
+                    </span>
+                  ) : (
+                    <Link to={`/libraries/assemblies/${a.id}`}
+                      className="flex min-w-0 flex-1 basis-40 flex-wrap items-baseline gap-x-2 before:absolute before:inset-0 focus-visible:underline">
+                      {productNumber && <span className="font-mono text-xs tabular-nums text-slate-500">{productNumber}</span>}
+                      <span className="min-w-0 truncate text-sm font-medium">{a.name}</span>
+                    </Link>
+                  )}
+                  {canEdit && !previewRow ? (
+                    <AssemblyMinutesEditor assembly={a} onSaved={minutes => {
+                      setAssemblies(current => current?.map(row => row.id === a.id ? { ...row, ...minutes } : row) ?? null)
+                    }} />
+                  ) : (
+                    <span className="text-xs text-slate-500 tabular-nums whitespace-nowrap">
+                      {Number(a.build_minutes)} min build · {Number(a.install_minutes)} min install
+                    </span>
+                  )}
                   {a.pricing_unit === 'EA' && (
                     <span
                       className={`whitespace-nowrap rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider ${
@@ -285,24 +295,21 @@ export default function Assemblies() {
                       {a.typical_width_in ? `${Number(a.typical_width_in)}"` : '?'} {a.width_confirmed ? '✓' : 'unconfirmed'}
                     </span>
                   )}
-                  {previewRow && <button type="button" className="text-xs text-red-600" onClick={event => {
+                  {previewRow && <button type="button" className="relative z-10 text-xs text-red-600" onClick={event => {
                     event.preventDefault()
                     setRemovingPreview(previewRow)
                   }}>Remove preview assembly</button>}
                   {canEdit && !previewRow && series.length > 0 && (
                     <button
-                      onClick={(e) => {
-                        e.preventDefault()
-                        e.stopPropagation()
-                        void duplicate(a)
-                      }}
+                      type="button"
+                      onClick={() => void duplicate(a)}
                       title="Duplicate this assembly with its bill of materials"
-                      className="text-slate-300 hover:text-slate-900"
+                      className="relative z-10 text-slate-300 hover:text-slate-900"
                     >
                       <UiIcon name="copy" />
                     </button>
                   )}
-                </Link>
+                </div>
               )
             })}
           </div>
@@ -370,6 +377,75 @@ export default function Assemblies() {
         />
       )}
     </div>
+  )
+}
+
+type AssemblyMinutes = Pick<Assembly, 'build_minutes' | 'install_minutes'>
+
+function AssemblyMinutesEditor({ assembly, onSaved }: {
+  assembly: Assembly
+  onSaved: (minutes: AssemblyMinutes) => void
+}) {
+  const [draft, setDraft] = useState<{ build: string; install: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const values = draft ?? { build: String(assembly.build_minutes), install: String(assembly.install_minutes) }
+  const build = Number(values.build)
+  const install = Number(values.install)
+  const valid = values.build !== '' && values.install !== '' &&
+    Number.isFinite(build) && Number.isFinite(install) && build >= 0 && install >= 0
+  const changes: Partial<AssemblyMinutes> = {}
+  if (build !== Number(assembly.build_minutes)) changes.build_minutes = build
+  if (install !== Number(assembly.install_minutes)) changes.install_minutes = install
+  const dirty = Object.keys(changes).length > 0
+
+  function change(field: 'build' | 'install', value: string) {
+    setDraft({ ...values, [field]: value })
+    setSaved(false)
+    setError(null)
+  }
+
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    if (!dirty || !valid || busy) return
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await supabase!.from('assemblies').update(changes).eq('id', assembly.id)
+        .select('build_minutes, install_minutes').single()
+      if (result.error) throw new Error(result.error.message)
+      onSaved(result.data)
+      setDraft(null)
+      setSaved(true)
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Try saving again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form className="relative z-10 flex flex-wrap items-end gap-x-2 gap-y-1" onSubmit={save}>
+      <label className="block text-xs text-slate-500">
+        Build min
+        <input type="number" min="0" step="any" required className="input mt-1 w-20 tabular-nums"
+          aria-label={`Build minutes for ${assembly.name}`} value={values.build}
+          disabled={busy} onChange={event => change('build', event.target.value)} />
+      </label>
+      <label className="block text-xs text-slate-500">
+        Install min
+        <input type="number" min="0" step="any" required className="input mt-1 w-20 tabular-nums"
+          aria-label={`Install minutes for ${assembly.name}`} value={values.install}
+          disabled={busy} onChange={event => change('install', event.target.value)} />
+      </label>
+      <button type="submit" className="index-secondary whitespace-nowrap" disabled={!dirty || !valid || busy}
+        aria-label={`Save minutes for ${assembly.name}`}>
+        {busy ? 'Saving…' : saved ? 'Saved' : 'Save'}
+      </button>
+      {saved && <span role="status" className="sr-only">Minutes saved for {assembly.name}.</span>}
+      {error && <p role="alert" className="basis-full text-xs text-red-700">Could not save minutes. {error}</p>}
+    </form>
   )
 }
 
