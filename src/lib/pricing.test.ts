@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { buildContext, priceBid, priceChangeOrder, priceLine, resolveMaterialId } from './pricing'
+import { buildContext, priceBid, priceChangeOrder, priceChangeOrderDetails, changeOrderAddedCostsTotal, changeOrderAdderSelection, baseAdderSelection, priceLine, resolveMaterialId } from './pricing'
 import { actualsLaborCosts } from './actuals'
 import type {
   AreaFinishOverride,
@@ -460,5 +460,82 @@ describe('itemized change order pricing', () => {
     expect(before.contractAmount).toBeCloseTo(priceBid(bid, [base], lines, ctx).contractAmount)
     const expected = lines.get(draft.id)!.reduce((sum, line) => sum + priceLine(line, draft, ctx).linePrice, 0)
     expect(priceChangeOrder(bid, [base, draft], lines, ctx, 'co-1')).toBeCloseTo(expected)
+  })
+})
+
+describe('independent change order added costs', () => {
+  const base = makeArea({ id: 'base' })
+  const draft = makeArea({ id: 'co-room', change_order_id: 'co-1', is_alternate: true })
+  const other = makeArea({ id: 'co-other', change_order_id: 'co-2', is_alternate: true })
+  const areaRows = [base, draft, other]
+  const lines = new Map(areaRows.map((a, i) => [a.id, [assemblyLine({ area_id: a.id, quantity: [10, 3, 2][i] })]]))
+
+  it('inherits switches for legacy drafts, and lets one CO override them without changing the original or another draft', () => {
+    const ctx = ctxWith()
+    const original = makeBid({ adders: { ...NO_ADDERS, delivery: true } })
+    const defaults = priceChangeOrderDetails(original, areaRows, lines, ctx, 'co-1')
+    const configured = { ...original, adders: { ...original.adders, change_orders: { 'co-1': { enabled: { ...NO_ADDERS, install: true } } } } }
+    const custom = priceChangeOrderDetails(configured, areaRows, lines, ctx, 'co-1')
+    expect(defaults.adders.find(a => a.key === 'delivery')?.enabled).toBe(true)
+    expect(custom.adders.find(a => a.key === 'install')?.enabled).toBe(true)
+    expect(custom.adders.find(a => a.key === 'delivery')?.enabled).toBe(false)
+    expect(custom.adders.find(a => a.key === 'delivery')!.price).toBeGreaterThan(0)
+    expect(changeOrderAddedCostsTotal(custom)).toBeCloseTo(custom.adders.find(a => a.key === 'install')!.price)
+    expect(priceBid(configured, areaRows, lines, ctx).contractAmount).toBeCloseTo(priceBid(original, areaRows, lines, ctx).contractAmount)
+    expect(priceChangeOrder(configured, areaRows, lines, ctx, 'co-2')).toBeCloseTo(priceChangeOrder(original, areaRows, lines, ctx, 'co-2'))
+    expect(changeOrderAdderSelection(configured, 'co-2')).toEqual(baseAdderSelection(original.adders))
+  })
+
+  it('reconciles the approved contract exactly, with original and CO costs separate, and excludes the reopened draft', () => {
+    const ctx = ctxWith()
+    const original = makeBid({ distance_miles: 60, adders: { ...ALL_ADDERS, install: false } })
+    const enabled = { ...NO_ADDERS, install: true, insurance: true }
+    const bid = { ...original, adders: { ...original.adders, change_orders: { 'co-1': { enabled } } } }
+    const before = priceBid(bid, areaRows, lines, ctx)
+    const details = priceChangeOrderDetails(bid, areaRows, lines, ctx, 'co-1')
+    const approvedBid = { ...bid, adders: { ...bid.adders, change_orders: { 'co-1': { enabled, approved: details } } } }
+    const approvedAreas = areaRows.map(a => a.id === draft.id ? { ...a, is_alternate: false } : a)
+    const after = priceBid(approvedBid, approvedAreas, lines, ctx)
+    const delta = priceChangeOrder(bid, areaRows, lines, ctx, 'co-1')
+    expect(after.contractAmount).toBeCloseTo(before.contractAmount + delta, 6)
+    expect(after.baseAdders).toEqual(before.baseAdders)
+    expect(after.addersTotal).toBeCloseTo(before.addersTotal + changeOrderAddedCostsTotal(details), 6)
+    expect(after.baseAdders.find(a => a.key === 'install')!.enabled).toBe(false)
+    expect(after.adders.find(a => a.key === 'install')!.enabled).toBe(true)
+    expect(after.installLaborCost).toBeCloseTo(details.installLaborCost)
+    expect(after.costBreakdown.install).toBeCloseTo(details.adders.find(a => a.key === 'install')!.cost)
+    expect(priceBid(approvedBid, areaRows, lines, ctx).contractAmount).toBeCloseTo(before.contractAmount)
+  })
+
+  it('preserves all legacy approved scope and charges separately approved COs only once even with multiple rooms', () => {
+    const ctx = ctxWith()
+    const legacy = makeArea({ id: 'legacy', change_order_id: 'legacy-co' })
+    const extraRoom = makeArea({ id: 'co-room-2', change_order_id: 'co-1', is_alternate: true })
+    const areas = [base, legacy, draft, extraRoom, other]
+    const allLines = new Map(areas.map((a, i) => [a.id, [assemblyLine({ area_id: a.id, quantity: i + 1 })]]))
+    const bid = makeBid({ adders: ALL_ADDERS })
+    const before = priceBid(bid, areas, allLines, ctx)
+    const details = priceChangeOrderDetails(bid, areas, allLines, ctx, 'co-1')
+    const configured = { ...bid, adders: { ...bid.adders, change_orders: { 'co-1': { enabled: ALL_ADDERS, approved: details } } } }
+    const approved = areas.map(a => a.change_order_id === 'co-1' ? { ...a, is_alternate: false } : a)
+    const after = priceBid(configured, approved, allLines, ctx)
+    expect(after.baseAdders).toEqual(before.baseAdders)
+    expect(after.contractAmount).toBeCloseTo(before.contractAmount + details.itemSubtotal + changeOrderAddedCostsTotal(details))
+    expect(after.approvedChangeOrderAddersTotal).toBeCloseTo(changeOrderAddedCostsTotal(details))
+  })
+
+  it('keeps approved added costs fixed when current bid rates or switches change', () => {
+    const ctx = ctxWith()
+    const bid = makeBid({ adders: ALL_ADDERS })
+    const enabled = { ...NO_ADDERS, delivery: true }
+    const configured = { ...bid, adders: { ...bid.adders, change_orders: { 'co-1': { enabled } } } }
+    const approved = priceChangeOrderDetails(configured, areaRows, lines, ctx, 'co-1')
+    const approvedBid = { ...configured, adders: { ...NO_ADDERS, change_orders: { 'co-1': { enabled, approved } } } }
+    const approvedAreas = areaRows.map(a => a.id === draft.id ? { ...a, is_alternate: false } : a)
+    const later = { ...ctx, settings: { ...ctx.settings, delivery_rate_in_town: 999 } }
+    const priced = priceBid(approvedBid, approvedAreas, lines, later)
+    expect(priced.addersTotal).toBeCloseTo(changeOrderAddedCostsTotal(approved))
+    expect(priced.baseAdders.find(a => a.key === 'delivery')?.enabled).toBe(false)
+    expect(priced.adders.find(a => a.key === 'delivery')?.price).toBeCloseTo(changeOrderAddedCostsTotal(approved))
   })
 })

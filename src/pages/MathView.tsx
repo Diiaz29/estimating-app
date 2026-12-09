@@ -273,15 +273,18 @@ export default function MathView() {
         <h2 className="font-mono text-[11px] uppercase tracking-widest text-slate-500">Added costs</h2>
         <div className="rounded-lg border-2 border-slate-800 bg-white p-4 text-sm space-y-3">
           <MathStep label="Job facts the added costs use" muted>
-            {n(pricing.installHours)} install hrs · {n(pricing.lfTotal)} LF · {n(Number(bid.distance_miles ?? 0))} miles ·{' '}
+            {n(pricing.baseAdderFacts.installHours)} install hrs · {n(pricing.baseAdderFacts.lfTotal)} LF · {n(Number(bid.distance_miles ?? 0))} miles ·{' '}
             {crew.install} install heads. "Cabinet work" below means assembly
             lines only — one-offs and subs don't get the percentage added costs.
           </MathStep>
-          {pricing.adders.map((a) => (
+          {pricing.baseAdders.map((a) => (
             <MathStep key={a.key} label={a.label + (a.enabled ? '' : ' (OFF)')}>
-              <AdderFormula adderKey={a.key} pricing={pricing} s={s} bid={bid} /> = <b>{fmtMoney(a.price)}</b>
+              <AdderFormula adderKey={a.key} pricing={{ ...pricing, ...pricing.baseAdderFacts }} s={s} bid={bid} /> = <b>{fmtMoney(a.price)}</b>
             </MathStep>
           ))}
+          {pricing.approvedChangeOrderAddersTotal !== 0 && (
+            <MathStep label="Approved change order added costs">Saved CO charges = <b>{fmtMoney(pricing.approvedChangeOrderAddersTotal)}</b></MathStep>
+          )}
         </div>
       </section>
 

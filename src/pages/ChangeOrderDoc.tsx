@@ -7,7 +7,7 @@ import type {
   Area, AreaFinishOverride, AreaMaterialOverride, Assembly, AssemblyMaterial, Bid, BidCustomer, BidFinish,
   BidMaterialOverride, ChangeOrder, LineItem, Material, Profile, Setting,
 } from '../lib/types'
-import { buildContext, crewHeads, priceBid, priceChangeOrder, priceLine, resolveMaterialId } from '../lib/pricing'
+import { buildContext, crewHeads, priceBid, priceChangeOrderDetails, changeOrderAddedCostsTotal, priceLine, resolveMaterialId } from '../lib/pricing'
 import { fmtMoney, partyLabels } from '../lib/format'
 import { LOGO_URL } from '../lib/branding'
 import VendorSignature from '../components/VendorSignature'
@@ -128,10 +128,13 @@ export default function ChangeOrderDoc() {
   const coAreas = areas.filter((a) => a.change_order_id === co.id)
   const approved = co.status === 'approved'
   const coAdj = Number(co.price_adjustment ?? 0)
+  const coCosts = approved
+    ? bid.adders.change_orders?.[co.id]?.approved
+    : priceChangeOrderDetails(bid, areas, linesByArea, ctx, co.id)
   // draft: live numbers; approved: the numbers locked at approval
   const amount = approved
     ? Number(co.amount ?? 0)
-    : priceChangeOrder(bid, areas, linesByArea, ctx, co.id) + coAdj
+    : (coCosts!.itemSubtotal + changeOrderAddedCostsTotal(coCosts!)) + coAdj
   const scopeAmount = amount - coAdj
   const prior = approved ? Number(co.prior_contract ?? 0) : pricing.contractAmount
   const newContract = prior + amount
@@ -170,8 +173,7 @@ export default function ChangeOrderDoc() {
       total: pricing.areaTotals.get(area.id)?.price ?? 0,
     }
   })
-  const lineTotal = scopeAreas.reduce((sum, area) => sum + area.total, 0)
-  const addedCosts = scopeAmount - lineTotal
+  const lineTotal = coCosts?.itemSubtotal ?? scopeAreas.reduce((sum, area) => sum + area.total, 0)
 
   async function saveDescription() {
     const description = descDraft.trim() || null
@@ -305,13 +307,18 @@ export default function ChangeOrderDoc() {
               <td className="px-2 py-1">Original Contract Amount</td>
               <td className="px-2 py-1 text-right tabular-nums">{fmtMoney(prior)}</td>
             </tr>
-            {!approved && scopeAreas.length > 0 && (
+            {coCosts && (
               <>
                 <tr className="border-b border-slate-300"><td className="px-2 py-1">Millwork &amp; item subtotal</td><td className="px-2 py-1 text-right tabular-nums">{fmtMoney(lineTotal)}</td></tr>
-                {Math.abs(addedCosts) >= 0.005 && <tr className="border-b border-slate-300"><td className="px-2 py-1">Added costs</td><td className="px-2 py-1 text-right tabular-nums">{fmtMoney(addedCosts)}</td></tr>}
+                {coCosts.adders.filter(a => a.enabled).map(a => (
+                  <tr key={a.key} className="border-b border-slate-200">
+                    <td className="px-2 py-1">{a.label}</td><td className="px-2 py-1 text-right tabular-nums">{fmtMoney(a.price)}</td>
+                  </tr>
+                ))}
+                <tr className="border-b border-slate-300 font-semibold"><td className="px-2 py-1">Included added costs</td><td className="px-2 py-1 text-right tabular-nums">{fmtMoney(changeOrderAddedCostsTotal(coCosts))}</td></tr>
               </>
             )}
-            {approved && coAdj !== 0 && <tr className="border-b border-slate-300"><td className="px-2 py-1">Scope change</td><td className="px-2 py-1 text-right tabular-nums">{fmtMoney(scopeAmount)}</td></tr>}
+            {approved && !coCosts && coAdj !== 0 && <tr className="border-b border-slate-300"><td className="px-2 py-1">Scope change</td><td className="px-2 py-1 text-right tabular-nums">{fmtMoney(scopeAmount)}</td></tr>}
             {coAdj !== 0 && (
               <>
                 <tr className="border-b border-slate-300">

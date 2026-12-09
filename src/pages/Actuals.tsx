@@ -183,7 +183,7 @@ export default function Actuals() {
   const s = ctx.settings
   const cb = pricing.costBreakdown
   const labor = actualsLaborCosts(s, actuals.shop_hours, actuals.install_hours,
-    pricing.installHours, cb.install, bid.adders.install)
+    pricing.installHours, cb.install, bid.adders.install, pricing.installLaborCost)
   const shopRate = labor.rate
   const estInstallLabor = labor.estimatedInstallLabor
   const estFuel = labor.estimatedFuel

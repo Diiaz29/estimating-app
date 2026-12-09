@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { nextJobNumber } from './format'
+import { baseAdderSelection } from './pricing'
 import type { Bid } from './types'
 
 /**
@@ -29,7 +30,7 @@ export async function duplicateBid(source: Bid): Promise<string> {
       tax_exempt: source.tax_exempt,
       bid_value: source.bid_value,
       drawings_date: source.drawings_date,
-      adders: source.adders,
+      adders: baseAdderSelection(source.adders),
       inclusions: source.inclusions,
       exclusions: source.exclusions,
       notes: source.notes,

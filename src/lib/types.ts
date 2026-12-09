@@ -50,7 +50,7 @@ export interface Bid {
   tax_exempt: boolean
   bid_value: number | null
   drawings_date: string | null
-  adders: BidAdders
+  adders: BidAdders & { change_orders?: Record<string, ChangeOrderAdderSelection> }
   inclusions: string | null
   exclusions: string | null
   notes: string | null
@@ -199,6 +199,19 @@ export interface BidAdders {
   lodging: boolean
   general_conditions: boolean
   insurance: boolean
+}
+
+/** Stored alongside the existing bid's JSONB adder switches. Each CO owns
+ * its own selection; an approval freezes its incremental adder charges. */
+export interface ChangeOrderAdderSelection {
+  enabled: BidAdders
+  approved?: ChangeOrderAddedCosts
+}
+
+export interface ChangeOrderAddedCosts {
+  itemSubtotal: number
+  installLaborCost: number
+  adders: { key: keyof BidAdders; label: string; price: number; cost: number; enabled: boolean }[]
 }
 
 export interface Revision {
