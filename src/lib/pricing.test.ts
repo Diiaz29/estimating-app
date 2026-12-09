@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { buildContext, priceBid, priceLine, resolveMaterialId } from './pricing'
+import { buildContext, priceBid, priceChangeOrder, priceLine, resolveMaterialId } from './pricing'
 import { actualsLaborCosts } from './actuals'
 import type {
   AreaFinishOverride,
@@ -418,5 +418,47 @@ describe('priceBid — alternates', () => {
     expect(r.alternatesTotal).toBeCloseTo(ONE_CAB.price, 6)
     // install hours come only from the base area
     expect(r.installHours).toBeCloseTo(ONE_CAB.installHours, 6)
+  })
+})
+
+describe('itemized change order pricing', () => {
+  it('includes all rooms in the selected draft, applies a combined delivery threshold once, and excludes unrelated options', () => {
+    const bid = makeBid({ adders: { ...NO_ADDERS, delivery: true }, price_adjustment: 250 })
+    const areas = [
+      makeArea({ id: 'base' }),
+      makeArea({ id: 'co-a', is_alternate: true, change_order_id: 'co-1' }),
+      makeArea({ id: 'co-b', is_alternate: true, change_order_id: 'co-1' }),
+      makeArea({ id: 'other', is_alternate: true, change_order_id: 'co-2' }),
+      makeArea({ id: 'option', is_alternate: true }),
+    ]
+    const counts = [10, 20, 20, 70, 70]
+    const lines = new Map(areas.map((a, i) => [a.id, [assemblyLine({ area_id: a.id, quantity: counts[i] })]]))
+    const ctx = ctxWith()
+    const before = priceBid(bid, areas, lines, ctx)
+    const after = priceBid(bid, areas.map(a => a.change_order_id === 'co-1' ? { ...a, is_alternate: false } : a), lines, ctx)
+    const total = priceChangeOrder(bid, areas, lines, ctx, 'co-1')
+    expect(before.lfTotal).toBe(20)
+    expect(after.lfTotal).toBe(100)
+    expect(total).toBeCloseTo(after.contractAmount - before.contractAmount, 6)
+    expect(total).toBeCloseTo(before.alternateAllIn.get('co-a')! + before.alternateAllIn.get('co-b')! + 1300, 6)
+    expect(priceChangeOrder(bid, areas, lines, ctx, 'empty')).toBe(0)
+  })
+
+  it('retains the signed contract total when a draft has only a manual item or a subcontract', () => {
+    const bid = makeBid()
+    const base = makeArea()
+    const draft = makeArea({ id: 'co', multiplier: 2, is_alternate: true, change_order_id: 'co-1' })
+    const lines = new Map([
+      [base.id, [assemblyLine()]],
+      [draft.id, [
+        assemblyLine({ id: 'manual', area_id: draft.id, kind: 'manual', assembly_id: null, quantity: 3, unit_price: 100, unit_cost: 50 }),
+        assemblyLine({ id: 'quote', area_id: draft.id, kind: 'sub', assembly_id: null, quantity: 1, unit_cost: 200 }),
+      ]],
+    ])
+    const ctx = ctxWith()
+    const before = priceBid(bid, [base, draft], lines, ctx)
+    expect(before.contractAmount).toBeCloseTo(priceBid(bid, [base], lines, ctx).contractAmount)
+    const expected = lines.get(draft.id)!.reduce((sum, line) => sum + priceLine(line, draft, ctx).linePrice, 0)
+    expect(priceChangeOrder(bid, [base, draft], lines, ctx, 'co-1')).toBeCloseTo(expected)
   })
 })

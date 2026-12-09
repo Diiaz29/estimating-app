@@ -7,10 +7,11 @@ import type {
   Area, AreaFinishOverride, AreaMaterialOverride, Assembly, AssemblyMaterial, Bid, BidCustomer, BidFinish,
   BidMaterialOverride, ChangeOrder, LineItem, Material, Profile, Setting,
 } from '../lib/types'
-import { buildContext, priceBid } from '../lib/pricing'
+import { buildContext, crewHeads, priceBid, priceChangeOrder, priceLine, resolveMaterialId } from '../lib/pricing'
 import { fmtMoney, partyLabels } from '../lib/format'
 import { LOGO_URL } from '../lib/branding'
 import VendorSignature from '../components/VendorSignature'
+import { proposalFinishes } from '../lib/proposalFinishes'
 
 /** Printable change order: original contract, the change, new contract, signatures.
  *  Draft COs price live; approved COs print their locked numbers. */
@@ -45,7 +46,7 @@ export default function ChangeOrderDoc() {
       const [bidRes, coRes, areaRes, asmRes, bomRes, matRes, bfRes, ovrRes, setRes, gcRes, coTextRes] =
         await Promise.all([
           supabase!.from('bids').select('*').eq('id', id!).single(),
-          supabase!.from('change_orders').select('*').eq('id', coId!).single(),
+          supabase!.from('change_orders').select('*').eq('id', coId!).eq('bid_id', id!).single(),
           supabase!.from('areas').select('*').eq('bid_id', id!).order('sort_order'),
           supabase!.from('assemblies').select('*'),
           supabase!.from('assembly_materials').select('*'),
@@ -130,7 +131,7 @@ export default function ChangeOrderDoc() {
   // draft: live numbers; approved: the numbers locked at approval
   const amount = approved
     ? Number(co.amount ?? 0)
-    : coAreas.reduce((s, a) => s + (pricing.alternateAllIn.get(a.id) ?? 0), 0) + coAdj
+    : priceChangeOrder(bid, areas, linesByArea, ctx, co.id) + coAdj
   const scopeAmount = amount - coAdj
   const prior = approved ? Number(co.prior_contract ?? 0) : pricing.contractAmount
   const newContract = prior + amount
@@ -141,13 +142,36 @@ export default function ChangeOrderDoc() {
   const docDate = approved && co.approved_at ? new Date(co.approved_at) : new Date()
   const dateLabel = docDate.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })
 
-  const scopeLines = coAreas.flatMap((area) =>
-    (linesByArea.get(area.id) ?? []).map((l) => {
-      const asm = l.assembly_id ? ctx.assemblies.get(l.assembly_id) : undefined
-      const qty = l.entry_mode === 'feet' ? `${l.entry_value} LF` : `${Number(l.quantity)} ${asm?.pricing_unit ?? 'EA'}`
-      return `${asm?.name ?? l.name} (${qty})`
-    }),
-  )
+  const scopeAreas = coAreas.map(area => {
+    const areaLines = linesByArea.get(area.id) ?? []
+    const multiplier = Number(area.multiplier)
+    return {
+      area,
+      lines: areaLines.map(line => {
+        const asm = line.assembly_id ? ctx.assemblies.get(line.assembly_id) : undefined
+        const qty = line.entry_mode === 'feet'
+          ? Math.round(Number(line.entry_value) * multiplier * 100) / 100
+          : Number(line.quantity) * multiplier
+        return {
+          id: line.id,
+          label: asm?.name ?? line.name ?? 'Item',
+          qty,
+          unit: line.entry_mode === 'feet' ? 'LF' : asm?.pricing_unit ?? 'EA',
+          price: priceLine(line, area, ctx, crewHeads(bid)).linePrice,
+        }
+      }),
+      finishes: proposalFinishes(areaLines, ctx.bomByAssembly, bidFinishes, areaFinishOverrides.filter(o => o.area_id === area.id)),
+      hardware: [...new Set(areaLines
+        .flatMap(l => l.assembly_id ? ctx.bomByAssembly.get(l.assembly_id) ?? [] : [])
+        .filter(r => r.material_id)
+        .map(r => ctx.materials.get(resolveMaterialId(ctx, area.id, r.material_id!)))
+        .filter(m => m && (m.category === 'HARDWARE' || m.category === 'EQUIPMENT'))
+        .map(m => m!.name))],
+      total: pricing.areaTotals.get(area.id)?.price ?? 0,
+    }
+  })
+  const lineTotal = scopeAreas.reduce((sum, area) => sum + area.total, 0)
+  const addedCosts = scopeAmount - lineTotal
 
   async function saveDescription() {
     const description = descDraft.trim() || null
@@ -158,8 +182,8 @@ export default function ChangeOrderDoc() {
   return (
     <div className="zaid-page zaid-changeorderdoc max-w-3xl space-y-4 pb-10 print:max-w-none print:pb-0">
       <div className="flex flex-wrap items-center gap-3 print:hidden">
-        <Link to={`/bids/${bid.id}/estimate`} className="text-sm text-slate-500 hover:text-slate-900">
-          <UiIcon name="left" /> Estimate
+        <Link to={`/bids/${bid.id}/estimate?co=${co.id}`} className="text-sm text-slate-500 hover:text-slate-900">
+          <UiIcon name="left" /> {approved ? 'View change order estimate' : 'Edit change order estimate'}
         </Link>
         {!approved && (
           <span className="rounded-full border border-amber-400 bg-amber-50 px-3 py-1 font-mono text-[11px] uppercase tracking-wider text-amber-800">
@@ -190,7 +214,7 @@ export default function ChangeOrderDoc() {
         </button>
       </div>
 
-      {canEdit && (
+      {canEdit && !approved && (
         <label className="block print:hidden">
           <span className="font-mono text-[11px] uppercase tracking-widest text-slate-500">
             Description — prints on the document
@@ -234,10 +258,44 @@ export default function ChangeOrderDoc() {
         <SectionHead>Description of Change</SectionHead>
         <p className="font-semibold">{co.title}</p>
         {co.description && <p className="mt-0.5 whitespace-pre-wrap">{co.description}</p>}
-        {scopeLines.length > 0 && (
-          <p className="mt-1">
-            <b>Includes:</b> {scopeLines.join('; ')}
-          </p>
+        {scopeAreas.some(scope => scope.lines.length || scope.area.inclusions || scope.area.exclusions) && (
+          <>
+            <SectionHead>Millwork Estimate — Change Order Scope</SectionHead>
+            <div className="space-y-3">
+              {scopeAreas.map(({ area, lines, finishes, hardware, total }, index) => (
+                <div key={area.id} className="border-2 border-slate-900">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-400 bg-slate-100 px-2 py-1 font-semibold">
+                    <span>Item {index + 1} | {area.name} | {Number(area.multiplier)} Unit{Number(area.multiplier) !== 1 ? 's' : ''}</span>
+                    <span className="font-normal">Drawing Ref: <b>{area.sheet_ref ?? '—'}</b></span>
+                  </div>
+                  {lines.length > 0 && (
+                    <table className="w-full">
+                      <thead className="border-b border-slate-300 text-left text-[10px] uppercase text-slate-600">
+                        <tr><th className="px-2 py-1">Assembly / item</th><th className="px-2 py-1 text-right">Qty</th><th className="px-2 py-1 text-center">Unit</th>{!approved && <th className="px-2 py-1 text-right">Amount</th>}</tr>
+                      </thead>
+                      <tbody>
+                        {lines.map(line => (
+                          <tr key={line.id} className="border-b border-slate-200">
+                            <td className="px-2 py-1">{line.label}</td>
+                            <td className="px-2 py-1 text-right tabular-nums">{line.qty}</td>
+                            <td className="px-2 py-1 text-center">{line.unit}</td>
+                            {!approved && <td className="px-2 py-1 text-right tabular-nums">{fmtMoney(line.price)}</td>}
+                          </tr>
+                        ))}
+                      </tbody>
+                      {!approved && <tfoot><tr className="bg-slate-50 font-semibold"><td colSpan={3} className="px-2 py-1">Area subtotal</td><td className="px-2 py-1 text-right tabular-nums">{fmtMoney(total)}</td></tr></tfoot>}
+                    </table>
+                  )}
+                  <div className="space-y-0.5 px-2 py-1.5">
+                    {area.inclusions && <p><b>Also includes:</b> <span className="whitespace-pre-wrap">{area.inclusions}</span></p>}
+                    {finishes.length > 0 && <p><b>Finishes:</b> {finishes.map(f => `${f.slot}: ${f.name}`).join('; ')}</p>}
+                    {hardware.length > 0 && <p><b>Hardware:</b> {hardware.join('; ')}</p>}
+                    {area.exclusions && <p><b>Exclusions:</b> <span className="whitespace-pre-wrap">{area.exclusions}</span></p>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
         )}
 
         <SectionHead>Contract Adjustment</SectionHead>
@@ -247,12 +305,15 @@ export default function ChangeOrderDoc() {
               <td className="px-2 py-1">Original Contract Amount</td>
               <td className="px-2 py-1 text-right tabular-nums">{fmtMoney(prior)}</td>
             </tr>
+            {!approved && scopeAreas.length > 0 && (
+              <>
+                <tr className="border-b border-slate-300"><td className="px-2 py-1">Millwork &amp; item subtotal</td><td className="px-2 py-1 text-right tabular-nums">{fmtMoney(lineTotal)}</td></tr>
+                {Math.abs(addedCosts) >= 0.005 && <tr className="border-b border-slate-300"><td className="px-2 py-1">Added costs</td><td className="px-2 py-1 text-right tabular-nums">{fmtMoney(addedCosts)}</td></tr>}
+              </>
+            )}
+            {approved && coAdj !== 0 && <tr className="border-b border-slate-300"><td className="px-2 py-1">Scope change</td><td className="px-2 py-1 text-right tabular-nums">{fmtMoney(scopeAmount)}</td></tr>}
             {coAdj !== 0 && (
               <>
-                <tr className="border-b border-slate-300">
-                  <td className="px-2 py-1">Scope change</td>
-                  <td className="px-2 py-1 text-right tabular-nums">{fmtMoney(scopeAmount)}</td>
-                </tr>
                 <tr className="border-b border-slate-300">
                   <td className="px-2 py-1">{coAdj < 0 ? 'Discount' : 'Price adjustment'}</td>
                   <td className="px-2 py-1 text-right tabular-nums">{fmtMoney(coAdj)}</td>
