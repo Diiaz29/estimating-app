@@ -5,14 +5,14 @@ import SaveFeedback from '../components/SaveFeedback'
 import { useSaveQueue } from '../lib/useSaveQueue'
 import { checkedWrite } from '../lib/saveQueue'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import type {
   Area, AreaFinishOverride, AreaMaterialOverride, Assembly, AssemblyMaterial, Bid, BidAdders, BidFinish,
   BidMaterialOverride, ChangeOrder, Finish, LineItem, Material, Revision, Setting,
 } from '../lib/types'
-import { buildContext, crewHeads, priceBid, priceLine, resolveMaterialId, type CrewHeads } from '../lib/pricing'
+import { buildContext, crewHeads, priceBid, priceLine, priceChangeOrder, resolveMaterialId, type CrewHeads } from '../lib/pricing'
 import { fmtCost, fmtDueDate, fmtMoney } from '../lib/format'
 import ConfirmDialog from '../components/ConfirmDialog'
 import ViewOnlyBanner from '../components/ViewOnlyBanner'
@@ -47,6 +47,8 @@ function hardwareLabel(name: string): string {
 
 export default function Estimate() {
   const { id } = useParams<{ id: string }>()
+  const [searchParams] = useSearchParams()
+  const requestedCo = searchParams.get('co')
   const { isAdmin, canEdit, session } = useAuth()
   const review = useBidReview(id, canEdit)
   const reloadReview = review.reload
@@ -72,10 +74,15 @@ export default function Estimate() {
   const [removingCo, setRemovingCo] = useState<ChangeOrder | null>(null)
   const [approvingCo, setApprovingCo] = useState<ChangeOrder | null>(null)
   const [snapshotting, setSnapshotting] = useState(false)
-  const [estimateSection, setEstimateSection] = useState('takeoff')
+  const [estimateSection, setEstimateSection] = useState(requestedCo ? 'changes' : 'takeoff')
+  const [selectedCoId, setSelectedCoId] = useState<string | null>(requestedCo)
+  const coEditorRef = useRef<HTMLElement>(null)
   const [shopRateOpen, setShopRateOpen] = useState(false)
   const [selectedAreaId, setSelectedAreaId] = useState<string | null>(null)
   useEffect(() => { if (saves.saved && !saves.pending) void reloadReview() }, [saves.saved, saves.pending, reloadReview])
+  useEffect(() => {
+    if (estimateSection === 'changes' && selectedCoId) coEditorRef.current?.scrollIntoView({ block: 'start' })
+  }, [estimateSection, selectedCoId, changeOrders.length])
 
   async function loadAll() {
     const [bidRes, areaRes, bfRes, asmRes, bomRes, matRes, finRes, setRes, ovrRes, revRes, coRes] = await Promise.all([
@@ -198,18 +205,23 @@ export default function Estimate() {
   const crew = crewHeads(bid)
 
   // ---------- mutations (optimistic where cheap) ----------
-  async function addArea() {
+  async function addArea(co?: ChangeOrder) {
     if (saves.queue.getSnapshot().pending > 0) { setError('Save or retry pending edits before this action.'); return }
     setActionBusy(n => n + 1)
     setError(null)
     try {
     const { data, error } = await supabase!
       .from('areas')
-      .insert({ bid_id: bid!.id, name: `Area ${areas.length + 1}`, sort_order: areas.length })
+      .insert({
+        bid_id: bid!.id,
+        name: `Area ${areas.filter(a => a.change_order_id === (co?.id ?? null)).length + 1}`,
+        sort_order: areas.length,
+        ...(co ? { change_order_id: co.id, is_alternate: true } : {}),
+      })
       .select('*')
       .single()
     if (error) throw new Error(error.message)
-    else setAreas((prev) => [...prev, data as Area])
+    else { setAreas((prev) => [...prev, data as Area]); if (!co) setSelectedAreaId(data.id) }
   
     } catch (e) { setError(e instanceof Error ? e.message : 'This action could not be completed.') }
     finally { setActionBusy(n => n - 1); setSnapshotting(false) }
@@ -281,6 +293,7 @@ export default function Estimate() {
         sheet_ref: area.sheet_ref,
         multiplier: area.multiplier,
         is_alternate: area.is_alternate,
+        change_order_id: area.change_order_id,
         inclusions: area.inclusions,
         exclusions: area.exclusions,
         sort_order: areas.length,
@@ -540,24 +553,21 @@ export default function Estimate() {
     // the CO's scope lives in its own area; draft COs price like options (excluded, all-in delta)
     await checkedWrite(supabase!.from('areas').insert({
       bid_id: bid!.id,
-      name: `CO #${num} — ${title}`,
+      name: title,
       is_alternate: true,
       change_order_id: co.id,
       sort_order: areas.length,
     }))
     await loadAll()
+    setSelectedCoId(co.id)
+    setEstimateSection('changes')
   
     } catch (e) { setError(e instanceof Error ? e.message : 'This action could not be completed.') }
     finally { setActionBusy(n => n - 1); setSnapshotting(false) }
   }
 
   function coDelta(co: ChangeOrder): number {
-    return (
-      areas
-        .filter((a) => a.change_order_id === co.id)
-        .reduce((s, a) => s + (pricing?.alternateAllIn.get(a.id) ?? 0), 0) +
-      Number(co.price_adjustment ?? 0)
-    )
+    return priceChangeOrder(bid!, areas, linesByArea, ctx, co.id) + Number(co.price_adjustment ?? 0)
   }
 
   async function setCoAdjustment(co: ChangeOrder, price_adjustment: number) {
@@ -652,6 +662,38 @@ export default function Estimate() {
       .map((a) => [a.id, changeOrders.find((c) => c.id === a.change_order_id)?.co_number ?? null]),
   )
 
+  const baseAreas = areas.filter(a => !a.change_order_id)
+  const activeBaseAreaId = baseAreas.some(a => a.id === selectedAreaId) ? selectedAreaId : baseAreas[0]?.id
+  const selectedCo = changeOrders.find(co => co.id === selectedCoId)
+  const selectedCoAreas = areas.filter(a => a.change_order_id === selectedCo?.id)
+
+  function renderAreaCard(area: Area, readOnly = false) {
+    return (
+      <div key={area.id} className="takeoff-area" inert={readOnly}>
+        <AreaCard
+          area={area}
+          lines={linesByArea.get(area.id) ?? []}
+          assemblies={assemblies}
+          ctx={ctx}
+          crew={crew}
+          areaTotal={pricing!.areaTotals.get(area.id)?.price ?? 0}
+          optionAllIn={area.is_alternate && !area.change_order_id ? pricing!.alternateAllIn.get(area.id) ?? null : null}
+          coNumber={coNumberByAreaId.get(area.id) ?? null}
+          onPatch={(f) => void patchArea(area, f)}
+          onRemove={() => setRemovingArea(area)}
+          onDuplicate={() => void duplicateArea(area)}
+          onAddLine={(partial) => void addLine(area, partial)}
+          onPatchLine={(l, f) => void patchLine(l, f)}
+          onRemoveLine={(l) => void removeLine(l)}
+          onSetAreaOverride={(from, to) => void setAreaOverride(area.id, from, to)}
+          onSetAreaFinish={(slot, fin) => void setAreaFinishOverride(area.id, slot, fin)}
+          allMaterials={materials}
+          allFinishes={finishes}
+        />
+      </div>
+    )
+  }
+
   return (
     <div className="zaid-page zaid-estimate space-y-5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -740,33 +782,13 @@ export default function Estimate() {
 
 <div aria-busy={actionBusy > 0} inert={actionBusy > 0} className={`estimate-workspace ${estimateSection !== 'takeoff' ? 'estimate-workspace-wide' : ''}`}>
 <nav className="estimate-area-nav" aria-label="Estimate areas" hidden={estimateSection !== 'takeoff'}><h2>Areas</h2>
-{areas.map(area => <button key={area.id} aria-pressed={area.id === (areas.some(a => a.id === selectedAreaId) ? selectedAreaId : areas[0]?.id)} onClick={() => setSelectedAreaId(area.id)}><span>{area.name}<small>{area.sheet_ref && `${area.sheet_ref} · `}{area.change_order_id ? `CO #${coNumberByAreaId.get(area.id) ?? '—'} · ${area.is_alternate ? 'Draft' : 'Approved'}` : area.is_alternate ? 'Option · priced separately' : 'Base scope'}</small></span><span>{linesByArea.get(area.id)?.length ?? 0}</span></button>)}
+{baseAreas.map(area => <button key={area.id} aria-pressed={area.id === activeBaseAreaId} onClick={() => setSelectedAreaId(area.id)}><span>{area.name}<small>{area.sheet_ref && `${area.sheet_ref} · `}{area.is_alternate ? 'Option · priced separately' : 'Base scope'}</small></span><span>{linesByArea.get(area.id)?.length ?? 0}</span></button>)}
 </nav>
 <div className="estimate-workspace-body">
 <div hidden={estimateSection !== 'takeoff'} className="estimate-section-content">      {/* Areas */}
-      {areas.map((area) => (
-        <div key={area.id} hidden={area.id !== (areas.some(a => a.id === selectedAreaId) ? selectedAreaId : areas[0]?.id)} className="takeoff-area">
-        <AreaCard
-          key={area.id}
-          area={area}
-          lines={linesByArea.get(area.id) ?? []}
-          assemblies={assemblies}
-          ctx={ctx}
-          crew={crew}
-          areaTotal={pricing.areaTotals.get(area.id)?.price ?? 0}
-          optionAllIn={area.is_alternate ? pricing.alternateAllIn.get(area.id) ?? null : null}
-          coNumber={coNumberByAreaId.get(area.id) ?? null}
-          onPatch={(f) => void patchArea(area, f)}
-          onRemove={() => setRemovingArea(area)}
-          onDuplicate={() => void duplicateArea(area)}
-          onAddLine={(partial) => void addLine(area, partial)}
-          onPatchLine={(l, f) => void patchLine(l, f)}
-          onRemoveLine={(l) => void removeLine(l)}
-          onSetAreaOverride={(from, to) => void setAreaOverride(area.id, from, to)}
-          onSetAreaFinish={(slot, fin) => void setAreaFinishOverride(area.id, slot, fin)}
-          allMaterials={materials}
-          allFinishes={finishes}
-        />
+      {baseAreas.map(area => (
+        <div key={area.id} hidden={area.id !== activeBaseAreaId}>
+          {renderAreaCard(area, !canEdit)}
         </div>
       ))}
 
@@ -915,7 +937,7 @@ export default function Estimate() {
                 className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm ${i > 0 ? 'border-t border-slate-100' : ''}`}
               >
                 <span className="font-mono text-xs font-semibold">CO #{co.co_number}</span>
-                <span className="min-w-0 flex-1 basis-40 truncate font-medium">{co.title}</span>
+                <button type="button" className="min-w-0 flex-1 basis-40 truncate text-left font-medium hover:underline" onClick={() => setSelectedCoId(co.id)}>{co.title}</button>
                 <span
                   className={`rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider ${
                     co.status === 'approved'
@@ -925,9 +947,9 @@ export default function Estimate() {
                 >
                   {co.status === 'approved' ? <>approved <UiIcon name="check" /></> : 'draft'}
                 </span>
-                {canEdit && co.status === 'draft' && (
-                  <CoAdjInput value={Number(co.price_adjustment ?? 0)} onSave={(v) => void setCoAdjustment(co, v)} />
-                )}
+                <button type="button" aria-pressed={selectedCo?.id === co.id} onClick={() => setSelectedCoId(selectedCo?.id === co.id ? null : co.id)} className="index-secondary">
+                  {co.status === 'approved' || !canEdit ? 'View estimate' : 'Edit estimate'}
+                </button>
                 {co.status === 'approved' && Number(co.price_adjustment ?? 0) !== 0 && (
                   <span className="text-xs text-slate-400">incl. {fmtMoney(Number(co.price_adjustment))} adj</span>
                 )}
@@ -968,12 +990,40 @@ export default function Estimate() {
             <NewCoRow first={changeOrders.length === 0} onAdd={(title) => void addChangeOrder(title)} />
           )}
           <p className="border-t border-slate-100 px-4 py-2 text-xs text-slate-500">
-            A change order prices like an option — its rooms show below with an amber tag and stay
-            out of the contract until you approve it. Print the CO doc, get it signed, then hit
-            Approve.
+            Build a separate estimate for each change order. Draft scope stays outside the contract until approved.
           </p>
         </section>
       )}
+      {selectedCo && (
+        <section ref={coEditorRef} className="mt-4 space-y-4 scroll-mt-4" aria-label={`Change order ${selectedCo.co_number} estimate`}>
+          <div className="rounded-lg border border-slate-200 bg-white p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="font-mono text-[11px] uppercase tracking-widest text-slate-500">CO #{selectedCo.co_number} · {selectedCo.status}</p>
+                <h2 className="text-lg font-semibold">{selectedCo.title} — estimate</h2>
+                <p className="mt-1 text-sm text-slate-500">{selectedCo.status === 'draft' ? 'Add rooms, assemblies, one-off items and subcontract quotes just like a normal estimate.' : 'Approved scope is locked. Reopen the change order before editing.'}</p>
+              </div>
+              <div className="text-right">
+                <p className="text-xs text-slate-500">Change order total · before tax</p>
+                <p className="text-xl font-semibold tabular-nums">{fmtMoney(selectedCo.status === 'approved' ? Number(selectedCo.amount ?? 0) : coDelta(selectedCo))}</p>
+              </div>
+            </div>
+            {selectedCo.status === 'draft' && canEdit && (
+              <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-slate-200 pt-3">
+                <span className="text-xs text-slate-500">Optional adjustment (discount or credit)</span>
+                <CoAdjInput key={selectedCo.id} value={Number(selectedCo.price_adjustment ?? 0)} onSave={v => void setCoAdjustment(selectedCo, v)} />
+              </div>
+            )}
+          </div>
+          {selectedCoAreas.map(area => renderAreaCard(area, !canEdit || selectedCo.status === 'approved'))}
+          {canEdit && selectedCo.status === 'draft' && (
+            <button onClick={() => void addArea(selectedCo)} className="w-full rounded-lg border-2 border-dashed border-slate-400 bg-white px-4 py-3 text-sm font-medium text-slate-500 hover:border-slate-800 hover:text-slate-900">
+              + Add area (room) to change order
+            </button>
+          )}
+        </section>
+      )}
+
 
 </div>
 <div hidden={estimateSection !== 'revisions'} className="estimate-section-content">      {/* Revisions */}

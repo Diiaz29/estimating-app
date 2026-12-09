@@ -4,9 +4,9 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import type {
   Area, AreaFinishOverride, AreaMaterialOverride, Assembly, AssemblyMaterial, Bid, BidFinish, BidMaterialOverride,
-  LineItem, Material, Setting,
+  ChangeOrder, LineItem, Material, Setting,
 } from '../lib/types'
-import { buildContext, priceBid } from '../lib/pricing'
+import { buildContext, priceBid, priceChangeOrder } from '../lib/pricing'
 import { fmtMoney } from '../lib/format'
 import { costRateBreakdown, jobLaborCostRows } from '../lib/costAllocation'
 
@@ -16,6 +16,7 @@ export default function Budget() {
   const { id } = useParams<{ id: string }>()
   const { isAdmin } = useAuth()
   const [bid, setBid] = useState<Bid | null>(null)
+  const [changeOrders, setChangeOrders] = useState<ChangeOrder[]>([])
   const [areas, setAreas] = useState<Area[]>([])
   const [lines, setLines] = useState<LineItem[]>([])
   const [assemblies, setAssemblies] = useState<Assembly[]>([])
@@ -30,7 +31,7 @@ export default function Budget() {
 
   useEffect(() => {
     ;(async () => {
-      const [bidRes, areaRes, asmRes, bomRes, matRes, bfRes, ovrRes, setRes] = await Promise.all([
+      const [bidRes, areaRes, asmRes, bomRes, matRes, bfRes, ovrRes, setRes, coRes] = await Promise.all([
         supabase!.from('bids').select('*').eq('id', id!).single(),
         supabase!.from('areas').select('*').eq('bid_id', id!).order('sort_order'),
         supabase!.from('assemblies').select('*'),
@@ -39,8 +40,11 @@ export default function Budget() {
         supabase!.from('bid_finishes').select('*, finish:finishes(*)').eq('bid_id', id!),
         supabase!.from('bid_material_overrides').select('*').eq('bid_id', id!),
         supabase!.from('settings').select('*'),
+        supabase!.from('change_orders').select('*').eq('bid_id', id!),
       ])
       if (bidRes.error) return setError(bidRes.error.message)
+      if (coRes.error) return setError(coRes.error.message)
+      setChangeOrders((coRes.data ?? []) as ChangeOrder[])
       setBid(bidRes.data as Bid)
       const areaRows = (areaRes.data ?? []) as Area[]
       setAreas(areaRows)
@@ -173,9 +177,9 @@ export default function Budget() {
                   const optionsAllIn = areas
                     .filter((a) => a.is_alternate && !a.change_order_id)
                     .reduce((s, a) => s + (pricing.alternateAllIn.get(a.id) ?? 0), 0)
-                  const pendingCos = areas
-                    .filter((a) => a.is_alternate && a.change_order_id)
-                    .reduce((s, a) => s + (pricing.alternateAllIn.get(a.id) ?? 0), 0)
+                  const pendingCos = changeOrders
+                    .filter(co => co.status === 'draft')
+                    .reduce((sum, co) => sum + priceChangeOrder(bid, areas, linesByArea, ctx, co.id) + Number(co.price_adjustment ?? 0), 0)
                   return (
                     <>
                       {optionsAllIn > 0 && <Row label="Options, all-in (not in contract)" value={optionsAllIn} muted />}

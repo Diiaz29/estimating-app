@@ -471,3 +471,20 @@ export function priceBid(
     warnings,
   }
 }
+
+
+/** Price all of a draft change order's rooms together. Threshold-based adders
+ * (delivery, travel, equipment) can change only when the combined scope is added. */
+export function priceChangeOrder(
+  bid: Bid,
+  areas: Area[],
+  linesByArea: Map<string, LineItem[]>,
+  ctx: PricingContext,
+  changeOrderId: string,
+): number {
+  const before = priceBid(bid, areas, linesByArea, ctx, false).contractAmount
+  const after = priceBid(bid, areas.map(area =>
+    area.change_order_id === changeOrderId ? { ...area, is_alternate: false } : area
+  ), linesByArea, ctx, false).contractAmount
+  return after - before
+}
