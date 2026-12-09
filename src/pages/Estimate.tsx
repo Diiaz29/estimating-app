@@ -76,9 +76,13 @@ export default function Estimate() {
   const [snapshotting, setSnapshotting] = useState(false)
   const [estimateSection, setEstimateSection] = useState(requestedCo ? 'changes' : 'takeoff')
   const [selectedCoId, setSelectedCoId] = useState<string | null>(requestedCo)
+  const coEditorRef = useRef<HTMLElement>(null)
   const [shopRateOpen, setShopRateOpen] = useState(false)
   const [selectedAreaId, setSelectedAreaId] = useState<string | null>(null)
   useEffect(() => { if (saves.saved && !saves.pending) void reloadReview() }, [saves.saved, saves.pending, reloadReview])
+  useEffect(() => {
+    if (estimateSection === 'changes' && selectedCoId) coEditorRef.current?.scrollIntoView({ block: 'start' })
+  }, [estimateSection, selectedCoId, changeOrders.length])
 
   async function loadAll() {
     const [bidRes, areaRes, bfRes, asmRes, bomRes, matRes, finRes, setRes, ovrRes, revRes, coRes] = await Promise.all([
@@ -217,7 +221,7 @@ export default function Estimate() {
       .select('*')
       .single()
     if (error) throw new Error(error.message)
-    else { setAreas((prev) => [...prev, data as Area]); setSelectedAreaId(data.id) }
+    else { setAreas((prev) => [...prev, data as Area]); if (!co) setSelectedAreaId(data.id) }
   
     } catch (e) { setError(e instanceof Error ? e.message : 'This action could not be completed.') }
     finally { setActionBusy(n => n - 1); setSnapshotting(false) }
@@ -991,7 +995,7 @@ export default function Estimate() {
         </section>
       )}
       {selectedCo && (
-        <section className="mt-4 space-y-4" aria-label={`Change order ${selectedCo.co_number} estimate`}>
+        <section ref={coEditorRef} className="mt-4 space-y-4 scroll-mt-4" aria-label={`Change order ${selectedCo.co_number} estimate`}>
           <div className="rounded-lg border border-slate-200 bg-white p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
