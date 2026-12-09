@@ -1,4 +1,3 @@
-import { assemblyMinutesPerPerson } from '../lib/assemblyMinutes'
 import UiIcon from '../components/UiIcon'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -13,19 +12,7 @@ import { fmtCost, fmtMoney } from '../lib/format'
  *  pricing engine, so this IS what the estimate computes. */
 export default function MathView() {
   const { id } = useParams<{ id: string }>()
-  const [savedBid, setBid] = useState<Bid | null>(null)
-  const [previewCrew, setPreviewCrew] = useState<{ bidId: string; shop?: string; install?: string } | null>(null)
-  const localCrew = previewCrew?.bidId === id ? previewCrew : null
-  const bid = useMemo(() => {
-    if (!savedBid || !import.meta.env.DEV || !localCrew) return savedBid
-    const shop = Number(localCrew.shop)
-    const install = Number(localCrew.install)
-    return {
-      ...savedBid,
-      labor_heads: Number.isSafeInteger(shop) && shop >= 1 ? shop : savedBid.labor_heads,
-      install_heads: Number.isSafeInteger(install) && install >= 1 ? install : savedBid.install_heads,
-    }
-  }, [savedBid, localCrew])
+  const [bid, setBid] = useState<Bid | null>(null)
   const [areas, setAreas] = useState<Area[]>([])
   const [lines, setLines] = useState<LineItem[]>([])
   const [areaOverrides, setAreaOverrides] = useState<AreaMaterialOverride[]>([])
@@ -127,21 +114,6 @@ export default function MathView() {
         looks wrong, the estimate is wrong the same way.
       </p>
 
-      {import.meta.env.DEV && <section className="rounded-lg border border-slate-200 p-4">
-        <h2 className="text-sm font-semibold">Preview crew sizes</h2>
-        <div className="mt-2 flex flex-wrap gap-3">
-          <label className="text-sm">Shop heads
-            <input type="number" min="1" step="1" className="input w-24" value={localCrew?.shop ?? crew.shop}
-              onChange={event => id && setPreviewCrew({ ...localCrew, bidId: id, shop: event.target.value })} />
-          </label>
-          <label className="text-sm">Install heads
-            <input type="number" min="1" step="1" className="input w-24" value={localCrew?.install ?? crew.install}
-              onChange={event => id && setPreviewCrew({ ...localCrew, bidId: id, install: event.target.value })} />
-          </label>
-        </div>
-        <p className="mt-2 text-xs text-slate-500">Changes here recalculate this preview only.</p>
-      </section>}
-
       {/* Per line */}
       {areas.map((area) => (
         <section key={area.id} className="space-y-4">
@@ -150,7 +122,7 @@ export default function MathView() {
             {Number(area.multiplier) > 1 && `— everything ×${Number(area.multiplier)} (typ)`}
           </h2>
           {(linesByArea.get(area.id) ?? []).map((line) => {
-            const p = priceLine(line, area, ctx, crew)
+            const p = priceLine(line, area, ctx)
             const assembly = line.assembly_id ? ctx.assemblies.get(line.assembly_id) : undefined
             const mult = Number(line.quantity) * Number(area.multiplier)
             const unitWord =
@@ -226,7 +198,7 @@ export default function MathView() {
                       </MathStep>
 
                       <MathStep label="Shop labor price">
-                        {n(assemblyMinutesPerPerson(assembly!).build)} min per person ÷ 60 × {crew.shop} shop heads × {fmtMoney(s.price_shop_rate ?? 0)}/hr × {n(mult, 3)} ={' '}
+                        {n(Number(assembly!.build_minutes))} min ÷ 60 × {fmtMoney(s.price_shop_rate ?? 0)}/hr × {n(mult, 3)} ={' '}
                         <b>{fmtMoney(p.laborPrice)}</b>
                       </MathStep>
 
@@ -243,7 +215,7 @@ export default function MathView() {
                       </MathStep>
 
                       <MathStep label="Also counted for added costs" muted>
-                        install {n(assemblyMinutesPerPerson(assembly!).install)} min per person ÷ 60 × {crew.install} install heads × {n(mult, 3)} = {n(p.installHours)} labor hrs ·{' '}
+                        install {n(Number(assembly!.install_minutes))} min ÷ 60 × {n(mult, 3)} = {n(p.installHours)} labor hrs ·{' '}
                         {n(p.lfEquivalent)} LF
                       </MathStep>
                     </>

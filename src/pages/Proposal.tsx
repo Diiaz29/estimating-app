@@ -8,7 +8,7 @@ import type {
   Area, AreaFinishOverride, AreaMaterialOverride, Assembly, AssemblyMaterial, Bid, BidCustomer, BidFinish,
   BidMaterialOverride, Contact, LineItem, Material, Profile, Setting,
 } from '../lib/types'
-import { buildContext, crewHeads, priceBid, priceLine, resolveMaterialId } from '../lib/pricing'
+import { buildContext, priceBid, priceLine, resolveMaterialId } from '../lib/pricing'
 import { fmtDueDate, fmtMoney, partyLabels } from '../lib/format'
 import { LOGO_URL } from '../lib/branding'
 import VendorSignature from '../components/VendorSignature'
@@ -255,7 +255,6 @@ export default function Proposal() {
 
   const data: ProposalData | null = useMemo(() => {
     if (!bid || !pricing) return null
-    const crew = crewHeads(bid)
     const rev = revisions.find((r) => r.id === source)
     if (rev?.snapshot.display && rev.snapshot.totals) {
       const d = rev.snapshot.display
@@ -376,7 +375,7 @@ export default function Proposal() {
           hardware,
           finishes: roomFinishes,
           breakdown: areaLines.map((l) => {
-            const p = priceLine(l, area, ctx, crew)
+            const p = priceLine(l, area, ctx)
             const asm = l.assembly_id ? ctx.assemblies.get(l.assembly_id) : undefined
             // the price covers every unit of the room, so the qty does too
             const m = Number(area.multiplier)

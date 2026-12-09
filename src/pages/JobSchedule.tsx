@@ -95,7 +95,7 @@ export default function JobSchedule() {
       .map((area) => {
         let hours = 0
         for (const line of lines.filter((l) => l.area_id === area.id)) {
-          const p = priceLine(line, area, ctx, crew)
+          const p = priceLine(line, area, ctx)
           hours += p.shopHours
           installHoursTotal += p.installHours
         }

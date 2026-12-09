@@ -32,7 +32,7 @@ export async function estimateJobDates(job: Bid, start: string) {
   const crew = crewHeads(job)
   let totalHours = 0
   const days = areas.reduce((total, area) => {
-    const hours = (lines.data as LineItem[]).filter(line => line.area_id === area.id).reduce((sum, line) => sum + priceLine(line, area, ctx, crew).shopHours, 0)
+    const hours = (lines.data as LineItem[]).filter(line => line.area_id === area.id).reduce((sum, line) => sum + priceLine(line, area, ctx).shopHours, 0)
     totalHours += hours
     return total + Math.max(1, Math.ceil(hours / crew.shop / 8))
   }, 0)
