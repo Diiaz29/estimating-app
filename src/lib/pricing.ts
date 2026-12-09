@@ -1,4 +1,3 @@
-import { assemblyMinutesPerPerson } from './assemblyMinutes'
 // The pricing engine — plan §5, implemented as pure functions.
 // Everything reads from the libraries and Settings; nothing is hardcoded here.
 import type {
@@ -126,7 +125,7 @@ export interface LinePricing {
 }
 
 /** Price one line item (already includes the area multiplier). */
-export function priceLine(line: LineItem, area: Area, ctx: PricingContext, crew: CrewHeads = { shop: 1, install: 1 }): LinePricing {
+export function priceLine(line: LineItem, area: Area, ctx: PricingContext): LinePricing {
   const mult = Number(area.multiplier) * Number(line.quantity)
   const warnings: Warning[] = []
 
@@ -209,11 +208,12 @@ export function priceLine(line: LineItem, area: Area, ctx: PricingContext, crew:
   const s = ctx.settings
   const materialCost = unitMaterialCost * mult
   const materialPrice = materialCost * (s.material_markup ?? 1)
-  const minutes = assemblyMinutesPerPerson(assembly)
-  const shopHours = (minutes.build / 60) * mult * crew.shop
+  // Library values are total labor minutes for one assembly unit.
+  // Crew size controls elapsed days, not the amount of labor being priced.
+  const shopHours = (Number(assembly.build_minutes) / 60) * mult
   const laborPrice = shopHours * (s.price_shop_rate ?? 0)
   const laborCost = shopHours * (s.cost_shop_rate ?? 0)
-  const installHours = (minutes.install / 60) * mult * crew.install
+  const installHours = (Number(assembly.install_minutes) / 60) * mult
 
   const computedPrice = materialPrice + laborPrice
   const linePrice = line.rate_override != null ? Number(line.rate_override) * mult : computedPrice
@@ -333,7 +333,7 @@ export function priceBid(
     let areaPrice = 0
     const areaWarnings: Warning[] = []
     for (const line of linesByArea.get(area.id) ?? []) {
-      const p = priceLine(line, area, ctx, crew)
+      const p = priceLine(line, area, ctx)
       areaPrice += p.linePrice
       areaWarnings.push(...p.warnings)
       if (!area.is_alternate) {

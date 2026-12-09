@@ -1,4 +1,3 @@
-import { assemblyMinutesPerPerson, storeBuildMinutes, storeInstallMinutes } from '../../lib/assemblyMinutes'
 import { assemblyCategory, assemblyProductNumber } from '../../lib/assemblySearch'
 import UiIcon from '../../components/UiIcon'
 import { useEffect, useState } from 'react'
@@ -171,20 +170,20 @@ export default function AssemblyDetail() {
       />
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <Field label={`Build min per shop head / ${unitWord}`}>
+        <Field label={`Build minutes / ${unitWord}`}>
           <input
             type="number" step="any" min="0"
-            value={assemblyMinutesPerPerson(assembly).build}
-            onChange={(e) => patch({ build_minutes: storeBuildMinutes(Number(e.target.value)) })}
+            value={Number(assembly.build_minutes)}
+            onChange={(e) => patch({ build_minutes: Number(e.target.value) })}
             disabled={!canEdit}
             className="input"
           />
         </Field>
-        <Field label={`Install min per install head / ${unitWord}`}>
+        <Field label={`Install minutes / ${unitWord}`}>
           <input
             type="number" step="any" min="0"
-            value={assemblyMinutesPerPerson(assembly).install}
-            onChange={(e) => patch({ install_minutes: storeInstallMinutes(Number(e.target.value)) })}
+            value={Number(assembly.install_minutes)}
+            onChange={(e) => patch({ install_minutes: Number(e.target.value) })}
             disabled={!canEdit}
             className="input"
           />

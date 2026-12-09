@@ -7,7 +7,7 @@ import type {
   Area, AreaFinishOverride, AreaMaterialOverride, Assembly, AssemblyMaterial, Bid, BidCustomer, BidFinish,
   BidMaterialOverride, ChangeOrder, LineItem, Material, Profile, Setting,
 } from '../lib/types'
-import { buildContext, crewHeads, priceBid, priceChangeOrderDetails, changeOrderAddedCostsTotal, priceLine, resolveMaterialId } from '../lib/pricing'
+import { buildContext, priceBid, priceChangeOrderDetails, changeOrderAddedCostsTotal, priceLine, resolveMaterialId } from '../lib/pricing'
 import { fmtMoney, partyLabels } from '../lib/format'
 import { LOGO_URL } from '../lib/branding'
 import VendorSignature from '../components/VendorSignature'
@@ -160,7 +160,7 @@ export default function ChangeOrderDoc() {
           label: asm?.name ?? line.name ?? 'Item',
           qty,
           unit: line.entry_mode === 'feet' ? 'LF' : asm?.pricing_unit ?? 'EA',
-          price: priceLine(line, area, ctx, crewHeads(bid)).linePrice,
+          price: priceLine(line, area, ctx).linePrice,
         }
       }),
       finishes: proposalFinishes(areaLines, ctx.bomByAssembly, bidFinishes, areaFinishOverrides.filter(o => o.area_id === area.id)),
