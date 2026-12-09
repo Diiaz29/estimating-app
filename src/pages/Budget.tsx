@@ -110,7 +110,7 @@ export default function Budget() {
   const today = new Date().toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })
   const totalWithTax = pricing.contractAmount + pricing.tax
   const rates = costRateBreakdown(ctx.settings)
-  const installCost = bid.adders.install ? pricing.installHours * (ctx.settings.cost_shop_rate ?? 0) : 0
+  const installCost = pricing.installLaborCost
   const laborRows = jobLaborCostRows(ctx.settings, cb.shopLabor, installCost)
 
   return (

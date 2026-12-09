@@ -6,11 +6,12 @@ export function actualsLaborCosts(
   estimatedInstallHours: number,
   estimatedInstallBucket: number,
   installEnabled: boolean,
+  estimatedInstallLaborOverride?: number,
 ) {
   const rate = settings.cost_shop_rate ?? 0
-  const estimatedInstallLabor = installEnabled ? estimatedInstallHours * rate : 0
+  const estimatedInstallLabor = estimatedInstallLaborOverride ?? (installEnabled ? estimatedInstallHours * rate : 0)
   // The pricing engine's install cost bucket includes labor at cost plus fuel.
-  const estimatedFuel = installEnabled
+  const estimatedFuel = installEnabled || estimatedInstallLaborOverride != null
     ? estimatedInstallBucket - estimatedInstallLabor
     : 0
   return {

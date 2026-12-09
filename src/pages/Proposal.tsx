@@ -318,8 +318,8 @@ export default function Proposal() {
         inclusions: snapBid?.inclusions ?? bid.inclusions,
         exclusions: snapBid?.exclusions ?? bid.exclusions,
         drawingsDate: snapBid?.drawings_date ?? bid.drawings_date,
-        installIncluded: (snapBid?.adders ?? bid.adders).install,
-        deliveryIncluded: (snapBid?.adders ?? bid.adders).delivery,
+        installIncluded: d.adders.find(a => a.key === 'install')?.enabled ?? (snapBid?.adders ?? bid.adders).install,
+        deliveryIncluded: d.adders.find(a => a.key === 'delivery')?.enabled ?? (snapBid?.adders ?? bid.adders).delivery,
       }
     }
     // live
@@ -427,8 +427,8 @@ export default function Proposal() {
       inclusions: bid.inclusions,
       exclusions: bid.exclusions,
       drawingsDate: bid.drawings_date,
-      installIncluded: bid.adders.install,
-      deliveryIncluded: bid.adders.delivery,
+      installIncluded: pricing.adders.find(a => a.key === 'install')?.enabled ?? bid.adders.install,
+      deliveryIncluded: pricing.adders.find(a => a.key === 'delivery')?.enabled ?? bid.adders.delivery,
     }
   }, [bid, pricing, revisions, source, areas, linesByArea, ctx, bidFinishes, areaFinishOverrides])
 

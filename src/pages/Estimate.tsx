@@ -12,7 +12,7 @@ import type {
   Area, AreaFinishOverride, AreaMaterialOverride, Assembly, AssemblyMaterial, Bid, BidAdders, BidFinish,
   BidMaterialOverride, ChangeOrder, Finish, LineItem, Material, Revision, Setting,
 } from '../lib/types'
-import { buildContext, crewHeads, priceBid, priceLine, priceChangeOrder, resolveMaterialId, type CrewHeads } from '../lib/pricing'
+import { buildContext, crewHeads, priceBid, priceLine, priceChangeOrder, priceChangeOrderDetails, changeOrderAdderSelection, changeOrderAddedCostsTotal, baseAdderSelection, resolveMaterialId, type CrewHeads } from '../lib/pricing'
 import { fmtCost, fmtDueDate, fmtMoney } from '../lib/format'
 import ConfirmDialog from '../components/ConfirmDialog'
 import ViewOnlyBanner from '../components/ViewOnlyBanner'
@@ -558,6 +558,8 @@ export default function Estimate() {
       change_order_id: co.id,
       sort_order: areas.length,
     }))
+    const adders = { ...bid!.adders, change_orders: { ...bid!.adders.change_orders, [co.id]: { enabled: baseAdderSelection(bid!.adders) } } }
+    await checkedWrite(supabase!.from('bids').update({ adders }).eq('id', bid!.id))
     await loadAll()
     setSelectedCoId(co.id)
     setEstimateSection('changes')
@@ -568,6 +570,19 @@ export default function Estimate() {
 
   function coDelta(co: ChangeOrder): number {
     return priceChangeOrder(bid!, areas, linesByArea, ctx, co.id) + Number(co.price_adjustment ?? 0)
+  }
+
+  function toggleCoAdder(co: ChangeOrder, key: keyof BidAdders) {
+    if (!canEdit || co.status !== 'draft') return
+    const enabled = changeOrderAdderSelection(bid!, co.id)
+    const adders = {
+      ...bid!.adders,
+      change_orders: { ...bid!.adders.change_orders, [co.id]: { enabled: { ...enabled, [key]: !enabled[key] } } },
+    }
+    setBid(b => b ? { ...b, adders } : b)
+    saves.queue.enqueue('Change order added costs', async () => {
+      await checkedWrite(supabase!.from('bids').update({ adders }).eq('id', bid!.id).select('id').single())
+    })
   }
 
   async function setCoAdjustment(co: ChangeOrder, price_adjustment: number) {
@@ -581,7 +596,15 @@ export default function Estimate() {
     try {
     setApprovingCo(null)
     if (!pricing) return
-    const amount = coDelta(co)
+    const details = priceChangeOrderDetails(bid!, areas, linesByArea, ctx, co.id)
+    const amount = details.itemSubtotal + changeOrderAddedCostsTotal(details) + Number(co.price_adjustment ?? 0)
+    // Store the exact quoted adder rows before moving the scope into the contract.
+    // The pricing engine won't include these rows until their areas are approved.
+    const adders = {
+      ...bid!.adders,
+      change_orders: { ...bid!.adders.change_orders, [co.id]: { enabled: changeOrderAdderSelection(bid!, co.id), approved: details } },
+    }
+    await checkedWrite(supabase!.from('bids').update({ adders }).eq('id', bid!.id))
     await checkedWrite(supabase!
       .from('change_orders')
       .update({ status: 'approved', amount, prior_contract: pricing.contractAmount, approved_at: new Date().toISOString() })
@@ -619,6 +642,13 @@ export default function Estimate() {
       const price_adjustment = Number(bid!.price_adjustment ?? 0) - coAdj
       await checkedWrite(supabase!.from('bids').update({ price_adjustment }).eq('id', bid!.id))
     }
+    if (bid!.adders.change_orders?.[co.id]) {
+      const adders = {
+        ...bid!.adders,
+        change_orders: { ...bid!.adders.change_orders, [co.id]: { enabled: changeOrderAdderSelection(bid!, co.id) } },
+      }
+      await checkedWrite(supabase!.from('bids').update({ adders }).eq('id', bid!.id))
+    }
     await loadAll()
   
     } catch (e) { setError(e instanceof Error ? e.message : 'This action could not be completed.') }
@@ -635,6 +665,11 @@ export default function Estimate() {
       await checkedWrite(supabase!.from('areas').delete().eq('id', a.id))
     }
     await checkedWrite(supabase!.from('change_orders').delete().eq('id', co.id))
+    if (bid!.adders.change_orders?.[co.id]) {
+      const change_orders = { ...bid!.adders.change_orders }
+      delete change_orders[co.id]
+      await checkedWrite(supabase!.from('bids').update({ adders: { ...bid!.adders, change_orders } }).eq('id', bid!.id))
+    }
     await loadAll()
   
     } catch (e) { setError(e instanceof Error ? e.message : 'This action could not be completed.') }
@@ -642,6 +677,7 @@ export default function Estimate() {
   }
 
   async function toggleAdder(key: keyof BidAdders) {
+    if (!canEdit) return
     const adders = { ...bid!.adders, [key]: !bid!.adders[key] }
     setBid(b => b ? { ...b, adders } : b)
     saves.queue.enqueue('Added costs', async () => { await checkedWrite(supabase!.from('bids').update({ adders }).eq('id', bid!.id).select('id').single()) })
@@ -666,6 +702,9 @@ export default function Estimate() {
   const activeBaseAreaId = baseAreas.some(a => a.id === selectedAreaId) ? selectedAreaId : baseAreas[0]?.id
   const selectedCo = changeOrders.find(co => co.id === selectedCoId)
   const selectedCoAreas = areas.filter(a => a.change_order_id === selectedCo?.id)
+  const selectedCoCosts = selectedCo?.status === 'draft'
+    ? priceChangeOrderDetails(bid, areas, linesByArea, ctx, selectedCo.id)
+    : selectedCo ? bid.adders.change_orders?.[selectedCo.id]?.approved : undefined
 
   function renderAreaCard(area: Area, readOnly = false) {
     return (
@@ -875,17 +914,19 @@ export default function Estimate() {
 <div hidden={estimateSection !== 'costs'} className="estimate-section-content">      {/* Adders */}
       <section className="rounded-lg border-2 border-slate-800 bg-white">
         <h2 className="border-b-2 border-slate-800 px-4 py-2.5 font-mono text-[11px] uppercase tracking-widest text-slate-500">
-          Added costs — {pricing.costBreakdown.shopHours.toFixed(1)} shop hrs
+          Original estimate added costs — {pricing.costBreakdown.shopHours.toFixed(1)} total job shop hrs
           {Number(bid.labor_heads ?? 0) > 0 && (
             <> ({(pricing.costBreakdown.shopHours / Number(bid.labor_heads)).toFixed(1)}/person)</>
           )}{' '}
-          · {pricing.installHours.toFixed(1)} install hrs · {Math.round(pricing.lfTotal)} LF ·{' '}
+          · {pricing.baseAdderFacts.installHours.toFixed(1)} install hrs · {Math.round(pricing.baseAdderFacts.lfTotal)} LF ·{' '}
           {Number(bid.distance_miles ?? 0)} mi
         </h2>
-        {pricing.adders.map((a) => (
+        {pricing.baseAdders.map((a) => (
           <div key={a.key} className="flex items-center gap-3 border-t border-slate-100 px-4 py-2 first:border-t-0">
             <button
               onClick={() => void toggleAdder(a.key)}
+              disabled={!canEdit}
+              role="switch" aria-checked={a.enabled} aria-label={a.label}
               className={`relative h-5 w-9 shrink-0 rounded-full transition-colors after:absolute after:-inset-x-2 after:-inset-y-2.5 after:content-[''] ${a.enabled ? 'bg-slate-900' : 'bg-slate-300'}`}
               title={a.enabled ? 'Included — tap to exclude' : 'Excluded — tap to include'}
             >
@@ -895,6 +936,12 @@ export default function Estimate() {
             <span className={`tabular-nums text-sm ${a.enabled ? '' : 'text-slate-400'}`}>{fmtMoney(a.price)}</span>
           </div>
         ))}
+        {pricing.approvedChangeOrderAddersTotal !== 0 && (
+          <div className="flex items-center gap-3 border-t border-slate-200 px-4 py-2 text-sm">
+            <span className="flex-1">Approved change orders — added costs</span>
+            <span className="font-semibold tabular-nums">{fmtMoney(pricing.approvedChangeOrderAddersTotal)}</span>
+          </div>
+        )}
         {canEdit && (
           <HiddenAdjRow
             amount={Number(bid.hidden_adjustment ?? 0)}
@@ -1015,6 +1062,40 @@ export default function Estimate() {
               </div>
             )}
           </div>
+          <section className="rounded-lg border border-slate-300 bg-white" aria-label="Change order added costs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
+              <div>
+                <h3 className="font-semibold">Added costs — CO #{selectedCo.co_number}</h3>
+                <p className="mt-1 text-xs text-slate-500">Only the additional costs caused by this scope are charged here. These switches do not change the original bid.</p>
+              </div>
+              {selectedCoCosts && <span className="font-semibold tabular-nums">{fmtMoney(changeOrderAddedCostsTotal(selectedCoCosts))}</span>}
+            </div>
+            {selectedCoCosts ? (
+              <>
+                <div className="flex items-center justify-between gap-3 px-4 py-2 text-sm">
+                  <span>Millwork &amp; item subtotal</span><span className="tabular-nums">{fmtMoney(selectedCoCosts.itemSubtotal)}</span>
+                </div>
+                {selectedCoCosts.adders.map(a => (
+                  <div key={a.key} className="flex items-center gap-3 border-t border-slate-100 px-4 py-2">
+                    <button type="button" role="switch" aria-checked={a.enabled} aria-label={a.label}
+                      disabled={!canEdit || selectedCo.status === 'approved'}
+                      onClick={() => toggleCoAdder(selectedCo, a.key)}
+                      title={a.enabled ? 'Included — tap to exclude' : 'Excluded — tap to include'}
+                      className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${a.enabled ? 'bg-slate-900' : 'bg-slate-300'} disabled:cursor-default`}>
+                      <span className={`block h-4 w-4 rounded-full bg-white transition-transform ${a.enabled ? 'translate-x-4' : 'translate-x-0.5'}`} />
+                    </button>
+                    <span className={`flex-1 text-sm ${a.enabled ? '' : 'text-slate-400 line-through'}`}>{a.label}</span>
+                    <span className={`text-sm tabular-nums ${a.enabled ? '' : 'text-slate-400 line-through'}`}>{fmtMoney(a.price)}</span>
+                  </div>
+                ))}
+                <div className="flex items-center justify-between gap-3 border-t border-slate-300 px-4 py-2 text-sm font-semibold">
+                  <span>Included added costs</span><span className="tabular-nums">{fmtMoney(changeOrderAddedCostsTotal(selectedCoCosts))}</span>
+                </div>
+              </>
+            ) : (
+              <p className="px-4 py-3 text-sm text-slate-500">This older approved change order has no saved added-cost breakdown. Its approved amount is unchanged.</p>
+            )}
+          </section>
           {selectedCoAreas.map(area => renderAreaCard(area, !canEdit || selectedCo.status === 'approved'))}
           {canEdit && selectedCo.status === 'draft' && (
             <button onClick={() => void addArea(selectedCo)} className="w-full rounded-lg border-2 border-dashed border-slate-400 bg-white px-4 py-3 text-sm font-medium text-slate-500 hover:border-slate-800 hover:text-slate-900">

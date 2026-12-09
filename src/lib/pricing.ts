@@ -7,6 +7,8 @@ import type {
   Assembly,
   AssemblyMaterial,
   Bid,
+  BidAdders,
+  ChangeOrderAddedCosts,
   BidFinish,
   Finish,
   LineItem,
@@ -274,6 +276,11 @@ export interface BidPricing {
   installDays: number
   lfTotal: number
   adders: AdderBreakdown[]
+  /** Original bid switches and amounts, excluding separately approved COs. */
+  baseAdders: AdderBreakdown[]
+  baseAdderFacts: { installHours: number; installDays: number; lfTotal: number }
+  approvedChangeOrderAddersTotal: number
+  installLaborCost: number
   addersTotal: number
   adjustment: number
   contractAmount: number
@@ -303,11 +310,19 @@ export function priceBid(
   let installHours = 0
   let lfTotal = 0
   let baseCost = 0
+  let adderInstallHours = 0
+  let adderLfTotal = 0
+  let adderAssemblyTotal = 0
+  const approvedCoAdders = new Map<string, ChangeOrderAddedCosts>()
+  for (const area of areas) {
+    if (area.is_alternate || !area.change_order_id) continue
+    const approved = bid.adders.change_orders?.[area.change_order_id]?.approved
+    if (approved) approvedCoAdders.set(area.change_order_id, approved)
+  }
   const warnings: Warning[] = []
 
   // Assembly-built work only (V9's percentage adders apply to this, not to
   // one-off items or sub quotes)
-  let assemblyTotal = 0
   let costMaterials = 0
   let costShopLabor = 0
   let costShopHours = 0
@@ -325,8 +340,14 @@ export function priceBid(
         installHours += p.installHours
         lfTotal += p.lfEquivalent
         baseCost += p.lineCost
+        // Approved CO added costs are already priced separately. Keep the hours
+        // and line costs for the job but don't charge the original bid adders again.
+        if (!area.change_order_id || !approvedCoAdders.has(area.change_order_id)) {
+          adderInstallHours += p.installHours
+          adderLfTotal += p.lfEquivalent
+          if (line.kind === 'assembly') adderAssemblyTotal += p.linePrice
+        }
         if (line.kind === 'assembly') {
-          assemblyTotal += p.linePrice
           costMaterials += p.materialCost
           costShopLabor += p.laborCost
           costShopHours += p.shopHours
@@ -347,8 +368,8 @@ export function priceBid(
   const heads = crew.install
   // V9 basis: a per-diem "day" is install hours per head ÷ workday hours (fractional)
   const workday = s.per_diem_workday_hours ?? 10
-  const installDaysFrac = installHours > 0 ? installHours / heads / workday : 0
-  const installDays = Math.ceil(installDaysFrac)
+  const installDaysFrac = adderInstallHours > 0 ? adderInstallHours / heads / workday : 0
+  const baseInstallDays = Math.ceil(installDaysFrac)
   const farJob = distance >= (s.per_diem_distance_threshold ?? Infinity)
 
   const enabled = bid.adders
@@ -357,29 +378,29 @@ export function priceBid(
   const fuelTripCost = distance * (s.fuel_cost_per_mile ?? 0)
 
   // V9 charges install fuel for two trips (delivery run + install run)
-  const installPrice = installHours * (s.install_rate ?? 0) + 2 * fuelTrip
-  const installCost = installHours * (s.cost_shop_rate ?? 0) + 2 * fuelTripCost
+  const installPrice = adderInstallHours * (s.install_rate ?? 0) + 2 * fuelTrip
+  const installCost = adderInstallHours * (s.cost_shop_rate ?? 0) + 2 * fuelTripCost
 
   const deliveryRate = distance >= (s.delivery_distance_threshold ?? Infinity)
     ? (s.delivery_rate_out_of_town ?? 0)
     : (s.delivery_rate_in_town ?? 0)
-  const kicker = lfTotal >= (s.equipment_kicker_threshold_lf ?? Infinity) ? (s.equipment_kicker ?? 0) : 0
-  const delivery = lfTotal * deliveryRate + kicker
+  const kicker = adderLfTotal >= (s.equipment_kicker_threshold_lf ?? Infinity) ? (s.equipment_kicker ?? 0) : 0
+  const delivery = adderLfTotal * deliveryRate + kicker
 
   // V9: design = LF × hours-per-LF × install rate, plus the site-visit trip's fuel
-  const design = lfTotal * (s.design_hours_per_lf ?? 0) * (s.install_rate ?? 0) + fuelTrip
-  const punch = fuelTrip + assemblyTotal * (s.punch_pct ?? 0)
-  const punchCost = fuelTripCost + assemblyTotal * (s.punch_pct ?? 0)
+  const design = adderLfTotal * (s.design_hours_per_lf ?? 0) * (s.install_rate ?? 0) + fuelTrip
+  const punch = fuelTrip + adderAssemblyTotal * (s.punch_pct ?? 0)
+  const punchCost = fuelTripCost + adderAssemblyTotal * (s.punch_pct ?? 0)
 
   const perDiem = farJob ? installDaysFrac * heads * (s.per_diem_rate ?? 0) : 0
-  const lodging = farJob ? Math.ceil(heads / 2) * (s.hotel_rate ?? 0) * installDays : 0
+  const lodging = farJob ? Math.ceil(heads / 2) * (s.hotel_rate ?? 0) * baseInstallDays : 0
 
-  const gc = assemblyTotal * (s.gc_pct_price ?? 0)
-  const gcCost = assemblyTotal * (s.gc_pct_cost ?? 0)
+  const gc = adderAssemblyTotal * (s.gc_pct_price ?? 0)
+  const gcCost = adderAssemblyTotal * (s.gc_pct_cost ?? 0)
 
   // V9 insurance base: assembly work + adders, excluding one-off items, per diem, lodging
   const preInsurance =
-    assemblyTotal +
+    adderAssemblyTotal +
     (enabled.install ? installPrice : 0) +
     (enabled.delivery ? delivery : 0) +
     (enabled.design ? design : 0) +
@@ -387,16 +408,39 @@ export function priceBid(
     (enabled.general_conditions ? gc : 0)
   const insurance = preInsurance * (s.insurance_pct ?? 0)
 
-  const adders: AdderBreakdown[] = [
+  const baseAdders: AdderBreakdown[] = [
     { key: 'install', label: 'Install labor + fuel', price: installPrice, cost: installCost, enabled: enabled.install },
     { key: 'delivery', label: `Delivery${kicker > 0 ? ' (incl. equipment kicker)' : ''}`, price: delivery, cost: delivery, enabled: enabled.delivery },
     { key: 'design', label: 'Site visit / design', price: design, cost: 0, enabled: enabled.design },
     { key: 'punch', label: 'Punch list', price: punch, cost: punchCost, enabled: enabled.punch },
     { key: 'per_diem', label: `Per diem${farJob ? ` (${installDaysFrac.toFixed(1)}d × ${heads})` : ' (under mileage threshold)'}`, price: perDiem, cost: perDiem, enabled: enabled.per_diem },
-    { key: 'lodging', label: `Lodging${farJob ? ` (${Math.ceil(heads / 2)} rooms × ${installDays} nights)` : ' (under mileage threshold)'}`, price: lodging, cost: lodging, enabled: enabled.lodging },
+    { key: 'lodging', label: `Lodging${farJob ? ` (${Math.ceil(heads / 2)} rooms × ${baseInstallDays} nights)` : ' (under mileage threshold)'}`, price: lodging, cost: lodging, enabled: enabled.lodging },
     { key: 'general_conditions', label: 'General conditions', price: gc, cost: gcCost, enabled: enabled.general_conditions },
     { key: 'insurance', label: 'Insurance', price: insurance, cost: insurance, enabled: enabled.insurance },
   ]
+
+  // Only add included, frozen CO charges. A disabled original bid adder
+  // remains disabled in its own editor, even if a CO charges that cost.
+  const approvedRows = [...approvedCoAdders.values()].flatMap(co => co.adders.filter(a => a.enabled))
+  const approvedChangeOrderAddersTotal = approvedRows.reduce((sum, a) => sum + a.price, 0)
+  const adders = baseAdders.map(base => {
+    const approved = approvedRows.filter(a => a.key === base.key)
+    if (!approved.length) return base
+    return {
+      ...base, enabled: true,
+      // Base-only threshold labels would be misleading for aggregated charges.
+      label: `${base.key === 'delivery' ? 'Delivery' : base.key === 'per_diem' ? 'Per diem' : base.key === 'lodging' ? 'Lodging' : base.label} (incl. approved COs)`,
+      price: (base.enabled ? base.price : 0) + approved.reduce((sum, a) => sum + a.price, 0),
+      cost: (base.enabled ? base.cost : 0) + approved.reduce((sum, a) => sum + a.cost, 0),
+    }
+  })
+  const includedCost = (key: keyof BidAdders) => {
+    const row = adders.find(a => a.key === key)
+    return row?.enabled ? row.cost : 0
+  }
+  const installLaborCost = (enabled.install ? adderInstallHours * (s.cost_shop_rate ?? 0) : 0)
+    + [...approvedCoAdders.values()].reduce((sum, co) => sum + co.installLaborCost, 0)
+  const installDays = Math.ceil(installHours / heads / workday)
 
   const addersTotal = adders.reduce((sum, a) => sum + (a.enabled ? a.price : 0), 0)
   // manual discount (negative) or add (positive) — pure price move, no cost behind it
@@ -422,15 +466,13 @@ export function priceBid(
     materials: costMaterials,
     shopLabor: costShopLabor,
     shopHours: costShopHours,
-    install: enabled.install ? installCost : 0,
-    delivery: enabled.delivery ? delivery : 0,
-    travel: (enabled.per_diem ? perDiem : 0) + (enabled.lodging ? lodging : 0),
+    install: includedCost('install'),
+    delivery: includedCost('delivery'),
+    travel: includedCost('per_diem') + includedCost('lodging'),
     subs: costSubs,
     other:
       costOneOffs +
-      (enabled.punch ? punchCost : 0) +
-      (enabled.general_conditions ? gcCost : 0) +
-      (enabled.insurance ? insurance : 0),
+      includedCost('punch') + includedCost('general_conditions') + includedCost('insurance'),
   }
 
   // An option's honest price = contract WITH it minus contract WITHOUT it.
@@ -459,6 +501,10 @@ export function priceBid(
     installDays,
     lfTotal,
     adders,
+    baseAdders,
+    baseAdderFacts: { installHours: adderInstallHours, installDays: baseInstallDays, lfTotal: adderLfTotal },
+    approvedChangeOrderAddersTotal,
+    installLaborCost,
     addersTotal,
     adjustment,
     contractAmount,
@@ -473,8 +519,49 @@ export function priceBid(
 }
 
 
-/** Price all of a draft change order's rooms together. Threshold-based adders
- * (delivery, travel, equipment) can change only when the combined scope is added. */
+/** Copy only the original eight switches (no change-order history). */
+export function baseAdderSelection(adders: Bid['adders']): BidAdders {
+  const { install, delivery, design, punch, per_diem, lodging, general_conditions, insurance } = adders
+  return { install, delivery, design, punch, per_diem, lodging, general_conditions, insurance }
+}
+
+export function changeOrderAdderSelection(bid: Bid, id: string): BidAdders {
+  return bid.adders.change_orders?.[id]?.enabled ?? baseAdderSelection(bid.adders)
+}
+
+/** Price a CO's incremental scope, with its own switches. The with/without
+ * comparison preserves the existing marginal pricing model, including joint
+ * delivery and travel thresholds, without changing original bid switches.
+ * Disabled rows show their potential incremental cost for the estimator. */
+export function priceChangeOrderDetails(
+  bid: Bid,
+  areas: Area[],
+  linesByArea: Map<string, LineItem[]>,
+  ctx: PricingContext,
+  changeOrderId: string,
+): ChangeOrderAddedCosts {
+  const configured = changeOrderAdderSelection(bid, changeOrderId)
+  const scopedBid = { ...bid, adders: configured }
+  const beforeAreas = areas.map(a => a.change_order_id === changeOrderId ? { ...a, is_alternate: true } : a)
+  const afterAreas = beforeAreas.map(a => a.change_order_id === changeOrderId ? { ...a, is_alternate: false } : a)
+  const before = priceBid(scopedBid, beforeAreas, linesByArea, ctx, false)
+  const after = priceBid(scopedBid, afterAreas, linesByArea, ctx, false)
+  return {
+    itemSubtotal: after.cabinetTotal - before.cabinetTotal,
+    installLaborCost: after.installLaborCost - before.installLaborCost,
+    adders: after.baseAdders.map((row, i) => ({
+      ...row,
+      label: row.key === 'delivery' ? 'Delivery' : row.key === 'per_diem' ? 'Per diem' : row.key === 'lodging' ? 'Lodging' : row.label,
+      price: row.price - before.baseAdders[i].price,
+      cost: row.cost - before.baseAdders[i].cost,
+    })),
+  }
+}
+
+export function changeOrderAddedCostsTotal(details: ChangeOrderAddedCosts): number {
+  return details.adders.reduce((sum, a) => sum + (a.enabled ? a.price : 0), 0)
+}
+
 export function priceChangeOrder(
   bid: Bid,
   areas: Area[],
@@ -482,9 +569,6 @@ export function priceChangeOrder(
   ctx: PricingContext,
   changeOrderId: string,
 ): number {
-  const before = priceBid(bid, areas, linesByArea, ctx, false).contractAmount
-  const after = priceBid(bid, areas.map(area =>
-    area.change_order_id === changeOrderId ? { ...area, is_alternate: false } : area
-  ), linesByArea, ctx, false).contractAmount
-  return after - before
+  const details = priceChangeOrderDetails(bid, areas, linesByArea, ctx, changeOrderId)
+  return details.itemSubtotal + changeOrderAddedCostsTotal(details)
 }
