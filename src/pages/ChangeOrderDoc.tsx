@@ -7,7 +7,7 @@ import type {
   Area, AreaFinishOverride, AreaMaterialOverride, Assembly, AssemblyMaterial, Bid, BidCustomer, BidFinish,
   BidMaterialOverride, ChangeOrder, LineItem, Material, Profile, Setting,
 } from '../lib/types'
-import { buildContext, priceBid, priceChangeOrderDetails, changeOrderAddedCostsTotal, priceLine, resolveMaterialId } from '../lib/pricing'
+import { buildContext, priceBid, priceChangeOrderDetails, changeOrderAddedCostsTotal, resolveMaterialId } from '../lib/pricing'
 import { fmtMoney, partyLabels } from '../lib/format'
 import { LOGO_URL } from '../lib/branding'
 import VendorSignature from '../components/VendorSignature'
@@ -135,7 +135,6 @@ export default function ChangeOrderDoc() {
   const amount = approved
     ? Number(co.amount ?? 0)
     : (coCosts!.itemSubtotal + changeOrderAddedCostsTotal(coCosts!)) + coAdj
-  const scopeAmount = amount - coAdj
   const prior = approved ? Number(co.prior_contract ?? 0) : pricing.contractAmount
   const newContract = prior + amount
 
@@ -147,22 +146,17 @@ export default function ChangeOrderDoc() {
 
   const scopeAreas = coAreas.map(area => {
     const areaLines = linesByArea.get(area.id) ?? []
-    const multiplier = Number(area.multiplier)
     return {
       area,
-      lines: areaLines.map(line => {
+      includes: areaLines.map(line => {
         const asm = line.assembly_id ? ctx.assemblies.get(line.assembly_id) : undefined
+        // Same per-room quantity convention as the normal estimate; the
+        // heading indicates how many identical units the scope covers.
         const qty = line.entry_mode === 'feet'
-          ? Math.round(Number(line.entry_value) * multiplier * 100) / 100
-          : Number(line.quantity) * multiplier
-        return {
-          id: line.id,
-          label: asm?.name ?? line.name ?? 'Item',
-          qty,
-          unit: line.entry_mode === 'feet' ? 'LF' : asm?.pricing_unit ?? 'EA',
-          price: priceLine(line, area, ctx).linePrice,
-        }
-      }),
+          ? `${line.entry_value} LF`
+          : `${Number(line.quantity)} ${asm?.pricing_unit ?? 'EA'}`
+        return `${asm?.name ?? line.name ?? 'Item'} (${qty})`
+      }).join('; '),
       finishes: proposalFinishes(areaLines, ctx.bomByAssembly, bidFinishes, areaFinishOverrides.filter(o => o.area_id === area.id)),
       hardware: [...new Set(areaLines
         .flatMap(l => l.assembly_id ? ctx.bomByAssembly.get(l.assembly_id) ?? [] : [])
@@ -170,10 +164,18 @@ export default function ChangeOrderDoc() {
         .map(r => ctx.materials.get(resolveMaterialId(ctx, area.id, r.material_id!)))
         .filter(m => m && (m.category === 'HARDWARE' || m.category === 'EQUIPMENT'))
         .map(m => m!.name))],
-      total: pricing.areaTotals.get(area.id)?.price ?? 0,
     }
-  })
-  const lineTotal = coCosts?.itemSubtotal ?? scopeAreas.reduce((sum, area) => sum + area.total, 0)
+  }).filter(({ area, includes }) => includes || area.inclusions || area.exclusions)
+
+  // Match the estimate's included-scope wording without disclosing the
+  // dollar allocation. Legacy approved COs have no saved selection.
+  const installIncluded = coCosts?.adders.some(a => a.key === 'install' && a.enabled)
+  const deliveryIncluded = coCosts?.adders.some(a => a.key === 'delivery' && a.enabled)
+  const scopeWording = !coCosts || !scopeAreas.some(a => a.includes) ? null
+    : installIncluded && deliveryIncluded ? 'millwork furnished, delivered & installed'
+    : deliveryIncluded ? 'millwork furnished & delivered — installation by others'
+    : installIncluded ? 'millwork furnished & installed — delivery by others'
+    : 'millwork furnished only — customer pickup at our shop, installation by others'
 
   async function saveDescription() {
     const description = descDraft.trim() || null
@@ -232,109 +234,85 @@ export default function ChangeOrderDoc() {
         </label>
       )}
 
-      <div className="light-doc rounded-lg border-2 border-slate-900 bg-white p-6 text-[12px] print:rounded-none print:border-0 print:p-0">
-        <header className="flex items-center gap-4 border-b-4 border-slate-900 pb-2">
-          {logoOk && LOGO_URL ? (
-            <img src={LOGO_URL} alt="" className="h-16 w-auto max-w-[16rem] object-contain" onError={() => setLogoOk(false)} />
-          ) : (
-            <div className="text-xl font-bold tracking-tight">{company.company_name ?? ''}</div>
-          )}
-          <div className="ml-auto text-right">
-            <div className="text-lg font-bold tracking-tight">CHANGE ORDER #{co.co_number}</div>
-            <div className="text-[11px] text-slate-500">
-              {[company.company_address, company.company_phone, company.company_email].filter(Boolean).join(' · ')}
+      <div className="light-doc mx-auto max-w-[7.7in] bg-white p-8 text-[13px] leading-snug text-slate-900 shadow-lg print:max-w-none print:p-0 print:shadow-none">
+        {/* Match the customer-facing millwork estimate letterhead. */}
+        <header className="flex items-start justify-between gap-3 border-b-4 border-slate-900 pb-3">
+          <div className="flex items-center gap-4">
+            {logoOk && LOGO_URL ? (
+              <img src={LOGO_URL} alt={company.company_name ?? ''} className="h-24 w-auto max-w-[20rem] object-contain" onError={() => setLogoOk(false)} />
+            ) : (
+              <div className="text-2xl font-bold tracking-tight">{company.company_name ?? ''}</div>
+            )}
+            <div className="text-[11px] leading-relaxed text-slate-500">
+              {company.company_address}
+              <br />
+              {[company.company_phone, company.company_email].filter(Boolean).join(' · ')}
+              <br />
+              {company.company_web}
             </div>
+          </div>
+          <div className="shrink-0 text-right">
+            <div className="font-mono text-[11px] uppercase tracking-widest text-slate-500">Millwork Estimate</div>
+            <div className="font-mono text-sm font-semibold">Change order #{co.co_number}</div>
+            <div className="font-mono text-[11px] text-slate-500">{bid.job_number}</div>
           </div>
         </header>
 
-        <table className="mt-3 w-full">
+        <table className="mt-4 w-full border-2 border-slate-900 text-[12px]">
           <tbody>
-            <CoRow k="Date" v={dateLabel} />
-            <CoRow k="Project" v={`${bid.job_number} — ${bid.name}`} />
-            {bid.address && <CoRow k="Project Address" v={bid.address} />}
-            <CoRow k="Issued To" v={gc?.company ?? namePlaceholder} />
-            <CoRow k="Reference" v={`${company.company_name ?? ''} Est. # ${bid.job_number}`} />
+            <tr className="divide-x-2 divide-slate-900 border-b-2 border-slate-900 bg-slate-100 font-mono text-[10px] uppercase tracking-wider">
+              <td className="px-2 py-1">Client</td>
+              <td className="px-2 py-1">Prepared by</td>
+              <td className="px-2 py-1">Project</td>
+              <td className="px-2 py-1">Reference</td>
+            </tr>
+            <tr className="divide-x-2 divide-slate-900 align-top">
+              <td className="w-1/4 px-2 py-1.5">
+                <div className="font-semibold">{gc?.company ?? namePlaceholder}</div>
+                {gc?.phone && <div>{gc.phone}</div>}
+              </td>
+              <td className="w-1/4 px-2 py-1.5">
+                <div className="font-semibold">{company.company_name ?? ''}</div>
+                <div>{company.company_phone}</div>
+                <div className="break-all">{company.company_email}</div>
+              </td>
+              <td className="w-1/4 px-2 py-1.5">
+                <div className="font-semibold">{bid.name}</div>
+                {bid.address && <div>{bid.address}</div>}
+              </td>
+              <td className="w-1/4 px-2 py-1.5">Est. # {bid.job_number}<br />Change order #{co.co_number}</td>
+            </tr>
           </tbody>
         </table>
+
+        <div className="mt-2 text-[12px]"><b>Presented on:</b> {dateLabel}</div>
 
         <SectionHead>Description of Change</SectionHead>
         <p className="font-semibold">{co.title}</p>
         {co.description && <p className="mt-0.5 whitespace-pre-wrap">{co.description}</p>}
-        {scopeAreas.some(scope => scope.lines.length || scope.area.inclusions || scope.area.exclusions) && (
-          <>
-            <SectionHead>Millwork Estimate — Change Order Scope</SectionHead>
-            <div className="space-y-3">
-              {scopeAreas.map(({ area, lines, finishes, hardware, total }, index) => (
-                <div key={area.id} className="border-2 border-slate-900">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-400 bg-slate-100 px-2 py-1 font-semibold">
-                    <span>Item {index + 1} | {area.name} | {Number(area.multiplier)} Unit{Number(area.multiplier) !== 1 ? 's' : ''}</span>
-                    <span className="font-normal">Drawing Ref: <b>{area.sheet_ref ?? '—'}</b></span>
-                  </div>
-                  {lines.length > 0 && (
-                    <table className="w-full">
-                      <thead className="border-b border-slate-300 text-left text-[10px] uppercase text-slate-600">
-                        <tr><th className="px-2 py-1">Assembly / item</th><th className="px-2 py-1 text-right">Qty</th><th className="px-2 py-1 text-center">Unit</th>{!approved && <th className="px-2 py-1 text-right">Amount</th>}</tr>
-                      </thead>
-                      <tbody>
-                        {lines.map(line => (
-                          <tr key={line.id} className="border-b border-slate-200">
-                            <td className="px-2 py-1">{line.label}</td>
-                            <td className="px-2 py-1 text-right tabular-nums">{line.qty}</td>
-                            <td className="px-2 py-1 text-center">{line.unit}</td>
-                            {!approved && <td className="px-2 py-1 text-right tabular-nums">{fmtMoney(line.price)}</td>}
-                          </tr>
-                        ))}
-                      </tbody>
-                      {!approved && <tfoot><tr className="bg-slate-50 font-semibold"><td colSpan={3} className="px-2 py-1">Area subtotal</td><td className="px-2 py-1 text-right tabular-nums">{fmtMoney(total)}</td></tr></tfoot>}
-                    </table>
-                  )}
-                  <div className="space-y-0.5 px-2 py-1.5">
-                    {area.inclusions && <p><b>Also includes:</b> <span className="whitespace-pre-wrap">{area.inclusions}</span></p>}
-                    {finishes.length > 0 && <p><b>Finishes:</b> {finishes.map(f => `${f.slot}: ${f.name}`).join('; ')}</p>}
-                    {hardware.length > 0 && <p><b>Hardware:</b> {hardware.join('; ')}</p>}
-                    {area.exclusions && <p><b>Exclusions:</b> <span className="whitespace-pre-wrap">{area.exclusions}</span></p>}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
 
-        <SectionHead>Contract Adjustment</SectionHead>
-        <table className="w-full border-2 border-slate-900">
+        {/* Customer-facing total, like a regular estimate: all selected added
+            costs are included in the price but never itemized here. */}
+        <table className="mt-3 w-full border-2 border-slate-900 text-[12px]">
           <tbody>
             <tr className="border-b border-slate-300">
               <td className="px-2 py-1">Original Contract Amount</td>
               <td className="px-2 py-1 text-right tabular-nums">{fmtMoney(prior)}</td>
             </tr>
-            {coCosts && (
-              <>
-                <tr className="border-b border-slate-300"><td className="px-2 py-1">Millwork &amp; item subtotal</td><td className="px-2 py-1 text-right tabular-nums">{fmtMoney(lineTotal)}</td></tr>
-                {coCosts.adders.filter(a => a.enabled).map(a => (
-                  <tr key={a.key} className="border-b border-slate-200">
-                    <td className="px-2 py-1">{a.label}</td><td className="px-2 py-1 text-right tabular-nums">{fmtMoney(a.price)}</td>
-                  </tr>
-                ))}
-                <tr className="border-b border-slate-300 font-semibold"><td className="px-2 py-1">Included added costs</td><td className="px-2 py-1 text-right tabular-nums">{fmtMoney(changeOrderAddedCostsTotal(coCosts))}</td></tr>
-              </>
-            )}
-            {approved && !coCosts && coAdj !== 0 && <tr className="border-b border-slate-300"><td className="px-2 py-1">Scope change</td><td className="px-2 py-1 text-right tabular-nums">{fmtMoney(scopeAmount)}</td></tr>}
             {coAdj !== 0 && (
-              <>
-                <tr className="border-b border-slate-300">
-                  <td className="px-2 py-1">{coAdj < 0 ? 'Discount' : 'Price adjustment'}</td>
-                  <td className="px-2 py-1 text-right tabular-nums">{fmtMoney(coAdj)}</td>
-                </tr>
-              </>
+              <tr className="border-b border-slate-300">
+                <td className="px-2 py-1">{coAdj < 0 ? 'Discount' : 'Price adjustment'} (included in change order total)</td>
+                <td className="px-2 py-1 text-right tabular-nums">{fmtMoney(coAdj)}</td>
+              </tr>
             )}
-            <tr className="border-b border-slate-300">
-              <td className="px-2 py-1 font-semibold">
-                This Change Order ({amount < 0 ? 'deduct' : 'add'})
+            <tr className="border-b border-slate-300 bg-slate-100 font-semibold">
+              <td className="px-2 py-1.5">
+                CHANGE ORDER TOTAL ({amount < 0 ? 'DEDUCT' : 'ADD'}) — {scopeWording && <>{scopeWording} — </>}NOT INCLUDING TAXES
               </td>
-              <td className="px-2 py-1 text-right font-semibold tabular-nums">{fmtMoney(amount)}</td>
+              <td className="px-2 py-1.5 text-right tabular-nums">{fmtMoney(amount)}</td>
             </tr>
-            <tr className="bg-slate-100 font-semibold">
-              <td className="px-2 py-1.5">New Contract Amount</td>
+            <tr className="border-t-2 border-slate-900 bg-slate-100 font-semibold">
+              <td className="px-2 py-1.5">NEW CONTRACT AMOUNT</td>
               <td className="px-2 py-1.5 text-right tabular-nums">{fmtMoney(newContract)}</td>
             </tr>
           </tbody>
@@ -345,6 +323,26 @@ export default function ChangeOrderDoc() {
             : 'Amounts exclude sales tax; tax applies to the new contract amount.'}{' '}
           All other terms of the referenced agreement remain unchanged.
         </p>
+
+        {/* Estimate-style scope blocks: what is included, not how the price
+            is allocated to assemblies, labor or other charges. */}
+        <div className="mt-4 space-y-3">
+          {scopeAreas.map(({ area, includes, finishes, hardware }, index) => (
+            <div key={area.id} className="break-inside-avoid border-2 border-slate-900">
+              <div className="flex flex-wrap items-center gap-2 border-b border-slate-400 bg-slate-100 px-2 py-1 text-[12px] font-semibold">
+                Item {index + 1} | {area.name} | {Number(area.multiplier)} Unit{Number(area.multiplier) !== 1 ? 's' : ''}
+                <span className="ml-auto font-normal">Drawing Ref: <b>{area.sheet_ref ?? '—'}</b></span>
+              </div>
+              <div className="space-y-0.5 px-2 py-1.5 text-[12px]">
+                {includes && <div><b>Includes{Number(area.multiplier) > 1 ? ' (per unit)' : ''}:</b> {includes}</div>}
+                {area.inclusions && <div><b>Also includes:</b> <span className="whitespace-pre-wrap">{area.inclusions}</span></div>}
+                {finishes.length > 0 && <div><b>Finishes:</b> {finishes.map(f => `${f.slot}: ${f.name}`).join('; ')}</div>}
+                {hardware.length > 0 && <div><b>Hardware:</b> {hardware.join('; ')}</div>}
+                {area.exclusions && <div><b>Exclusions:</b> <span className="whitespace-pre-wrap">{area.exclusions}</span></div>}
+              </div>
+            </div>
+          ))}
+        </div>
 
         <SectionHead>Acceptance</SectionHead>
         <p>
@@ -368,15 +366,6 @@ export default function ChangeOrderDoc() {
         </div>
       </div>
     </div>
-  )
-}
-
-function CoRow({ k, v }: { k: string; v: string }) {
-  return (
-    <tr className="border-b border-slate-200">
-      <td className="w-32 py-0.5 pr-2 font-mono text-[9px] uppercase tracking-wider text-slate-500">{k}</td>
-      <td className="py-0.5">{v}</td>
-    </tr>
   )
 }
 
