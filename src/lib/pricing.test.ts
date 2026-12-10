@@ -1,3 +1,4 @@
+import { productionScope } from './productionScope'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildContext, priceBid, priceChangeOrder, priceChangeOrderDetails, changeOrderAddedCostsTotal, changeOrderAdderSelection, baseAdderSelection, priceLine, resolveMaterialId } from './pricing'
 import { actualsLaborCosts } from './actuals'
@@ -539,5 +540,35 @@ describe('independent change order added costs', () => {
     expect(priced.addersTotal).toBeCloseTo(changeOrderAddedCostsTotal(approved))
     expect(priced.baseAdders.find(a => a.key === 'delivery')?.enabled).toBe(false)
     expect(priced.adders.find(a => a.key === 'delivery')?.price).toBeCloseTo(changeOrderAddedCostsTotal(approved))
+  })
+})
+
+
+describe('awarded production scope', () => {
+  it('includes base, accepted options and approved CO material and labor once; ignores rejected options and draft COs even when flags drift', () => {
+    const rows=[
+      makeArea({id:'base'}),
+      makeArea({id:'accepted',name:'Accepted option',is_alternate:true,multiplier:2}),
+      makeArea({id:'excluded',name:'Rejected option',is_alternate:false}),
+      makeArea({id:'approved',change_order_id:'approved-co',is_alternate:true}),
+      makeArea({id:'draft',change_order_id:'draft-co',is_alternate:false}),
+    ]
+    const originalFlags=rows.map(a=>a.is_alternate)
+    const allLines=new Map(rows.map(a=>[a.id,[assemblyLine({area_id:a.id})]]))
+    const scope=productionScope(rows,{accepted_option_ids:['accepted'],excluded_option_ids:['excluded'],unresolved_options:[]},[{id:'approved-co',status:'approved'},{id:'draft-co',status:'draft'}])
+    expect(scope.included.map(a=>a.id)).toEqual(['base','accepted','approved'])
+    expect(scope.acceptedCount).toBe(1)
+    expect(scope.approvedCount).toBe(1)
+    const priced=priceBid(makeBid({status:'won'}),scope.areas,allLines,ctxWith())
+    expect(priced.costBreakdown.shopHours).toBe(4)
+    expect(priced.installHours).toBe(2)
+    expect(priced.costBreakdown.materials).toBeCloseTo(ONE_CAB.materialCost*4)
+    expect(priced.trueCost).toBeCloseTo(ONE_CAB.cost*4)
+    expect(rows.map(a=>a.is_alternate)).toEqual(originalFlags)
+  })
+  it('reports unresolved or missing options instead of silently choosing an unrelated room',()=>{
+    const scope=productionScope([makeArea({id:'base'}),makeArea({id:'orphan',change_order_id:'unknown',is_alternate:false})],{accepted_option_ids:['missing'],excluded_option_ids:[],unresolved_options:['Unknown option']},[])
+    expect(scope.included.map(a=>a.id)).toEqual(['base'])
+    expect(scope.issues).toHaveLength(3)
   })
 })

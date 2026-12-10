@@ -1,3 +1,5 @@
+import ProductionScopeNotice from '../components/ProductionScopeNotice'
+import { useProductionScope } from '../lib/useProductionScope'
 import UiIcon from '../components/UiIcon'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -162,9 +164,10 @@ export default function Actuals() {
     }
     return map
   }, [lines])
+  const { scope, loading: scopeLoading, error: scopeError } = useProductionScope(bid, areas, isAdmin, reload)
   const pricing = useMemo(
-    () => (bid ? priceBid(bid, areas, linesByArea, ctx) : null),
-    [bid, areas, linesByArea, ctx],
+    () => (bid && scope ? priceBid(bid, scope.areas, linesByArea, ctx) : null),
+    [bid, scope, linesByArea, ctx],
   )
 
   const { revenue, loading: contractLoading } = useProjectRevenue(bid, pricing?.contractAmount ?? 0, isAdminRole, reload, true)
@@ -178,7 +181,8 @@ export default function Actuals() {
   }
   if (receiptRefreshError) return <><SaveFeedback state={saves} retry={saves.queue.retry} explanation="" /><LoadError subject="updated receipts" error={receiptRefreshError} retry={() => void loadReceipts()} /></>
   if (loadError) return <LoadError subject="actual costs" error={loadError} retry={() => setReload(n => n + 1)} />
-  if (loading || !bid || !pricing || !actuals) return <p role="status" className="text-sm text-slate-500">Loading actual costs…</p>
+  if (scopeError) return <LoadError subject="production scope" error={scopeError} retry={() => setReload(n => n+1)} />
+  if (loading || scopeLoading || !scope || !bid || !pricing || !actuals) return <p role="status" className="text-sm text-slate-500">Loading actual costs…</p>
 
   const s = ctx.settings
   const cb = pricing.costBreakdown
@@ -223,7 +227,7 @@ export default function Actuals() {
   const anyEntered = receipts.length > 0 || a.shop_hours != null || a.install_hours != null
 
   const estTotal = cb.materials + cb.shopLabor + labor.estimatedInstallCost + cb.delivery + cb.travel + cb.subs + cb.other
-  const estimatedRevenue = revenueProfit(contractAmount, estTotal)
+  const estimatedRevenue = revenueProfit(scope.issues.length ? null : contractAmount, estTotal)
   const actualRevenue = revenueProfit(contractAmount, actTotal)
   const estProfit = estimatedRevenue.profit
   const actProfit = actualRevenue.profit
@@ -241,7 +245,7 @@ export default function Actuals() {
           {bid.name} — estimated vs actual
         </h1>
         <button type="button" className="index-secondary" aria-expanded={showPrintPreview} aria-controls="actuals-print-preview" onClick={() => setShowPrintPreview(value => !value)}>{showPrintPreview ? 'Back to actuals' : 'Show print preview'}</button>
-        <button type="button" className="index-primary" disabled={saves.pending > 0 || !!saves.error || !!receiptRefreshError || (isAdminRole && contractLoading)} onClick={() => { if (saves.queue.getSnapshot().pending === 0 && !saves.queue.getSnapshot().error) window.print() }}>Print / Save PDF</button>
+        <button type="button" className="index-primary" disabled={saves.pending > 0 || !!saves.error || !!receiptRefreshError || (isAdminRole && contractLoading) || scope.issues.length > 0} onClick={() => { if (saves.queue.getSnapshot().pending === 0 && !saves.queue.getSnapshot().error) window.print() }}>Print / Save PDF</button>
       </div>
       {(saves.pending > 0 || saves.error) && <p className="text-sm text-slate-500">Printing is available once your changes are saved.</p>}
       </div>
@@ -251,9 +255,10 @@ export default function Actuals() {
       <p className="text-sm text-slate-500">
         Materials and other expenses come from receipts below. Enter shop and install hours;
         labor and overhead costs calculate automatically.
-        {isAdminRole && <><br />{contractLoading ? 'Loading contract revenue…' : revenue?.note}{bid.status === 'won' && revenue?.source !== 'accepted' && <>{' '}<Link to={`/bids/${bid.id}#awarded-contract`} className="underline">Review awarded contract</Link></>}{bid.status === 'won' && ' Estimated costs use current working scope; ensure accepted options are reflected there.'}</>}
+        {isAdminRole && <><br />{contractLoading ? 'Loading contract revenue…' : revenue?.note}{bid.status === 'won' && revenue?.source !== 'accepted' && <>{' '}<Link to={`/bids/${bid.id}#awarded-contract`} className="underline">Review awarded contract</Link></>}{bid.status === 'won' && ' Estimated costs use accepted production scope at current library rates.'}</>}
       </p>
 
+      <ProductionScopeNotice scope={scope} bidId={bid.id} awarded={bid.status === "won"} />
       {missingAmounts > 0 && (
         <p className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-800">
           ⚠︎ {missingAmounts} receipt{missingAmounts > 1 ? 's have' : ' has'} no amount yet — they
@@ -370,8 +375,8 @@ export default function Actuals() {
           shopHours={a.shop_hours} installHours={a.install_hours} laborRate={shopRate}
           estimatedShopHours={cb.shopHours} estimatedInstallHours={pricing.installHours}
           costSettings={s}
-          contract={contractAmount} acceptedOriginal={revenue?.source === "accepted" ? revenue.original : null} approvedChanges={revenue?.source === "accepted" ? revenue.approvedChanges : null} showProfit={isAdminRole} contractNote={contractLoading ? "Loading contract revenue…" : revenue?.note && revenue.note + (bid.status === "won" ? " Estimated costs use current working scope; ensure accepted options are reflected there." : "")} liveContract={revenue?.source === "working"}
-          receiptCount={receipts.length} missingAmounts={missingAmounts} notes={a.notes} />
+          contract={contractAmount} acceptedOriginal={revenue?.source === "accepted" ? revenue.original : null} approvedChanges={revenue?.source === "accepted" ? revenue.approvedChanges : null} showProfit={isAdminRole} contractNote={contractLoading ? "Loading contract revenue…" : revenue?.note && revenue.note + (bid.status === "won" ? " Estimated costs use accepted production scope at current library rates." : "")} liveContract={revenue?.source === "working"}
+          scopeNote={bid.status === "won" ? `Production scope: ${scope.acceptedCount} accepted option room(s), ${scope.approvedCount} approved change order(s).` : undefined} scopeIssues={scope.issues} receiptCount={receipts.length} missingAmounts={missingAmounts} notes={a.notes} />
       </div>
     </div>
   )

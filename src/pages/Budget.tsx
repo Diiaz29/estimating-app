@@ -1,3 +1,5 @@
+import ProductionScopeNotice from '../components/ProductionScopeNotice'
+import { useProductionScope } from '../lib/useProductionScope'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
@@ -100,9 +102,10 @@ export default function Budget() {
     }
     return map
   }, [lines])
+  const { scope, loading: scopeLoading, error: scopeError } = useProductionScope(bid, areas, isAdmin)
   const pricing = useMemo(
-    () => (bid ? priceBid(bid, areas, linesByArea, ctx) : null),
-    [bid, areas, linesByArea, ctx],
+    () => (bid && scope ? priceBid(bid, scope.areas, linesByArea, ctx) : null),
+    [bid, scope, linesByArea, ctx],
   )
 
   const { revenue, loading: contractLoading } = useProjectRevenue(bid, pricing?.contractAmount ?? 0, isAdmin)
@@ -116,7 +119,8 @@ export default function Budget() {
   }
   if (error)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
-  if (loading || !bid || !pricing || contractLoading || !revenue) return <p className="text-sm text-slate-500">Loading…</p>
+  if (scopeError) return <p role="alert">Could not load production scope: {scopeError}. Refresh to retry.</p>
+  if (loading || !bid || !pricing || !scope || scopeLoading || contractLoading || !revenue) return <p className="text-sm text-slate-500">Loading…</p>
 
   const cb = pricing.costBreakdown
   const enabledAdders = pricing.adders.filter((a) => a.enabled)
@@ -124,7 +128,7 @@ export default function Budget() {
   const contractAmount = revenue.amount
   const tax = contractAmount == null ? null : cents(bid.tax_exempt ? 0 : contractAmount * (ctx.settings.tax_rate ?? 0))
   const totalWithTax = contractAmount == null || tax == null ? null : cents(contractAmount + tax)
-  const { profit, margin } = revenueProfit(contractAmount, pricing.trueCost)
+  const { profit, margin } = revenueProfit(scope.issues.length ? null : contractAmount, pricing.trueCost)
   const rates = costRateBreakdown(ctx.settings)
   const installCost = pricing.installLaborCost
   const laborRows = jobLaborCostRows(ctx.settings, cb.shopLabor, installCost)
@@ -135,6 +139,7 @@ export default function Budget() {
         <h1 className="text-lg font-semibold tracking-tight">Budget sheet</h1>
         <span className="text-sm text-slate-500">internal — never leaves the shop</span>
         <button
+          disabled={scope.issues.length > 0}
           onClick={() => window.print()}
           className="ml-auto rounded-md bg-slate-900 px-4 py-1.5 text-sm font-semibold text-white hover:bg-slate-700"
         >
@@ -160,6 +165,7 @@ export default function Budget() {
             {bid.tax_exempt && <span>tax exempt</span>}
           </div>
         </header>
+        <div className="mt-3"><ProductionScopeNotice scope={scope} bidId={bid.id} awarded={bid.status === "won"} /></div>
 
         <div className="mt-4 grid gap-6 sm:grid-cols-2 print:grid-cols-2">
           {/* Price side */}
@@ -173,7 +179,7 @@ export default function Budget() {
                   <Row label="Accepted original contract" value={revenue.original} />
                   {changeOrders.filter(co => co.status === 'approved').map(co => <Row key={co.id} label={`Approved CO #${co.co_number} — ${co.title}`} value={co.amount == null ? null : Number(co.amount)} />)}
                 </> : <>
-                {areas.filter((a) => !a.is_alternate).map((a) => (
+                {scope.included.map((a) => (
                   <Row
                     key={a.id}
                     label={`${a.name}${Number(a.multiplier) > 1 ? ` (×${Number(a.multiplier)})` : ''}`}
@@ -196,15 +202,15 @@ export default function Budget() {
                 <Row label={bid.tax_exempt ? 'Tax (exempt)' : 'Tax'} value={tax} />
                 <Row label="Total with tax" value={totalWithTax} bold />
                 {(() => {
-                  const optionsAllIn = areas
+                  const optionsAllIn = scope.areas
                     .filter((a) => a.is_alternate && !a.change_order_id)
                     .reduce((s, a) => s + (pricing.alternateAllIn.get(a.id) ?? 0), 0)
                   const pendingCos = changeOrders
                     .filter(co => co.status === 'draft')
-                    .reduce((sum, co) => sum + priceChangeOrder(bid, areas, linesByArea, ctx, co.id) + Number(co.price_adjustment ?? 0), 0)
+                    .reduce((sum, co) => sum + priceChangeOrder(bid, scope.areas, linesByArea, ctx, co.id) + Number(co.price_adjustment ?? 0), 0)
                   return (
                     <>
-                      {optionsAllIn > 0 && <Row label={bid.status === 'won' ? "Working estimate options (reference only)" : "Options, all-in (not in contract)"} value={optionsAllIn} muted />}
+                      {optionsAllIn > 0 && <Row label={bid.status === 'won' ? "Unaccepted options (not in production)" : "Options, all-in (not in contract)"} value={optionsAllIn} muted />}
                       {pendingCos !== 0 && <Row label="Pending change orders (not in contract)" value={pendingCos} muted />}
                     </>
                   )
@@ -252,7 +258,7 @@ export default function Budget() {
                 </span>
               </div>
             </div>
-            {bid.status === "won" && <p className="mt-2 text-xs text-slate-500">Profit uses contract revenue less the current working estimate’s costs. Ensure awarded scope and options are reflected in your working estimate.</p>}
+            {bid.status === "won" && <p className="mt-2 text-xs text-slate-500">Profit uses contract revenue less estimated production costs for base rooms, accepted options, and approved change orders, at current library cost rates.</p>}
             <p className="mt-2 text-[10px] leading-snug text-slate-500">
               {rates ? `Labor ${fmtMoney(rates.labor)}/hr · Overhead ${fmtMoney(rates.overhead)}/hr. Both are included in total cost.` : 'Labor and overhead use the combined hourly cost rate. Set their split in Settings → Overhead.'}
             </p>

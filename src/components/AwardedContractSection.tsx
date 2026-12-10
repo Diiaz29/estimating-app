@@ -76,7 +76,7 @@ export default function AwardedContractSection({ bidId, blocked }: { bidId: stri
   }
 
   return <section id="awarded-contract" className="rounded-lg border-2 border-slate-800 bg-white p-4 space-y-3 scroll-mt-4">
-    <div className="flex flex-wrap justify-between items-start gap-3"><div><h2 className="text-lg font-semibold">Awarded contract</h2><p className="text-sm text-slate-500">Record the proposal the customer accepted, including any selected options. Change orders use this locked amount, not today’s estimate.</p></div>
+    <div className="flex flex-wrap justify-between items-start gap-3"><div><h2 className="text-lg font-semibold">Awarded contract</h2><p className="text-sm text-slate-500">Record the proposal the customer accepted, including any selected options. Change orders use this locked amount, not today’s estimate. Accepted option rooms are included automatically in production budget, labor, and purchasing.</p></div>
     {award && <div className="text-right"><p className="text-xs text-slate-500">Accepted contract · before tax</p><strong className="text-lg tabular-nums">{fmtMoney(Number(award.contract_amount))}</strong></div>}</div>
     {award && <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-slate-200 pt-3">
       <div><p className="text-xs text-slate-500">Approved COs / credits</p><strong>{fmtMoney(currentContract == null ? null : cents(currentContract - Number(award.contract_amount)))}</strong></div>
@@ -100,6 +100,6 @@ export default function AwardedContractSection({ bidId, blocked }: { bidId: stri
         {blocked && <p className="text-xs text-slate-500">Save the job status as Won before recording the contract.</p>}
       </fieldset> : award && <p className="text-sm">{award.revision_number != null ? `Revision R${award.revision_number}` : 'Manual contract'}{award.selected_options.length ? ` · ${award.selected_options.map(o => o.label).join(', ')}` : ''}</p>}
     </>}
-    {confirm && <ConfirmDialog title="Update the accepted contract?" message="This changes the basis of future and draft change orders. Previously approved change orders retain their locked amounts." confirmLabel="Save accepted contract" onCancel={() => setConfirm(false)} onConfirm={() => void save()} />}
+    {confirm && <ConfirmDialog title="Update the accepted contract?" message="This changes the basis of future and draft change orders and the included production scope. Previously approved change orders retain their locked amounts; existing scheduled tasks and order checks are not changed automatically." confirmLabel="Save accepted contract" onCancel={() => setConfirm(false)} onConfirm={() => void save()} />}
   </section>
 }

@@ -1,10 +1,12 @@
+import ProductionScopeNotice from '../components/ProductionScopeNotice'
+import { useProductionScope } from '../lib/useProductionScope'
 import UiIcon from '../components/UiIcon'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import type {
-  Area, AreaFinishOverride, AreaMaterialOverride, Assembly, AssemblyMaterial, Bid, BidFinish, BidMaterialOverride,
+  Area, AreaFinishOverride, AreaMaterialOverride, AssemblyMaterial, Bid, BidFinish, BidMaterialOverride,
   Finish, LineItem, Material,
 } from '../lib/types'
 import { fmtCost, fmtMoney } from '../lib/format'
@@ -29,7 +31,6 @@ export default function OrderSheet() {
   const [bid, setBid] = useState<Bid | null>(null)
   const [areas, setAreas] = useState<Area[]>([])
   const [lines, setLines] = useState<LineItem[]>([])
-  const [assemblies, setAssemblies] = useState<Assembly[]>([])
   const [bom, setBom] = useState<AssemblyMaterial[]>([])
   const [materials, setMaterials] = useState<Material[]>([])
   const [bidFinishes, setBidFinishes] = useState<BidFinish[]>([])
@@ -37,21 +38,24 @@ export default function OrderSheet() {
   const [areaOverrides, setAreaOverrides] = useState<AreaMaterialOverride[]>([])
   const [areaFinishOverrides, setAreaFinishOverrides] = useState<AreaFinishOverride[]>([])
   const [checks, setChecks] = useState<Set<string>>(new Set())
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    let current = true
+    setLoading(true)
     ;(async () => {
-      const [bidRes, areaRes, asmRes, bomRes, matRes, bfRes, ovrRes, chkRes] = await Promise.all([
+      const [bidRes, areaRes, bomRes, matRes, bfRes, ovrRes, chkRes] = await Promise.all([
         supabase!.from('bids').select('*').eq('id', id!).single(),
         supabase!.from('areas').select('*').eq('bid_id', id!),
-        supabase!.from('assemblies').select('*'),
         supabase!.from('assembly_materials').select('*'),
         supabase!.from('materials').select('*'),
         supabase!.from('bid_finishes').select('*, finish:finishes(*)').eq('bid_id', id!),
         supabase!.from('bid_material_overrides').select('*').eq('bid_id', id!),
         supabase!.from('order_checks').select('item_key').eq('bid_id', id!),
       ])
-      if (bidRes.error) return setError(bidRes.error.message)
+      if (!current) return
+      for (const result of [bidRes,areaRes,bomRes,matRes,bfRes,ovrRes,chkRes]) if (result.error) throw new Error(result.error.message)
       setBid(bidRes.data as Bid)
       const areaRows = (areaRes.data ?? []) as Area[]
       setAreas(areaRows)
@@ -61,22 +65,25 @@ export default function OrderSheet() {
           supabase!.from('area_material_overrides').select('*').in('area_id', areaRows.map((a) => a.id)),
           supabase!.from('area_finish_overrides').select('*, finish:finishes(*)').in('area_id', areaRows.map((a) => a.id)),
         ])
+        if (!current) return
+        for (const result of [lineRes,aoRes,afoRes]) if (result.error) throw new Error(result.error.message)
         setLines((lineRes.data ?? []) as LineItem[])
         setAreaOverrides((aoRes.data ?? []) as AreaMaterialOverride[])
         setAreaFinishOverrides((afoRes.data ?? []) as AreaFinishOverride[])
       }
-      setAssemblies((asmRes.data ?? []) as Assembly[])
       setBom((bomRes.data ?? []) as AssemblyMaterial[])
       setMaterials((matRes.data ?? []) as Material[])
       setBidFinishes((bfRes.data ?? []) as BidFinish[])
       setOverrides((ovrRes.data ?? []) as BidMaterialOverride[])
       setChecks(new Set(((chkRes.data ?? []) as { item_key: string }[]).map((c) => c.item_key)))
-    })()
+    })().catch(e => {if(current) setError(e instanceof Error ? e.message : String(e))}).finally(()=>{if(current)setLoading(false)})
+    return () => {current=false}
   }, [id])
 
+  const { scope, loading: scopeLoading, error: scopeError } = useProductionScope(bid, areas)
   const groups = useMemo(() => {
-    if (!bid) return []
-    const areaById = new Map(areas.map((a) => [a.id, a]))
+    if (!bid || !scope) return []
+    const areaById = new Map(scope.included.map((a) => [a.id, a]))
     const bomByAsm = new Map<string, AssemblyMaterial[]>()
     for (const r of bom) {
       if (!bomByAsm.has(r.assembly_id)) bomByAsm.set(r.assembly_id, [])
@@ -143,13 +150,15 @@ export default function OrderSheet() {
       map.get(row.supplier)!.push(row)
     }
     return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]))
-  }, [bid, areas, lines, assemblies, bom, materials, bidFinishes, overrides, areaOverrides, areaFinishOverrides])
+  }, [bid, scope, lines, bom, materials, bidFinishes, overrides, areaOverrides, areaFinishOverrides])
 
   if (error)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
-  if (!bid) return <p className="text-sm text-slate-500">Loading…</p>
+  if (scopeError) return <p role="alert">Could not load production scope: {scopeError}. Refresh to retry.</p>
+  if (loading || scopeLoading || !bid || !scope) return <p className="text-sm text-slate-500">Loading…</p>
 
   async function toggleCheck(key: string) {
+    if (!scope || scope.issues.length) return
     const next = new Set(checks)
     if (next.has(key)) {
       next.delete(key)
@@ -182,11 +191,11 @@ export default function OrderSheet() {
       </div>
 
       <p className="text-sm text-slate-500">
-        Everything the base bid needs, from the cabinet recipes × your quantities. Whole-unit
-        items are rounded up to what you can actually buy. Option areas and one-off items aren't
-        included.
+        Materials for included production rooms (base scope, accepted options, and approved change orders), from cabinet recipes × quantities. Whole units are rounded up. Unaccepted options, drafts, and one-off items are excluded.
       </p>
 
+      <ProductionScopeNotice scope={scope} bidId={bid.id} awarded={bid.status === "won"} />
+      {bid.status === "won" && checks.size > 0 && <p className="text-xs text-slate-500">Verify previously checked items against updated quantities when scope changes.</p>}
       {groups.length === 0 ? (
         <p className="rounded-lg border-2 border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
           No cabinet lines on this estimate yet.
@@ -217,7 +226,7 @@ export default function OrderSheet() {
                           <input
                             type="checkbox"
                             checked={ordered}
-                            disabled={!canSchedule}
+                            disabled={!canSchedule || scope.issues.length > 0}
                             onChange={() => void toggleCheck(r.key)}
                             className="h-4 w-4 accent-emerald-600 disabled:opacity-40"
                             title={ordered ? 'Ordered — untick to undo' : 'Tick when ordered'}
