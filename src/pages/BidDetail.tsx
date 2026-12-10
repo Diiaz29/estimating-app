@@ -4,13 +4,14 @@ import { useSaveQueue, useUnsavedWarning } from '../lib/useSaveQueue'
 import { checkedWrite } from '../lib/saveQueue'
 import SaveFeedback from '../components/SaveFeedback'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import type { Bid, BidCustomer, BidStatus, Customer } from '../lib/types'
 import { STATUSES, fmtFollowUp, followUpAt } from '../lib/format'
 import ConfirmDialog from '../components/ConfirmDialog'
 import ViewOnlyBanner from '../components/ViewOnlyBanner'
+import AwardedContractSection from '../components/AwardedContractSection'
 import PlansSection from '../components/PlansSection'
 import BidEstimatorAssignment from '../components/BidEstimatorAssignment'
 import { loadBidArchives, setBidArchived } from '../lib/bidArchives'
@@ -20,6 +21,7 @@ import { useProjectNavigation } from '../components/ProjectNavigation'
 export default function BidDetail() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const location = useLocation()
   const { setProjectStatus } = useProjectNavigation()
   const { isAdmin, canManageBids: canEdit } = useAuth()
   const [bid, setBid] = useState<Bid | null>(null)
@@ -77,6 +79,12 @@ export default function BidDetail() {
     })
     return () => { cancelled = true }
   }, [id])
+
+  useEffect(() => {
+    if (bid?.status === 'won' && location.hash === '#awarded-contract') {
+      document.getElementById('awarded-contract')?.scrollIntoView({ block: 'start' })
+    }
+  }, [bid?.status, location.hash])
 
   async function changeArchive() {
     if (!id || archiveBusy || !canEdit || dirty || busy || saves.pending > 0) return
@@ -233,6 +241,11 @@ export default function BidDetail() {
           </select>
         </Field>
       </div>
+
+      {bid.status === 'won' && <div className="space-y-4">
+        <AwardedContractSection key={bid.id} bidId={bid.id} blocked={dirty || busy} />
+        <PlansSection bidId={bid.id} kind="document" />
+      </div>}
 
       {bid.status === 'sent' && (
         <div className="flex flex-wrap items-end gap-4">
@@ -432,7 +445,7 @@ export default function BidDetail() {
         />
       </Field>
 
-      <PlansSection bidId={bid.id} kind="document" />
+      {bid.status !== "won" && <PlansSection bidId={bid.id} kind="document" />}
 
       {canEdit && (
         <div className="border-t border-slate-200 pt-4">

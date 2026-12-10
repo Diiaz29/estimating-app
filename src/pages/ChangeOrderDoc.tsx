@@ -7,7 +7,9 @@ import type {
   Area, AreaFinishOverride, AreaMaterialOverride, Assembly, AssemblyMaterial, Bid, BidCustomer, BidFinish,
   BidMaterialOverride, ChangeOrder, LineItem, Material, Profile, Setting,
 } from '../lib/types'
-import { buildContext, priceBid, priceChangeOrderDetails, changeOrderAddedCostsTotal, resolveMaterialId } from '../lib/pricing'
+import { buildContext, priceChangeOrderDetails, changeOrderAddedCostsTotal, resolveMaterialId } from '../lib/pricing'
+import { contractBeforeChange, cents, type BidAward } from '../lib/awardedContract'
+import { loadBidAward } from '../lib/loadBidAward'
 import { fmtMoney, partyLabels } from '../lib/format'
 import { LOGO_URL } from '../lib/branding'
 import VendorSignature from '../components/VendorSignature'
@@ -24,6 +26,9 @@ export default function ChangeOrderDoc() {
     supabase!.from('profiles').select('id, email, role, created_at, signature_data, signer_name, signer_title').then(({ data }) => setSigners((data ?? []) as Profile[]))
   }, [])
   const [bid, setBid] = useState<Bid | null>(null)
+  const [award, setAward] = useState<BidAward | null>(null)
+  const [changes, setChanges] = useState<ChangeOrder[]>([])
+  const [contractLoaded, setContractLoaded] = useState(false)
   const [co, setCo] = useState<ChangeOrder | null>(null)
   const [areas, setAreas] = useState<Area[]>([])
   const [lines, setLines] = useState<LineItem[]>([])
@@ -42,6 +47,7 @@ export default function ChangeOrderDoc() {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    setContractLoaded(false)
     ;(async () => {
       const [bidRes, coRes, areaRes, asmRes, bomRes, matRes, bfRes, ovrRes, setRes, gcRes, coTextRes] =
         await Promise.all([
@@ -57,6 +63,11 @@ export default function ChangeOrderDoc() {
           supabase!.from('bid_customers').select('*, customer:customers(*)').eq('bid_id', id!),
           supabase!.from('text_settings').select('key, value').eq('group_name', 'Company'),
         ])
+      const [accepted, coList] = await Promise.all([loadBidAward(id!), supabase!.from('change_orders').select('*').eq('bid_id', id!)])
+      if (coList.error) throw new Error(coList.error.message)
+      setAward(accepted)
+      setChanges((coList.data ?? []) as ChangeOrder[])
+      setContractLoaded(true)
       if (bidRes.error) return setError(bidRes.error.message)
       if (coRes.error) return setError(coRes.error.message)
       setBid(bidRes.data as Bid)
@@ -83,7 +94,7 @@ export default function ChangeOrderDoc() {
       setSettings((setRes.data ?? []) as Setting[])
       setGcs((gcRes.data ?? []) as BidCustomer[])
       setCompany(Object.fromEntries(((coTextRes.data ?? []) as { key: string; value: string }[]).map((t) => [t.key, t.value])))
-    })()
+    })().catch(e => setError(e instanceof Error ? e.message : String(e)))
   }, [id, coId])
 
   const ctx = useMemo(() => {
@@ -108,10 +119,6 @@ export default function ChangeOrderDoc() {
     }
     return map
   }, [lines])
-  const pricing = useMemo(
-    () => (bid ? priceBid(bid, areas, linesByArea, ctx) : null),
-    [bid, areas, linesByArea, ctx],
-  )
 
   useEffect(() => {
     if (bid && co) document.title = `CHANGE ORDER ${co.co_number} ${bid.job_number} - ${bid.name.toUpperCase()}`
@@ -119,7 +126,7 @@ export default function ChangeOrderDoc() {
 
   if (error)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
-  if (!bid || !co || !pricing) return <p className="text-sm text-slate-500">Loading…</p>
+  if (!bid || !co || !contractLoaded) return <p className="text-sm text-slate-500">Loading…</p>
 
   // the vendor signer is whoever created the CO (fall back to the signed-in user)
   const signer = co.created_by
@@ -134,9 +141,10 @@ export default function ChangeOrderDoc() {
   // draft: live numbers; approved: the numbers locked at approval
   const amount = approved
     ? Number(co.amount ?? 0)
-    : (coCosts!.itemSubtotal + changeOrderAddedCostsTotal(coCosts!)) + coAdj
-  const prior = approved ? Number(co.prior_contract ?? 0) : pricing.contractAmount
-  const newContract = prior + amount
+    : cents(coCosts!.itemSubtotal + changeOrderAddedCostsTotal(coCosts!) + coAdj)
+  const prior = approved ? (co.prior_contract == null ? null : Number(co.prior_contract)) : contractBeforeChange(award, changes, co.id)
+  if (prior == null) return <div className="rounded-lg border border-amber-400 bg-white p-5 space-y-3"><h1 className="text-lg font-semibold">Accepted contract required</h1><p>Record the accepted proposal and options in Job Details before printing a change order. The app will not use the live estimate as your original contract.</p><Link className="index-primary" to={`/bids/${bid.id}#awarded-contract`}>Go to awarded contract</Link><Link className="index-secondary ml-2" to={`/bids/${bid.id}/estimate?co=${co.id}`}>Back to change order</Link></div>
+  const newContract = cents(prior + amount)
 
   const gc = (gcs.find((g) => g.won_through) ?? gcs[0])?.customer
   const party = partyLabels(gc?.type)
@@ -296,7 +304,7 @@ export default function ChangeOrderDoc() {
         <table className="mt-3 w-full border-2 border-slate-900 text-[12px]">
           <tbody>
             <tr className="border-b border-slate-300">
-              <td className="px-2 py-1">Original Contract Amount</td>
+              <td className="px-2 py-1">{changes.some(c => c.id !== co.id && c.status === 'approved' && (!approved || (c.approved_at ?? '') < (co.approved_at ?? ''))) ? 'Contract Amount Before This Change Order' : 'Original Contract Amount'}</td>
               <td className="px-2 py-1 text-right tabular-nums">{fmtMoney(prior)}</td>
             </tr>
             {coAdj !== 0 && (

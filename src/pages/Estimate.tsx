@@ -14,6 +14,8 @@ import type {
 } from '../lib/types'
 import { buildContext, priceBid, priceLine, priceChangeOrder, priceChangeOrderDetails, changeOrderAdderSelection, changeOrderAddedCostsTotal, baseAdderSelection, resolveMaterialId } from '../lib/pricing'
 import { fmtCost, fmtDueDate, fmtMoney } from '../lib/format'
+import { contractBeforeChange, cents, type BidAward } from '../lib/awardedContract'
+import { loadBidAward } from '../lib/loadBidAward'
 import { loadRestoreBackups, restoreEstimateVersion, restoreMessage, type RestoreBackup } from '../lib/estimateRestore'
 import ConfirmDialog from '../components/ConfirmDialog'
 import ViewOnlyBanner from '../components/ViewOnlyBanner'
@@ -71,6 +73,8 @@ export default function Estimate() {
   const [areaOverrides, setAreaOverridesState] = useState<AreaMaterialOverride[]>([])
   const [areaFinishOverrides, setAreaFinishOverridesState] = useState<AreaFinishOverride[]>([])
   const [revisions, setRevisions] = useState<Revision[]>([])
+  const [award, setAward] = useState<BidAward | null>(null)
+  const [awardError, setAwardError] = useState<string | null>(null)
   const [changeOrders, setChangeOrders] = useState<ChangeOrder[]>([])
   const saves = useSaveQueue()
   const [actionBusy, setActionBusy] = useState(0)
@@ -145,6 +149,8 @@ export default function Estimate() {
     setOverrides((ovrRes.data ?? []) as BidMaterialOverride[])
     setRevisions((revRes.data ?? []) as Revision[])
     setChangeOrders((coRes.data ?? []) as ChangeOrder[])
+    try { setAward(await loadBidAward(id!)); setAwardError(null) }
+    catch (e) { setAward(null); setAwardError(e instanceof Error ? e.message : String(e)) }
     if (canEdit) {
       try { setRestoreBackups(await loadRestoreBackups(id!)); setBackupError(null) }
       catch (e) { setBackupError(e instanceof Error ? e.message : String(e)) }
@@ -596,7 +602,7 @@ export default function Estimate() {
   }
 
   function coDelta(co: ChangeOrder): number {
-    return priceChangeOrder(bid!, areas, linesByArea, ctx, co.id) + Number(co.price_adjustment ?? 0)
+    return cents(priceChangeOrder(bid!, areas, linesByArea, ctx, co.id) + Number(co.price_adjustment ?? 0))
   }
 
   function toggleCoAdder(co: ChangeOrder, key: keyof BidAdders) {
@@ -623,8 +629,17 @@ export default function Estimate() {
     try {
     setApprovingCo(null)
     if (!pricing) return
+    const prior = contractBeforeChange(award?.bid_id === bid!.id ? award : null, changeOrders, co.id)
+    if (prior == null) throw new Error('Record the accepted contract in Job Details before approving this change order.')
+    const [latestAward, latestChanges] = await Promise.all([loadBidAward(bid!.id), supabase!.from('change_orders').select('*').eq('bid_id', bid!.id)])
+    if (latestChanges.error) throw new Error(latestChanges.error.message)
+    const latest = (latestChanges.data ?? []) as ChangeOrder[]
+    if (contractBeforeChange(latestAward, latest, co.id) !== prior || latest.find(c => c.id === co.id)?.status !== 'draft') {
+      await loadAll()
+      throw new Error('The accepted contract or approved change orders changed. Review the updated amount before approving.')
+    }
     const details = priceChangeOrderDetails(bid!, areas, linesByArea, ctx, co.id)
-    const amount = details.itemSubtotal + changeOrderAddedCostsTotal(details) + Number(co.price_adjustment ?? 0)
+    const amount = cents(details.itemSubtotal + changeOrderAddedCostsTotal(details) + Number(co.price_adjustment ?? 0))
     // Store the exact quoted adder rows before moving the scope into the contract.
     // The pricing engine won't include these rows until their areas are approved.
     const adders = {
@@ -634,7 +649,7 @@ export default function Estimate() {
     await checkedWrite(supabase!.from('bids').update({ adders }).eq('id', bid!.id))
     await checkedWrite(supabase!
       .from('change_orders')
-      .update({ status: 'approved', amount, prior_contract: pricing.contractAmount, approved_at: new Date().toISOString() })
+      .update({ status: 'approved', amount, prior_contract: prior, approved_at: new Date().toISOString() })
       .eq('id', co.id))
     for (const a of areas.filter((x) => x.change_order_id === co.id)) {
       await checkedWrite(supabase!.from('areas').update({ is_alternate: false }).eq('id', a.id))
@@ -727,6 +742,7 @@ export default function Estimate() {
 
   const baseAreas = areas.filter(a => !a.change_order_id)
   const activeBaseAreaId = baseAreas.some(a => a.id === selectedAreaId) ? selectedAreaId : baseAreas[0]?.id
+  const currentContract = contractBeforeChange(award?.bid_id === bid.id ? award : null, changeOrders)
   const selectedCo = changeOrders.find(co => co.id === selectedCoId)
   const selectedCoAreas = areas.filter(a => a.change_order_id === selectedCo?.id)
   const selectedCoCosts = selectedCo?.status === 'draft'
@@ -1003,6 +1019,10 @@ export default function Estimate() {
           <h2 className="border-b-2 border-amber-600 bg-amber-50 px-4 py-2.5 font-mono text-[11px] uppercase tracking-widest text-amber-800">
             Change orders — scope changes after the contract
           </h2>
+          <div className="border-b border-slate-200 px-4 py-3 flex flex-wrap items-center gap-4 text-sm">
+            {awardError ? <p role="alert">Could not load accepted contract: {awardError}</p> : currentContract == null ? <p className="text-amber-800 flex-1">Set the accepted proposal and options in Job Details before printing or approving a change order.</p> : <><div><p className="text-xs text-slate-500">Accepted original contract</p><strong>{fmtMoney(Number(award!.contract_amount))}</strong></div><div><p className="text-xs text-slate-500">Current contract (incl. approved COs)</p><strong>{fmtMoney(currentContract)}</strong></div></>}
+            <Link to={`/bids/${bid.id}#awarded-contract`} className="index-secondary ml-auto">Awarded contract details</Link>
+          </div>
           {changeOrders.map((co, i) => {
             const amount = co.status === 'approved' ? Number(co.amount ?? 0) : coDelta(co)
             return (
@@ -1038,6 +1058,7 @@ export default function Estimate() {
                   <>
                     <button
                       onClick={() => setApprovingCo(co)}
+                      disabled={currentContract == null || actionBusy > 0 || saves.pending > 0}
                       className="rounded-md border border-emerald-600 px-2.5 py-0.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
                       title="Client signed — lock the numbers and fold this into the contract"
                     >
@@ -1266,7 +1287,7 @@ export default function Estimate() {
       {approvingCo && (
         <ConfirmDialog
           title="Approve change order"
-          message={`Approve CO #${approvingCo.co_number} for ${fmtMoney(coDelta(approvingCo))}? The amount locks and the contract rises to ${fmtMoney(pricing.contractAmount + coDelta(approvingCo))}. Do this after the client signs the CO doc.`}
+          message={`Approve CO #${approvingCo.co_number} for ${fmtMoney(coDelta(approvingCo))}? The amount locks and the contract rises to ${fmtMoney(cents((currentContract ?? 0) + coDelta(approvingCo)))}. Do this after the client signs the CO doc.`}
           confirmLabel="Approve"
           onConfirm={() => void approveCo(approvingCo)}
           onCancel={() => setApprovingCo(null)}
