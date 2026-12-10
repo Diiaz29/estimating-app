@@ -1,3 +1,5 @@
+import ProductionScopeNotice from '../components/ProductionScopeNotice'
+import { useProductionScope } from '../lib/useProductionScope'
 import { assemblyCategory, assemblyProductNumber, matchesAssembly } from '../lib/assemblySearch'
 import { proposalFinishes } from '../lib/proposalFinishes'
 import UiIcon from '../components/UiIcon'
@@ -193,6 +195,9 @@ export default function Estimate() {
     () => (bid ? priceBid(bid, areas, linesByArea, ctx) : null),
     [bid, areas, linesByArea, ctx],
   )
+
+  const { scope: jobScope, loading: scopeLoading, error: scopeError } = useProductionScope(bid, areas, bid?.status === "won", 0, changeOrders)
+  const productionPricing = useMemo(() => bid && jobScope ? priceBid(bid, jobScope.areas, linesByArea, ctx) : null, [bid, jobScope, linesByArea, ctx])
 
   // which slots does this estimate actually use?
   const usedSlots = useMemo(() => {
@@ -481,6 +486,7 @@ export default function Estimate() {
         areaFinishOverrides.filter(o => o.area_id === area.id),
       )
       return {
+        area_id: area.id,
         name: area.name,
         sheet_ref: area.sheet_ref,
         multiplier: Number(area.multiplier),
@@ -749,7 +755,12 @@ export default function Estimate() {
   const currentContract = awardLoading ? null : contractBeforeChange(award?.bid_id === bid.id ? award : null, changeOrders)
   const revenue = projectRevenue(bid, award?.bid_id === bid.id ? award : null, changeOrders, revisions[0]?.contract_amount == null ? null : Number(revisions[0].contract_amount), pricing.contractAmount, !!awardError || awardLoading)
   const revenueTax = revenue.amount == null ? null : cents(bid.tax_exempt ? 0 : revenue.amount * (ctx.settings.tax_rate ?? 0))
-  const { profit: revenueProfitAmount, margin: revenueMargin } = revenueProfit(revenue.amount, pricing.trueCost)
+  const jobPricing = bid.status === 'won' ? productionPricing : pricing
+  const unacceptedOptionsTotal = bid.status === 'won' && jobScope && jobPricing
+    ? jobScope.areas.filter(a=>a.is_alternate && !a.change_order_id).reduce((sum,a)=>sum+(jobPricing.alternateAllIn.get(a.id)??0),0)
+    : clientOptionsTotal
+  const jobCost = jobPricing && !jobScope?.issues.length ? jobPricing.trueCost : null
+  const { profit: revenueProfitAmount, margin: revenueMargin } = revenueProfit(jobCost == null ? null : revenue.amount, jobCost ?? 0)
   const selectedCo = changeOrders.find(co => co.id === selectedCoId)
   const selectedCoAreas = areas.filter(a => a.change_order_id === selectedCo?.id)
   const selectedCoCosts = selectedCo?.status === 'draft'
@@ -759,6 +770,7 @@ export default function Estimate() {
   function renderAreaCard(area: Area, readOnly = false) {
     return (
       <div key={area.id} className="takeoff-area" inert={readOnly}>
+        {bid!.status === 'won' && area.is_alternate && !area.change_order_id && jobScope?.included.some(a => a.id===area.id) && <p className="rounded border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">Accepted option — included in production</p>}
         <AreaCard
           area={area}
           lines={linesByArea.get(area.id) ?? []}
@@ -806,6 +818,7 @@ export default function Estimate() {
       {restoreSuccess && <div role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 flex items-center gap-3"><p className="flex-1">{restoreSuccess}</p><button className="index-secondary" onClick={() => setRestoreSuccess(null)}>Dismiss</button></div>}
       {error && <div className="save-feedback save-failed" role="alert"><div><strong>This action could not be completed.</strong><p>The workspace is still available. Check the action before trying it again.</p><details><summary>Error details</summary>{error}</details></div><button className="index-secondary" onClick={() => setError(null)}>Dismiss message</button></div>}
       {canEdit && canReviewEstimate(bid) && <BidReviewPanel assignedEstimatorId={review.context?.assigned_estimator_id} estimators={review.context?.estimators} history={review.context?.history} bidId={bid.id} review={review.context?.review ?? null} admin={isAdmin} editor={canEdit} busy={review.busy || snapshotting} blocked={saves.pending > 0 || actionBusy > 0} available={!!review.context} error={review.error} onAction={reviewAction} onRetry={() => void review.reload()} />}
+      {bid.status === 'won' && (scopeLoading ? <p role="status">Loading production scope…</p> : scopeError ? <p role="alert">Could not load awarded production scope: {scopeError}. Refresh to retry.</p> : jobScope && <ProductionScopeNotice scope={jobScope} bidId={bid.id} awarded />)}
       {uniqueWarnings.length > 0 && (
         <details className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
           <summary className="cursor-pointer font-semibold">
@@ -964,13 +977,14 @@ export default function Estimate() {
 <div hidden={estimateSection !== 'costs'} className="estimate-section-content">      {/* Adders */}
       <section className="rounded-lg border-2 border-slate-800 bg-white">
         <h2 className="border-b-2 border-slate-800 px-4 py-2.5 font-mono text-[11px] uppercase tracking-widest text-slate-500">
-          Original estimate added costs — {pricing.costBreakdown.shopHours.toFixed(1)} total job shop hrs
+          Original estimate added costs — {pricing.costBreakdown.shopHours.toFixed(1)} working estimate shop hrs
           {Number(bid.labor_heads ?? 0) > 0 && (
             <> ({(pricing.costBreakdown.shopHours / Number(bid.labor_heads)).toFixed(1)}/person)</>
           )}{' '}
           · {pricing.baseAdderFacts.installHours.toFixed(1)} install hrs · {Math.round(pricing.baseAdderFacts.lfTotal)} LF ·{' '}
           {Number(bid.distance_miles ?? 0)} mi
         </h2>
+        {bid.status === 'won' && jobPricing && <p className="px-4 py-2 text-sm text-slate-600 border-b border-slate-200"><strong>Production labor:</strong> {jobPricing.costBreakdown.shopHours.toFixed(1)} shop hrs · {jobPricing.installHours.toFixed(1)} install hrs (includes accepted options and approved COs).</p>}
         {pricing.baseAdders.map((a) => (
           <div key={a.key} className="flex items-center gap-3 border-t border-slate-100 px-4 py-2 first:border-t-0">
             <button
@@ -1230,11 +1244,12 @@ export default function Estimate() {
           {bid.status === 'won' && revenue.source === 'accepted' && <><TotalCell label="Accepted original" value={fmtMoney(revenue.original)} /><TotalCell label="Approved COs" value={fmtMoney(revenue.approvedChanges)} /></>}
           <TotalCell label={bid.status === "won" && revenue.source === "unavailable" ? "Contract unavailable" : bid.status === "won" && revenue.source !== "accepted" ? "Unconfirmed contract" : "Contract"} value={bid.status === "won" && awardLoading ? "Loading…" : fmtMoney(revenue.amount)} strong title={revenue.note} />
           <TotalCell label={bid.tax_exempt ? 'Tax (exempt)' : 'Tax'} value={fmtMoney(revenueTax)} />
-          {clientOptionsTotal > 0 && (
+          {bid.status === "won" && jobPricing && <><TotalCell label="Production shop hrs" value={jobPricing.costBreakdown.shopHours.toFixed(1)} /><TotalCell label="Production install hrs" value={jobPricing.installHours.toFixed(1)} /></>}
+          {unacceptedOptionsTotal > 0 && (
             <TotalCell
-              label="Options"
-              value={fmtMoney(clientOptionsTotal)}
-              title="What the contract would rise by if every option were taken — cabinets plus each option's share of install, delivery, and added costs"
+              label={bid.status === "won" ? "Unaccepted options" : "Options"}
+              value={fmtMoney(unacceptedOptionsTotal)}
+              title={bid.status === "won" ? "Current estimated price for options not included in the accepted scope." : "What the contract would rise by if every option were taken — cabinets plus each option’s share of install, delivery, and added costs"}
             />
           )}
           {pendingCoTotal !== 0 && (
@@ -1246,7 +1261,7 @@ export default function Estimate() {
           )}
           {isAdmin && (
             <>
-              <TotalCell label="True cost" value={fmtMoney(pricing.trueCost)} muted />
+              <TotalCell label={bid.status === "won" ? "Production cost" : "True cost"} value={fmtMoney(jobCost)} muted />
               <TotalCell
                 label="Proj. profit"
                 value={fmtMoney(revenueProfitAmount)}
@@ -1258,7 +1273,7 @@ export default function Estimate() {
                 value={revenueMargin == null ? '—' : `${(revenueMargin * 100).toFixed(1)}%`}
                 strong
                 tone={revenueMargin != null && revenueMargin < 0 ? 'bad' : revenueMargin != null && revenueMargin < 0.1 ? 'warn' : 'good'}
-                title={`Projected profit ${fmtMoney(revenueProfitAmount)} based on contract revenue less working estimate costs. Labor and overhead are included in the combined hourly cost rate.`}
+                title={`Projected profit ${fmtMoney(revenueProfitAmount)} based on contract revenue less included production costs. Labor and overhead are included in the combined hourly cost rate.`}
               />
             </>
           )}

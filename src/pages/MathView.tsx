@@ -1,3 +1,5 @@
+import ProductionScopeNotice from '../components/ProductionScopeNotice'
+import { useProductionScope } from '../lib/useProductionScope'
 import UiIcon from '../components/UiIcon'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -91,6 +93,8 @@ export default function MathView() {
     [bid, areas, linesByArea, ctx],
   )
 
+  const { scope, loading: scopeLoading, error: scopeError } = useProductionScope(bid, areas, bid?.status === "won")
+  const productionPricing = useMemo(() => bid && scope ? priceBid(bid, scope.areas, linesByArea, ctx) : null,[bid,scope,linesByArea,ctx])
   const { revenue, loading: revenueLoading } = useProjectRevenue(bid, pricing?.contractAmount ?? 0, seesMoney)
 
   if (error)
@@ -266,6 +270,7 @@ export default function MathView() {
         </div>
       </section>
 
+      {bid.status === 'won' && (scopeLoading ? <p>Loading production scope…</p> : scopeError ? <p role="alert">{scopeError}</p> : scope && <ProductionScopeNotice scope={scope} bidId={bid.id} awarded />)}
       {/* Totals */}
       <section className="space-y-3">
         <h2 className="font-mono text-[11px] uppercase tracking-widest text-slate-500">Totals</h2>
@@ -280,14 +285,15 @@ export default function MathView() {
             {bid.tax_exempt ? 'tax exempt = $0' : <>{fmtMoney(pricing.contractAmount)} × {n((s.tax_rate ?? 0) * 100)}% = <b>{fmtMoney(pricing.tax)}</b></>}
           </MathStep>
           {bid.status === 'won' && seesMoney && <MathStep label="Current contract (accepted + approved COs)">{revenueLoading ? 'Loading…' : <><b>{fmtMoney(revenue?.amount)}</b> · {revenue?.note}</>}</MathStep>}
-          <MathStep label="True cost">
+          <MathStep label="Working estimate true cost">
             materials at cost + labor at {fmtMoney(s.cost_shop_rate ?? 0)}/hr + adder costs = <b>{fmtMoney(pricing.trueCost)}</b>
           </MathStep>
           <MathStep label="Working estimate projected profit">
             {fmtMoney(pricing.contractAmount)} − {fmtMoney(pricing.trueCost)} = <b>{fmtMoney(pricing.profit)}</b>{' '}
             ({pricing.marginPct == null ? '—' : `${(pricing.marginPct * 100).toFixed(1)}%`})
           </MathStep>
-          {bid.status === 'won' && seesMoney && !revenueLoading && <MathStep label="Projected job profit from contract revenue"><b>{fmtMoney(revenueProfit(revenue?.amount ?? null, pricing.trueCost).profit)}</b> · contract revenue less current working estimate costs</MathStep>}
+          {bid.status === 'won' && productionPricing && <MathStep label="Included production scope">{productionPricing.costBreakdown.shopHours.toFixed(1)} shop hrs · {productionPricing.installHours.toFixed(1)} install hrs · <b>{fmtMoney(productionPricing.trueCost)}</b> estimated cost</MathStep>}
+          {bid.status === 'won' && seesMoney && !revenueLoading && <MathStep label="Projected job profit from contract revenue"><b>{fmtMoney(productionPricing && !scope?.issues.length ? revenueProfit(revenue?.amount ?? null, productionPricing.trueCost).profit : null)}</b> · contract revenue less included production costs</MathStep>}
         </div>
       </section>
     </div>

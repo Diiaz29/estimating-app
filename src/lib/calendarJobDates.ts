@@ -1,3 +1,5 @@
+import { loadProductionScope } from './loadProductionScope'
+import { productionScope } from './productionScope'
 import { supabase } from './supabase'
 import { buildContext, crewHeads, priceLine } from './pricing'
 import { completionDate, nextWorkday, parseDay, toDay } from './schedule'
@@ -24,7 +26,10 @@ export async function estimateJobDates(job: Bid, start: string) {
   ])
   for (const result of results) if (result.error) throw result.error
   const [hol, area, asm, bom, mat, finish, override, settings] = results
-  const areas = (area.data as Area[]).filter(row => !row.is_alternate)
+  const scopeData = await loadProductionScope(job.id, job.status === "won")
+  const scope = productionScope(area.data as Area[],scopeData.award,scopeData.changes)
+  if (scope.issues.length) throw new Error(scope.issues.join(" "))
+  const areas = scope.included
   if (!areas.length) throw new Error('This job has no estimated areas yet.')
   const lines = await supabase!.from('line_items').select('*').in('area_id', areas.map(row => row.id))
   if (lines.error) throw lines.error

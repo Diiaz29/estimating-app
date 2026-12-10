@@ -1,3 +1,5 @@
+import ProductionScopeNotice from '../components/ProductionScopeNotice'
+import { useProductionScope } from '../lib/useProductionScope'
 import UiIcon from '../components/UiIcon'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -80,18 +82,29 @@ export default function JobSchedule() {
     [settings, assemblies, bom, materials, bidFinishes, overrides],
   )
 
+  const { scope, loading: scopeLoading, error: scopeError } = useProductionScope(bid, areas)
+  const productionHours = useMemo(() => {
+    let shop = 0, install = 0
+    for (const area of scope?.included ?? []) for (const line of lines.filter(l => l.area_id === area.id)) {
+      const p = priceLine(line, area, ctx)
+      shop += p.shopHours; install += p.installHours
+    }
+    return {shop,install}
+  }, [scope, lines, ctx])
+
   if (error)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
-  if (!bid || !tasks) return <p className="text-sm text-slate-500">Loading…</p>
+  if (scopeError) return <p role="alert">Could not load production scope: {scopeError}. Refresh to retry.</p>
+  if (!bid || !tasks || !scope || scopeLoading) return <p className="text-sm text-slate-500">Loading…</p>
 
   async function seed() {
+    if (!scope || scope.issues.length) return
     setSeeding(true)
     const crew = crewHeads(bid!)
 
     // shop hours + install hours per area, from the same engine the estimate uses
     let installHoursTotal = 0
-    const areaHours = areas
-      .filter((a) => !a.is_alternate)
+    const areaHours = scope.included
       .map((area) => {
         let hours = 0
         for (const line of lines.filter((l) => l.area_id === area.id)) {
@@ -176,6 +189,8 @@ export default function JobSchedule() {
       </div>
 
       {!canSchedule && <ViewOnlyBanner />}
+      <ProductionScopeNotice scope={scope} bidId={bid.id} awarded={bid.status === "won"} />
+      <p className="text-sm"><strong>{productionHours.shop.toFixed(1)} shop hrs · {productionHours.install.toFixed(1)} install hrs</strong> estimated production labor{tasks.length > 0 ? " — existing scheduled dates are not changed automatically." : "."}</p>
 
       {tasks.length === 0 ? (
         <div className="rounded-lg border-2 border-dashed border-slate-300 bg-white p-6 text-center">
@@ -187,7 +202,7 @@ export default function JobSchedule() {
           {canSchedule && (
             <button
               onClick={() => void seed()}
-              disabled={seeding}
+              disabled={seeding || scope.issues.length > 0}
               className="mt-3 rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-50"
             >
               {seeding ? 'Building…' : 'Seed standard tasks'}

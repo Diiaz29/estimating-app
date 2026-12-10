@@ -11,12 +11,13 @@ interface Props {
   contract: number | null; showProfit: boolean; liveContract: boolean; contractNote?: string; acceptedOriginal?: number | null; approvedChanges?: number | null
   receiptCount: number; missingAmounts: number; notes: string | null
   costSettings?: Record<string, number>
+  scopeNote?: string; scopeIssues?: string[]
 }
 
 /** Internal job-cost document. Values come from the Actuals page's existing calculations. */
 export default function ActualsPrintSheet(p: Props) {
   const today = new Date().toLocaleDateString('en-US', { timeZone: 'America/Chicago', month: 'long', day: 'numeric', year: 'numeric' })
-  const estimated = revenueProfit(p.contract, p.estimatedTotal)
+  const estimated = revenueProfit(p.scopeIssues?.length ? null : p.contract, p.estimatedTotal)
   const actual = p.actualTotal == null ? null : revenueProfit(p.contract, p.actualTotal)
   const estimatedProfit = estimated.profit
   const actualProfit = actual?.profit ?? null
@@ -37,6 +38,8 @@ export default function ActualsPrintSheet(p: Props) {
         <span className="ml-auto text-xs text-slate-500">Actual job costs · {today}</span>
       </div>
       <p className="mt-1 text-[11px] text-slate-500">Internal job-cost report · {p.receiptCount} receipt{p.receiptCount === 1 ? '' : 's'} recorded</p>
+      {p.scopeNote && <p className="mt-1 text-xs text-slate-500">{p.scopeNote}</p>}
+      {!!p.scopeIssues?.length && <div role="alert" className="text-xs font-semibold">Production scope incomplete. {p.scopeIssues.join(" ")}</div>}
     </header>
     <section className="mt-4">
       <h3 className="mb-2 text-sm font-semibold">Estimated vs actual costs</h3>
