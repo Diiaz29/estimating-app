@@ -1,10 +1,12 @@
 import UiIcon from '../components/UiIcon'
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { fmtDueDate, fmtMoney } from '../lib/format'
 import BidReviewPanel from '../components/BidReviewPanel'
+import ConfirmDialog from '../components/ConfirmDialog'
+import { isRestorableSnapshot, restoreEstimateVersion, restoreMessage } from '../lib/estimateRestore'
 import { useBidReview } from '../lib/useBidReview'
 
 interface DisplayLine {
@@ -50,21 +52,39 @@ interface RevisionRow {
 export default function RevisionView() {
   const { id, revId } = useParams<{ id: string; revId: string }>()
   const { isAdmin, canEdit } = useAuth()
+  const navigate = useNavigate()
   const review = useBidReview(id, canEdit)
   const [rev, setRev] = useState<RevisionRow | null>(null)
   const [error, setError] = useState<string | null>(null)
+
+  const [confirmRestore, setConfirmRestore] = useState(false)
+  const [restoring, setRestoring] = useState(false)
+  const [restoreError, setRestoreError] = useState<string | null>(null)
+
+  async function restore() {
+    if (restoring || !id || !revId) return
+    setConfirmRestore(false)
+    setRestoring(true)
+    setRestoreError(null)
+    try {
+      const message = await restoreEstimateVersion(id, revId, "revision")
+      navigate(`/bids/${id}/estimate`, { state: { restoreSuccess: message } })
+    } catch (e) { setRestoreError(e instanceof Error ? e.message : String(e)) }
+    finally { setRestoring(false) }
+  }
 
   useEffect(() => {
     supabase!
       .from('revisions')
       .select('*')
       .eq('id', revId!)
+      .eq('bid_id', id!)
       .single()
       .then(({ data, error }) => {
         if (error) setError(error.message)
         else setRev(data as RevisionRow)
       })
-  }, [revId])
+  }, [id, revId])
 
   if (error)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
@@ -88,6 +108,10 @@ export default function RevisionView() {
           {fmtDueDate(rev.created_at)} {rev.created_by && `· by ${rev.created_by}`}
         </span>
       </div>
+
+      {canEdit && rev.rev_number !== null && isRestorableSnapshot(rev.snapshot, id!) && <div className="rounded-lg border border-slate-300 bg-white p-4 flex flex-wrap items-center gap-3"><div className="flex-1"><strong>Use this revision again</strong><p className="text-sm text-slate-500">Return the working estimate to this saved scope without changing the original revision.</p></div><button className="index-primary" disabled={restoring} onClick={() => setConfirmRestore(true)}>{restoring ? "Restoring…" : "Restore revision"}</button></div>}
+      {restoreError && <p role="alert" className="text-sm text-red-700">{restoreError}</p>}
+      {confirmRestore && <ConfirmDialog title={`Restore R${rev.rev_number} to working estimate?`} message={restoreMessage} confirmLabel="Restore revision" onCancel={() => setConfirmRestore(false)} onConfirm={() => void restore()} />}
 
       {!d ? (
         <p className="rounded-lg border-2 border-dashed border-slate-300 bg-white p-6 text-sm text-slate-500">

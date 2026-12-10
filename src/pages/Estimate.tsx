@@ -5,7 +5,7 @@ import SaveFeedback from '../components/SaveFeedback'
 import { useSaveQueue } from '../lib/useSaveQueue'
 import { checkedWrite } from '../lib/saveQueue'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import type {
@@ -14,6 +14,7 @@ import type {
 } from '../lib/types'
 import { buildContext, priceBid, priceLine, priceChangeOrder, priceChangeOrderDetails, changeOrderAdderSelection, changeOrderAddedCostsTotal, baseAdderSelection, resolveMaterialId } from '../lib/pricing'
 import { fmtCost, fmtDueDate, fmtMoney } from '../lib/format'
+import { loadRestoreBackups, restoreEstimateVersion, restoreMessage, type RestoreBackup } from '../lib/estimateRestore'
 import ConfirmDialog from '../components/ConfirmDialog'
 import ViewOnlyBanner from '../components/ViewOnlyBanner'
 import { StillGoodButton, confirmPrice } from '../components/LibraryBits'
@@ -47,6 +48,11 @@ function hardwareLabel(name: string): string {
 
 export default function Estimate() {
   const { id } = useParams<{ id: string }>()
+  const location = useLocation()
+  const [restoreSuccess, setRestoreSuccess] = useState<string | null>(location.state?.restoreSuccess ?? null)
+  const [restoreBackups, setRestoreBackups] = useState<RestoreBackup[]>([])
+  const [backupError, setBackupError] = useState<string | null>(null)
+  const [restoringBackup, setRestoringBackup] = useState<RestoreBackup | null>(null)
   const [searchParams] = useSearchParams()
   const requestedCo = searchParams.get('co')
   const { isAdmin, canEdit, session } = useAuth()
@@ -139,6 +145,10 @@ export default function Estimate() {
     setOverrides((ovrRes.data ?? []) as BidMaterialOverride[])
     setRevisions((revRes.data ?? []) as Revision[])
     setChangeOrders((coRes.data ?? []) as ChangeOrder[])
+    if (canEdit) {
+      try { setRestoreBackups(await loadRestoreBackups(id!)); setBackupError(null) }
+      catch (e) { setBackupError(e instanceof Error ? e.message : String(e)) }
+    }
   }
 
   useEffect(() => {
@@ -385,6 +395,21 @@ export default function Estimate() {
     })
   }
 
+  async function restoreBackup(backup: RestoreBackup) {
+    if (actionBusy || saves.queue.getSnapshot().pending > 0) return
+    setRestoringBackup(null)
+    setActionBusy(n => n + 1)
+    setError(null)
+    try {
+      const message = await restoreEstimateVersion(id!, backup.id, 'backup')
+      setRestoreSuccess(message)
+      await loadAll()
+      await reloadReview()
+      setEstimateSection('takeoff')
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)) }
+    finally { setActionBusy(n => n - 1) }
+  }
+
   async function snapshotRevision(internalReview = false) {
     if (saves.queue.getSnapshot().pending > 0) { setError('Save or retry pending edits before this action.'); return }
     setActionBusy(n => n + 1)
@@ -482,6 +507,9 @@ export default function Estimate() {
         lines,
         bid_finishes: bidFinishes.map(({ finish, ...bf }) => ({ ...bf, finish_name: finish?.name, finish_cost: finish?.cost })),
         overrides,
+        area_overrides: areaOverrides,
+        area_finish_overrides: areaFinishOverrides.map(({ finish: _finish, ...fields }) => fields),
+        has_change_orders: changeOrders.length > 0,
         adders: pricing.adders,
         totals: {
           cabinetTotal: pricing.cabinetTotal,
@@ -752,6 +780,7 @@ export default function Estimate() {
 
       <SaveFeedback state={saves} retry={saves.queue.retry} explanation="Submit saved changes for review. Signing the approved proposal creates the numbered client revision." />
       {actionBusy > 0 && <p role="status">Saving your action…</p>}
+      {restoreSuccess && <div role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 flex items-center gap-3"><p className="flex-1">{restoreSuccess}</p><button className="index-secondary" onClick={() => setRestoreSuccess(null)}>Dismiss</button></div>}
       {error && <div className="save-feedback save-failed" role="alert"><div><strong>This action could not be completed.</strong><p>The workspace is still available. Check the action before trying it again.</p><details><summary>Error details</summary>{error}</details></div><button className="index-secondary" onClick={() => setError(null)}>Dismiss message</button></div>}
       {canEdit && canReviewEstimate(bid) && <BidReviewPanel assignedEstimatorId={review.context?.assigned_estimator_id} estimators={review.context?.estimators} history={review.context?.history} bidId={bid.id} review={review.context?.review ?? null} admin={isAdmin} editor={canEdit} busy={review.busy || snapshotting} blocked={saves.pending > 0 || actionBusy > 0} available={!!review.context} error={review.error} onAction={reviewAction} onRetry={() => void review.reload()} />}
       {uniqueWarnings.length > 0 && (
@@ -1122,12 +1151,13 @@ export default function Estimate() {
             <Link
               key={r.id}
               to={`/bids/${bid.id}/revisions/${r.id}`}
+              onClick={event => { if (saves.queue.getSnapshot().pending > 0 || actionBusy > 0) { event.preventDefault(); setError("Finish saving current edits before opening a revision.") } }}
               className={`flex flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-2.5 hover:bg-slate-50 ${i > 0 ? 'border-t border-slate-100' : ''}`}
             >
               <span className="font-mono text-xs font-semibold">R{r.rev_number}</span>
               <span className="text-xs text-slate-500">{fmtDueDate(r.created_at)}</span>
               <span className="text-xs text-slate-400">{r.created_by}</span>
-              <span className="text-xs text-slate-400 underline decoration-dotted">open</span>
+              <span className="text-xs text-slate-400 underline decoration-dotted">{canEdit ? "open / restore" : "open"}</span>
               <span className="ml-auto text-sm font-semibold tabular-nums">{fmtMoney(Number(r.contract_amount))}</span>
               {isAdmin && r.margin_pct != null && (
                 <span className="w-14 text-right text-xs text-slate-500 tabular-nums">
@@ -1150,6 +1180,13 @@ export default function Estimate() {
           ))
         )}
       </section>
+      {canEdit && <section className="rounded-lg border-2 border-slate-800 bg-white mt-4">
+        <h2 className="border-b border-slate-200 px-4 py-3 font-mono text-[11px] uppercase tracking-widest">Working backups</h2>
+        <p className="px-4 py-3 text-sm text-slate-500">Open a numbered revision above to restore it. Every restore automatically saves your current working estimate here, so you can undo it.</p>
+        {backupError && <p role="alert" className="px-4 py-2 text-red-700">{backupError}</p>}
+        {!restoreBackups.length && <p className="px-4 pb-3 text-sm text-slate-500">No restore backups yet.</p>}
+        {restoreBackups.map(backup => <div key={backup.id} className="border-t border-slate-200 px-4 py-3 flex flex-wrap items-center gap-3"><div className="flex-1"><strong className="text-sm">Saved before restoring {backup.source_label}</strong><p className="text-xs text-slate-500">{new Date(backup.created_at).toLocaleString()}</p></div><button className="index-secondary" disabled={actionBusy > 0 || saves.pending > 0} onClick={() => setRestoringBackup(backup)}>Restore backup</button></div>)}
+      </section>}
 
 </div>
 </div>      {/* Pinned title-block totals bar (sits above the phone tab bar) */}
@@ -1200,6 +1237,7 @@ export default function Estimate() {
 
 </div>
 
+      {restoringBackup && <ConfirmDialog title="Restore working backup?" message={restoreMessage} confirmLabel="Restore backup" onCancel={() => setRestoringBackup(null)} onConfirm={() => void restoreBackup(restoringBackup)} />}
       {removingArea && (
         <ConfirmDialog
           title="Delete area"
