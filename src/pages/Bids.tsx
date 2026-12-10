@@ -1,3 +1,4 @@
+import { useWonJobContracts } from '../lib/useWonJobContracts'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
@@ -71,6 +72,8 @@ export default function Bids() {
     return () => { cancelled = true }
   }, [bids, seesMoney])
 
+  const awarded = useWonJobContracts(bids, seesMoney)
+
   if (error)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
 
@@ -79,8 +82,9 @@ export default function Bids() {
   return (
     <div className="zaid-page zaid-bids space-y-4">
       {totalsError && <p role="alert">{totalsError}</p>}
+      {awarded.error && seesMoney && <p role="alert">Contract values could not be loaded. Refresh to retry.</p>}
       {showArchived && !archives.available && <p role="status">Archive saving will be available after this update is published.</p>}
-      <ProjectIndex valuesLoading={totalsLoading} followupDays={followupDays} bids={bids.filter(b => archives.ids.has(b.id) === showArchived)} contractor={gcLabel} valueFor={(b) => estimateTotals?.get(b.id) ?? null} onNew={canEdit && !showArchived ? () => setShowNew(true) : undefined} title={showArchived ? 'Archived bids' : 'Your bids'} statusFilter={showArchived ? undefined : filter} onStatusFilter={(status) => setParams(status ? { status } : {})} archiveControls={{ showArchived, count: bids.filter(b => archives.ids.has(b.id)).length, onShowArchived: archived => setParams(archived ? { view: 'archived' } : {}) }} />
+      <ProjectIndex valuesLoading={filter === "won" ? awarded.loading : totalsLoading} followupDays={followupDays} bids={bids.filter(b => archives.ids.has(b.id) === showArchived)} contractor={gcLabel} valueFor={b => b.status === "won" ? awarded.valueFor(b) : estimateTotals?.get(b.id) ?? null} valueNote={b => b.status === "won" ? awarded.valueNote(b) : undefined} isWorkingValue={b => b.status === "won" && awarded.isWorkingValue(b)} onNew={canEdit && !showArchived ? () => setShowNew(true) : undefined} title={showArchived ? 'Archived bids' : 'Your bids'} statusFilter={showArchived ? undefined : filter} onStatusFilter={(status) => setParams(status ? { status } : {})} archiveControls={{ showArchived, count: bids.filter(b => archives.ids.has(b.id)).length, onShowArchived: archived => setParams(archived ? { view: 'archived' } : {}) }} />
       {showNew && (
         <NewBidForm
           customers={customers}

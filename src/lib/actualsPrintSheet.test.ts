@@ -33,6 +33,16 @@ describe('actual job cost print sheet', () => {
     expect(unrecorded).toContain('Actuals are incomplete')
     expect(unrecorded).toContain('—')
   })
+  it('prints the accepted contract ledger and derives profit, never inventing unavailable amounts', () => {
+    const awarded = renderToStaticMarkup(createElement(ActualsPrintSheet, {...props, contract:27435.03, estimatedTotal:20000, actualTotal:24000, contractNote:'Accepted contract plus approved change orders, before tax.'}))
+    expect(awarded).toContain('$27,435.03')
+    expect(awarded).toContain('$7,435.03')
+    expect(awarded).toContain('$3,435.03')
+    expect(awarded).toContain('Accepted contract plus approved change orders')
+    const unavailable = renderToStaticMarkup(createElement(ActualsPrintSheet, {...props, contract:null, contractNote:'Accepted contract unavailable.'}))
+    expect(unavailable).toContain('Accepted contract unavailable.')
+    expect(unavailable.split('Contract &amp; profit')[1]).not.toContain('-$100.00')
+  })
   it('omits contract, profit and margin for Office copies', () => {
     const office = renderToStaticMarkup(createElement(ActualsPrintSheet, { ...props, showProfit: false }))
     expect(office).not.toContain('Contract amount')

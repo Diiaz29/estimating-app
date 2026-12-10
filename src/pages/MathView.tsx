@@ -6,11 +6,15 @@ import type {
   Area, AreaFinishOverride, AreaMaterialOverride, Assembly, AssemblyMaterial, Bid, BidFinish, BidMaterialOverride, LineItem, Material, Setting,
 } from '../lib/types'
 import { buildContext, crewHeads, priceBid, priceLine } from '../lib/pricing'
+import { useAuth } from '../lib/auth'
+import { useProjectRevenue } from '../lib/useProjectRevenue'
+import { revenueProfit } from '../lib/projectRevenue'
 import { fmtCost, fmtMoney } from '../lib/format'
 
 /** Temporary "show your work" page — every number comes straight from the
  *  pricing engine, so this IS what the estimate computes. */
 export default function MathView() {
+  const { seesMoney } = useAuth()
   const { id } = useParams<{ id: string }>()
   const [bid, setBid] = useState<Bid | null>(null)
   const [areas, setAreas] = useState<Area[]>([])
@@ -86,6 +90,8 @@ export default function MathView() {
     () => (bid ? priceBid(bid, areas, linesByArea, ctx) : null),
     [bid, areas, linesByArea, ctx],
   )
+
+  const { revenue, loading: revenueLoading } = useProjectRevenue(bid, pricing?.contractAmount ?? 0, seesMoney)
 
   if (error)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
@@ -265,21 +271,23 @@ export default function MathView() {
         <h2 className="font-mono text-[11px] uppercase tracking-widest text-slate-500">Totals</h2>
         <div className="rounded-lg border-2 border-slate-800 bg-white p-4 text-sm space-y-2">
           <MathStep label="Base bid">all line totals added up = <b>{fmtMoney(pricing.cabinetTotal)}</b></MathStep>
-          <MathStep label="Contract">
+          <MathStep label="Working estimate total">
             {fmtMoney(pricing.cabinetTotal)} + {fmtMoney(pricing.addersTotal)} added costs
             {pricing.adjustment !== 0 && <> + {fmtMoney(pricing.adjustment)} adjustment</>} ={' '}
             <b>{fmtMoney(pricing.contractAmount)}</b>
           </MathStep>
-          <MathStep label="Tax">
+          <MathStep label="Working estimate tax">
             {bid.tax_exempt ? 'tax exempt = $0' : <>{fmtMoney(pricing.contractAmount)} × {n((s.tax_rate ?? 0) * 100)}% = <b>{fmtMoney(pricing.tax)}</b></>}
           </MathStep>
+          {bid.status === 'won' && seesMoney && <MathStep label="Current contract (accepted + approved COs)">{revenueLoading ? 'Loading…' : <><b>{fmtMoney(revenue?.amount)}</b> · {revenue?.note}</>}</MathStep>}
           <MathStep label="True cost">
             materials at cost + labor at {fmtMoney(s.cost_shop_rate ?? 0)}/hr + adder costs = <b>{fmtMoney(pricing.trueCost)}</b>
           </MathStep>
-          <MathStep label="Projected profit">
+          <MathStep label="Working estimate projected profit">
             {fmtMoney(pricing.contractAmount)} − {fmtMoney(pricing.trueCost)} = <b>{fmtMoney(pricing.profit)}</b>{' '}
             ({pricing.marginPct == null ? '—' : `${(pricing.marginPct * 100).toFixed(1)}%`})
           </MathStep>
+          {bid.status === 'won' && seesMoney && !revenueLoading && <MathStep label="Projected job profit from contract revenue"><b>{fmtMoney(revenueProfit(revenue?.amount ?? null, pricing.trueCost).profit)}</b> · contract revenue less current working estimate costs</MathStep>}
         </div>
       </section>
     </div>

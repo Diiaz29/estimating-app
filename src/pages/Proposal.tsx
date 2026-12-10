@@ -1,3 +1,4 @@
+import { useProjectRevenue } from '../lib/useProjectRevenue'
 import { canReviewEstimate } from '../lib/bidReview'
 import { proposalFinishes } from '../lib/proposalFinishes'
 import UiIcon from '../components/UiIcon'
@@ -142,7 +143,7 @@ export default function Proposal() {
   const [logoOk, setLogoOk] = useState(true) // logo carries the name, so text name hides when it loads
   const [terms, setTerms] = useState<Record<string, string>>({})
   // who signs: author of the locked revision, or the signed-in user for live numbers
-  const { session, canManageBids, canEdit, isAdmin } = useAuth()
+  const { session, canManageBids, canEdit, isAdmin, seesMoney } = useAuth()
   const review = useBidReview(id, canEdit)
   const [signers, setSigners] = useState<Profile[]>([])
   const [signed, setSigned] = useState(false) // signature goes on only when the creator clicks Sign
@@ -431,6 +432,7 @@ export default function Proposal() {
     }
   }, [bid, pricing, revisions, source, areas, linesByArea, ctx, bidFinishes, areaFinishOverrides])
 
+  const { revenue: currentRevenue, loading: currentRevenueLoading } = useProjectRevenue(bid, pricing?.contractAmount ?? 0, seesMoney)
   const lockedRev = revisions.find((r) => r.id === source)
   const reviewRecord = review.context?.review
   const requiresBidReview = !!bid && canReviewEstimate(bid) && (bid.status !== 'won' || !revisions.some(r => r.rev_number != null))
@@ -496,6 +498,11 @@ export default function Proposal() {
         onConfirm={() => { const revisionId = revisionToApprove.id; setRevisionToApprove(null); void review.transition('approve_existing', revisionId).catch(() => {}) }} />}
       {reviewPrintError && <p className="print:hidden" role="alert">{reviewPrintError} <button className="index-secondary" onClick={() => window.location.reload()}>Reload proposal</button></p>}
       {canEdit && (requiresBidReview || reviewRecord) && <div className="print:hidden"><BidReviewPanel assignedEstimatorId={review.context?.assigned_estimator_id} estimators={review.context?.estimators} history={review.context?.history} bidId={bid.id} review={reviewRecord ?? null} admin={isAdmin} editor={false} busy={review.busy} blocked={!!reviewRecord && !matchesReview} available={!!review.context} error={review.error} onAction={async (action, note, estimatorId) => { await review.transition(action, undefined, note, estimatorId) }} onRetry={() => void review.reload()} />{!reviewRecord && review.context && <p><Link to={`/bids/${bid.id}/estimate`} className="underline">Submit the estimate for review</Link> before signing this proposal.</p>}{reviewRecord && !matchesReview && reviewRecord.revision_id && <button className="index-secondary" onClick={() => setSource(reviewRecord.revision_id)}>Show the submitted revision</button>}{isAdmin && matchesReview && reviewRecord?.stage === 'approved' && !signer?.signature_data && <p>Add your signature on the <Link to="/team" className="underline">Team page</Link> before signing this proposal.</p>}</div>}
+      {bid.status === 'won' && seesMoney && <div className="rounded-lg border border-slate-300 bg-white p-3 mb-3 text-sm print:hidden">
+        <strong>Current job contract: {currentRevenueLoading ? 'Loading…' : fmtMoney(currentRevenue?.amount)}</strong>
+        <p className="text-xs text-slate-500">{currentRevenueLoading ? '' : currentRevenue?.note} This proposal still shows its own saved revision or working estimate; approved COs have separate documents.</p>
+        <Link to={`/bids/${bid.id}#awarded-contract`} className="underline">Awarded contract details</Link>
+      </div>}
       {/* Screen-only toolbar */}
       <div className="mb-4 flex flex-wrap items-center gap-3 print:hidden">
         <Link to={`/bids/${bid.id}`} className="text-sm text-slate-500 hover:text-slate-900">

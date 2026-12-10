@@ -62,7 +62,7 @@ export default function ProjectEstimatePreview({ bid }: { bid: Bid }) {
     <div className="index-area-row"><span>Added costs</span><span>{fmtMoney(pricing.addersTotal)}</span></div>
     {pricing.adjustment !== 0 && <div className="index-area-row"><span>Adjustment</span><span>{fmtMoney(pricing.adjustment)}</span></div>}
     </details>
-    <div className="index-preview-total"><span>Current contract total</span><strong>{fmtMoney(pricing.contractAmount)}</strong></div>
+    <div className="index-preview-total"><span>Working estimate total</span><strong>{fmtMoney(pricing.contractAmount)}</strong></div>
     <p className="index-preview-note">Current working estimate. Options are priced separately.{pricing.warnings.length > 0 && ' Pricing warnings need review in the estimate.'}</p>
   </div>
 }
