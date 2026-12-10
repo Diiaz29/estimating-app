@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
-import type { Bid, Customer, Revision } from '../lib/types'
+import type { Bid, Customer } from '../lib/types'
+import { useWonJobContracts } from '../lib/useWonJobContracts'
+import { jobContractTotal } from '../lib/jobContractValues'
 import { fmtMoney } from '../lib/format'
 import LoadError from '../components/LoadError'
 import { requireLoaded, errorMessage } from '../lib/loadResults'
@@ -18,73 +20,59 @@ export default function Reports() {
   const [bids, setBids] = useState<Bid[] | null>(null)
   const [customers, setCustomers] = useState<Customer[]>([])
   const [links, setLinks] = useState<BidCustomerRow[]>([])
-  const [revisions, setRevisions] = useState<Revision[]>([])
   const [error, setError] = useState<string | null>(null)
   const [reload, setReload] = useState(0)
 
   useEffect(() => {
     let cancelled = false
+    if (!isAdmin) return
     setError(null)
     setBids(null)
     ;(async () => {
       try {
-        const [bidRes, custRes, linkRes, revRes] = await Promise.all([
+        const [bidRes, custRes, linkRes] = await Promise.all([
           supabase!.from('bids').select('*'),
           supabase!.from('customers').select('*'),
           supabase!.from('bid_customers').select('bid_id, customer_id, won_through'),
-          supabase!
-            .from('revisions')
-            .select('id, bid_id, rev_number, note, contract_amount, tax, true_cost, profit, margin_pct, created_by, created_at')
-            .not('rev_number', 'is', null).order('rev_number'),
         ])
-        requireLoaded({ Bids: bidRes, Contractors: custRes, 'Contractor assignments': linkRes, Revisions: revRes })
+        requireLoaded({ Bids: bidRes, Contractors: custRes, 'Contractor assignments': linkRes })
         if (cancelled) return
         setBids(bidRes.data as Bid[])
         setCustomers((custRes.data ?? []) as Customer[])
         setLinks((linkRes.data ?? []) as BidCustomerRow[])
-        setRevisions((revRes.data ?? []) as Revision[])
       } catch (error) { if (!cancelled) setError(errorMessage(error)) }
     })()
     return () => { cancelled = true }
-  }, [reload])
+  }, [reload, isAdmin])
 
-  /** Latest revision per bid (list is ordered by rev_number ascending). */
-  const latestRev = useMemo(() => {
-    const map = new Map<string, Revision>()
-    for (const r of revisions) map.set(r.bid_id, r)
-    return map
-  }, [revisions])
-
-  const bidValue = (b: Bid) => {
-    const rev = latestRev.get(b.id)
-    return rev ? Number(rev.contract_amount) : b.bid_value == null ? null : Number(b.bid_value)
-  }
+  const { loading: contractLoading, error: contractError, draftError, contracts, valueFor: bidValue, valueNote, isWorkingValue, proposalRevision } = useWonJobContracts(bids, isAdmin, reload, true)
 
   const byGC = useMemo(() => {
-    if (!bids) return []
+    if (!bids || contractLoading) return []
     const bidById = new Map(bids.map((b) => [b.id, b]))
     const rows = customers.map((c) => {
       const myLinks = links.filter((l) => l.customer_id === c.id)
       const myBids = myLinks.map((l) => bidById.get(l.bid_id)).filter(Boolean) as Bid[]
       const won = myBids.filter(
-        (b) => b.status === 'won' && (myLinks.find((l) => l.bid_id === b.id)?.won_through || myLinks.length === 1),
+        (b) => b.status === 'won' && (myLinks.find((l) => l.bid_id === b.id)?.won_through || links.filter(l => l.bid_id === b.id).length === 1),
       )
       const wonAny = myBids.filter((b) => b.status === 'won')
       const lost = myBids.filter((b) => b.status === 'lost')
       const decided = wonAny.length + lost.length
-      const wonValue = won.reduce((s, b) => s + (bidValue(b) ?? 0), 0)
+      const wonValue = jobContractTotal(won.map(bidValue))
+      const unconfirmed = won.filter(b => !contracts.has(b.id)).length
+      const unavailable = won.filter(b => bidValue(b) == null).length
       return {
         customer: c,
         total: myBids.length,
         won: wonAny.length,
         lost: lost.length,
         winRate: decided > 0 ? wonAny.length / decided : null,
-        wonValue,
+        wonValue, unconfirmed, unavailable,
       }
     })
     return rows.filter((r) => r.total > 0).sort((a, b) => b.wonValue - a.wonValue)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bids, customers, links, latestRev])
+  }, [bids, customers, links, bidValue, contracts, contractLoading])
 
   if (!isAdmin) {
     return (
@@ -93,18 +81,20 @@ export default function Reports() {
       </p>
     )
   }
-  if (error)
-    return <LoadError subject="report data" error={error} retry={() => setReload(n => n + 1)} />
-  if (!bids) return <p className="text-sm text-slate-500">Loading…</p>
+  if (error || contractError)
+    return <LoadError subject="report data" error={error || contractError!} retry={() => setReload(n => n + 1)} />
+  if (!bids || contractLoading) return <p className="text-sm text-slate-500">Loading…</p>
 
   const wonBids = bids
     .filter((b) => b.status === 'won')
     .sort((a, b) => (b.updated_at > a.updated_at ? 1 : -1))
   const lostBids = bids.filter((b) => b.status === 'lost')
 
-  const totalWonValue = wonBids.reduce((s, b) => s + (bidValue(b) ?? 0), 0)
+  const totalWonValue = jobContractTotal(wonBids.map(bidValue))
+  const unconfirmed = wonBids.filter(b => !contracts.has(b.id)).length
+  const unavailable = wonBids.filter(b => bidValue(b) == null).length
   const margins = wonBids
-    .map((b) => latestRev.get(b.id)?.margin_pct)
+    .map((b) => proposalRevision(b)?.margin_pct)
     .filter((m): m is number => m != null)
     .map(Number)
   const avgMargin = margins.length > 0 ? margins.reduce((s, m) => s + m, 0) / margins.length : null
@@ -119,13 +109,15 @@ export default function Reports() {
       <div className="construction-report-summary">
         <div className="construction-report-summary-heading">
           <h2>Bid results</h2>
-          <p>Values use the latest snapshot when one exists, otherwise the bid's estimated value.</p>
+          <p>Won values use the accepted contract plus approved change orders, before tax. Unconfirmed jobs show an estimate until their award is recorded. Margins are from the saved proposal, not recalculated from change orders.</p>
+          {(unconfirmed > 0 || unavailable > 0) && <p role="status">{[unconfirmed ? `${unconfirmed} unconfirmed` : '', unavailable ? `${unavailable} unavailable` : ''].filter(Boolean).join(' · ')}</p>}
+          {draftError && <p role="status">Working estimates unavailable. Refresh to retry.</p>}
         </div>
         <dl className="construction-report-metrics">
         <Stat label="Jobs won" value={String(wonBids.length)} />
         <Stat label="Jobs lost" value={String(lostBids.length)} />
         <Stat label="Won value" value={fmtMoney(totalWonValue)} />
-        <Stat label="Avg margin (won)" value={avgMargin == null ? '—' : `${(avgMargin * 100).toFixed(1)}%`} />
+        <Stat label="Avg proposal margin (won)" value={avgMargin == null ? '—' : `${(avgMargin * 100).toFixed(1)}%`} />
         </dl>
       </div>
 
@@ -165,7 +157,7 @@ export default function Reports() {
                     <td data-label="Win rate" className="px-2 py-2 text-right tabular-nums">
                       {r.winRate == null ? '—' : `${Math.round(r.winRate * 100)}%`}
                     </td>
-                    <td data-label="Won value" className="px-4 py-2 text-right tabular-nums">{fmtMoney(r.wonValue)}</td>
+                    <td data-label="Won value" className="px-4 py-2 text-right tabular-nums">{fmtMoney(r.wonValue)}{r.unconfirmed > 0 && <small className="block font-normal">{r.unconfirmed} unconfirmed</small>}{r.unavailable > 0 && <small className="block font-normal">{r.unavailable} unavailable</small>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -177,7 +169,7 @@ export default function Reports() {
       {/* Won-job margins */}
       <section>
         <h2 className="mb-2 font-mono text-[11px] uppercase tracking-widest text-slate-500">
-          Won jobs — contract & margin
+          Won jobs — contract & proposal margin
         </h2>
         {wonBids.length === 0 ? (
           <p className="rounded-lg border-2 border-dashed border-slate-300 bg-white p-5 text-sm text-slate-500">
@@ -186,7 +178,7 @@ export default function Reports() {
         ) : (
           <div className="overflow-hidden rounded-lg border-2 border-slate-800 bg-white">
             {wonBids.map((b, i) => {
-              const rev = latestRev.get(b.id)
+              const rev = proposalRevision(b)
               const value = bidValue(b)
               return (
                 <Link
@@ -196,9 +188,9 @@ export default function Reports() {
                 >
                   <span className="font-mono text-xs text-slate-500">{b.job_number}</span>
                   <span className="min-w-0 flex-1 truncate text-sm font-medium">{b.name}</span>
-                  {!rev && <span className="text-[10px] font-mono uppercase text-slate-400">no snapshot</span>}
+                  {isWorkingValue(b) && <span className="text-xs text-slate-500">Estimate</span>}{valueNote(b) && <span className="text-xs text-slate-500">{valueNote(b)}</span>}
                   <span className="text-sm font-semibold tabular-nums">{value == null ? '—' : fmtMoney(value)}</span>
-                  <span className="w-14 text-right text-xs tabular-nums text-slate-500">
+                  <span className="w-14 text-right text-xs tabular-nums text-slate-500" title="Proposal margin, not recalculated for approved change orders">
                     {rev?.margin_pct == null ? '' : `${(Number(rev.margin_pct) * 100).toFixed(1)}%`}
                   </span>
                 </Link>
