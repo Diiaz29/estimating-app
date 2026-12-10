@@ -1,4 +1,5 @@
-import { useJobEstimateTotals } from '../lib/useJobEstimateTotals'
+import { useWonJobContracts } from '../lib/useWonJobContracts'
+import { jobContractTotal } from '../lib/jobContractValues'
 import { loadBidArchives } from '../lib/bidArchives'
 import UiIcon from '../components/UiIcon'
 import { useEffect, useState } from 'react'
@@ -23,7 +24,6 @@ export default function Dashboard() {
   const [archivedIds, setArchivedIds] = useState(new Set<string>())
   const [bids, setBids] = useState<Bid[] | null>(null)
   const [followupDays, setFollowupDays] = useState(7)
-  const [revValues, setRevValues] = useState<Map<string, number>>(new Map())
   const [gcLinks, setGcLinks] = useState<GcLink[]>([])
   const [customers, setCustomers] = useState<Customer[]>([])
   const [showNew, setShowNew] = useState(false)
@@ -56,21 +56,9 @@ export default function Dashboard() {
       .then(({ data }) => {
         if (data) setCustomers(data as Customer[])
       })
-    // latest revision's contract amount = the real job value (bid_value can lag)
-    supabase!
-      .from('revisions')
-      .select('bid_id, rev_number, contract_amount')
-      .not('rev_number', 'is', null).order('rev_number')
-      .then(({ data }) => {
-        if (data) {
-          const m = new Map<string, number>()
-          for (const r of data) m.set(r.bid_id, Number(r.contract_amount))
-          setRevValues(m)
-        }
-      })
   }, [])
 
-  const draft = useJobEstimateTotals(bids, revValues, seesMoney)
+  const { loading: contractLoading, error: contractError, draftError, contracts, valueFor: jobValue, valueNote, isWorkingValue } = useWonJobContracts(bids, seesMoney)
 
   if (error) return <ErrorNote message={error} />
   if (!bids) return <p className="text-sm text-slate-500">Loading…</p>
@@ -98,7 +86,9 @@ export default function Dashboard() {
   const jobs = bids
     .filter((b) => b.status === 'won' && !b.completed_at)
     .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
-  const jobValue = (b: Bid) => revValues.get(b.id) ?? (b.bid_value == null ? null : Number(b.bid_value))
+  const activeContractTotal = jobContractTotal(jobs.map(jobValue))
+  const unconfirmedJobs = jobs.filter(b => !contracts.has(b.id)).length
+  const unavailableJobs = jobs.filter(b => jobValue(b) == null).length
 
   // "won through" GC first; otherwise the first one attached; +N when bidding to several
   const gcLabel = (bidId: string) => {
@@ -116,7 +106,8 @@ export default function Dashboard() {
     <div className="zaid-page zaid-dashboard space-y-6">
       <div className="construction-page-heading"><div><h1>Dashboard</h1><p>Bids to finish, proposals to follow up, and work in the shop.</p></div><div className="construction-heading-actions"><Link className="index-secondary" to="/bids">Bid register</Link>{canEdit && <button className="index-primary" onClick={() => setShowNew(true)}>+ New bid</button>}</div></div>
       <DashboardReviewNotifications />
-      {draft.error && <p role="status">Working estimates are unavailable. Refresh to retry.</p>}
+      {seesMoney && contractError && <p role="alert">Contract values could not be loaded. Refresh to retry.</p>}
+      {draftError && <p role="status">Working estimates are unavailable. Refresh to retry.</p>}
       <div className="construction-overview">
       {/* Pipeline counts */}
       <section className="zaid-pipeline">
@@ -207,6 +198,7 @@ export default function Dashboard() {
         <section className="zaid-job-index">
           <div className="mb-2 flex items-baseline">
             <SectionTitle>Jobs</SectionTitle>
+            {seesMoney && <div className="ml-3 text-sm"><strong>{contractLoading ? 'Loading…' : contractError ? '—' : fmtMoney(activeContractTotal)}</strong><small className="block font-normal text-slate-500">Active contract value{!contractLoading && !contractError && (unconfirmedJobs || unavailableJobs) ? ` · ${[unconfirmedJobs ? `${unconfirmedJobs} unconfirmed` : '', unavailableJobs ? `${unavailableJobs} unavailable` : ''].filter(Boolean).join(' · ')}` : ''}</small></div>}
             <Link to="/jobs" className="ml-auto text-xs text-slate-500 underline hover:text-slate-900">
               All jobs <UiIcon name="right" />
             </Link>
@@ -228,7 +220,9 @@ export default function Dashboard() {
                 </Link>
                 {seesMoney && (
                   <span className="order-2 ml-auto text-sm font-semibold tabular-nums sm:order-3 sm:ml-0">
-                    {jobValue(b) != null ? fmtMoney(jobValue(b)) : draft.totals.has(b.id) ? <>{fmtMoney(draft.totals.get(b.id)!)} <small className="font-normal">Estimate</small></> : '—'}
+                    {contractLoading ? 'Loading…' : jobValue(b) != null ? fmtMoney(jobValue(b)) : '—'}
+                    {isWorkingValue(b) && <small className="block font-normal">Estimate</small>}
+                    {valueNote(b) && <small className="block font-normal text-slate-500">{valueNote(b)}</small>}
                   </span>
                 )}
               </div>
