@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
-import { awardedTotal, cents, proposalOptions, type AcceptedOption, type AwardRevision, type BidAward } from '../lib/awardedContract'
+import { awardedTotal, cents, proposalOptions, contractBeforeChange, type AcceptedOption, type AwardRevision, type BidAward } from '../lib/awardedContract'
+import { loadApprovedChanges } from '../lib/loadApprovedChanges'
+import type { ChangeOrder } from '../lib/types'
 import { loadBidAward } from '../lib/loadBidAward'
 import { fmtMoney } from '../lib/format'
 import ConfirmDialog from './ConfirmDialog'
@@ -9,6 +11,7 @@ import ConfirmDialog from './ConfirmDialog'
 export default function AwardedContractSection({ bidId, blocked }: { bidId: string; blocked: boolean }) {
   const { canEdit, seesMoney } = useAuth()
   const [revisions, setRevisions] = useState<AwardRevision[]>([])
+  const [approvedChanges, setApprovedChanges] = useState<Pick<ChangeOrder, "id" | "status" | "amount">[] | null>(null)
   const [award, setAward] = useState<BidAward | null>(null)
   const [source, setSource] = useState('')
   const [base, setBase] = useState('')
@@ -26,6 +29,8 @@ export default function AwardedContractSection({ bidId, blocked }: { bidId: stri
     let canceled = false
     setLoading(true)
     setError(null)
+    setApprovedChanges(null)
+    void loadApprovedChanges(bidId).then(rows => { if (!canceled) setApprovedChanges(rows) }).catch(() => {})
     void Promise.all([
       loadBidAward(bidId),
       supabase!.from('revisions').select('id, rev_number, contract_amount, snapshot').eq('bid_id', bidId).not('rev_number', 'is', null).order('rev_number', { ascending: false }),
@@ -48,6 +53,7 @@ export default function AwardedContractSection({ bidId, blocked }: { bidId: stri
   }, [bidId, seesMoney])
 
   if (!seesMoney) return null
+  const currentContract = approvedChanges == null ? null : contractBeforeChange(award, approvedChanges)
   const computed = base === '' ? null : awardedTotal(Number(base), selected)
   const total = custom.trim() ? cents(Number(custom)) : computed
   const valid = computed != null && Number.isFinite(computed) && Number(base) >= 0 && total != null && Number.isFinite(total) && total >= 0 && total < 1e12 && Number(base) < 1e12
@@ -72,6 +78,11 @@ export default function AwardedContractSection({ bidId, blocked }: { bidId: stri
   return <section id="awarded-contract" className="rounded-lg border-2 border-slate-800 bg-white p-4 space-y-3 scroll-mt-4">
     <div className="flex flex-wrap justify-between items-start gap-3"><div><h2 className="text-lg font-semibold">Awarded contract</h2><p className="text-sm text-slate-500">Record the proposal the customer accepted, including any selected options. Change orders use this locked amount, not today’s estimate.</p></div>
     {award && <div className="text-right"><p className="text-xs text-slate-500">Accepted contract · before tax</p><strong className="text-lg tabular-nums">{fmtMoney(Number(award.contract_amount))}</strong></div>}</div>
+    {award && <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-slate-200 pt-3">
+      <div><p className="text-xs text-slate-500">Approved COs / credits</p><strong>{fmtMoney(currentContract == null ? null : cents(currentContract - Number(award.contract_amount)))}</strong></div>
+      <div><p className="text-xs text-slate-500">Current contract · before tax</p><strong className="text-lg tabular-nums">{fmtMoney(currentContract)}</strong></div>
+      {currentContract == null && <p className="text-xs text-slate-500">Approved change order total unavailable.</p>}
+    </div>}
     {loading ? <p>Loading accepted contract…</p> : <>
       {!award && <p className="text-sm text-amber-800">No accepted contract recorded. Select and save the agreed proposal before issuing a change order.</p>}
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}

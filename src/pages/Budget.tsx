@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import type {
@@ -7,6 +7,9 @@ import type {
   ChangeOrder, LineItem, Material, Setting,
 } from '../lib/types'
 import { buildContext, priceBid, priceChangeOrder } from '../lib/pricing'
+import { useProjectRevenue } from '../lib/useProjectRevenue'
+import { revenueProfit } from '../lib/projectRevenue'
+import { cents } from '../lib/awardedContract'
 import { fmtMoney } from '../lib/format'
 import { costRateBreakdown, jobLaborCostRows } from '../lib/costAllocation'
 
@@ -27,9 +30,14 @@ export default function Budget() {
   const [areaOverrides, setAreaOverrides] = useState<AreaMaterialOverride[]>([])
   const [areaFinishOverrides, setAreaFinishOverrides] = useState<AreaFinishOverride[]>([])
   const [settings, setSettings] = useState<Setting[]>([])
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    if (!isAdmin) return
+    let current = true
+    setLoading(true)
+    setError(null)
     ;(async () => {
       const [bidRes, areaRes, asmRes, bomRes, matRes, bfRes, ovrRes, setRes, coRes] = await Promise.all([
         supabase!.from('bids').select('*').eq('id', id!).single(),
@@ -42,8 +50,8 @@ export default function Budget() {
         supabase!.from('settings').select('*'),
         supabase!.from('change_orders').select('*').eq('bid_id', id!),
       ])
-      if (bidRes.error) return setError(bidRes.error.message)
-      if (coRes.error) return setError(coRes.error.message)
+      if (!current) return
+      for (const result of [bidRes, areaRes, asmRes, bomRes, matRes, bfRes, ovrRes, setRes, coRes]) if (result.error) throw new Error(result.error.message)
       setChangeOrders((coRes.data ?? []) as ChangeOrder[])
       setBid(bidRes.data as Bid)
       const areaRows = (areaRes.data ?? []) as Area[]
@@ -54,18 +62,21 @@ export default function Budget() {
           supabase!.from('area_material_overrides').select('*').in('area_id', areaRows.map((a) => a.id)),
           supabase!.from('area_finish_overrides').select('*, finish:finishes(*)').in('area_id', areaRows.map((a) => a.id)),
         ])
+        if (!current) return
+        for (const result of [lineRes, aoRes, afoRes]) if (result.error) throw new Error(result.error.message)
         setLines((lineRes.data ?? []) as LineItem[])
         setAreaOverrides((aoRes.data ?? []) as AreaMaterialOverride[])
         setAreaFinishOverrides((afoRes.data ?? []) as AreaFinishOverride[])
-      }
+      } else { setLines([]); setAreaOverrides([]); setAreaFinishOverrides([]) }
       setAssemblies((asmRes.data ?? []) as Assembly[])
       setBom((bomRes.data ?? []) as AssemblyMaterial[])
       setMaterials((matRes.data ?? []) as Material[])
       setBidFinishes((bfRes.data ?? []) as BidFinish[])
       setOverrides((ovrRes.data ?? []) as BidMaterialOverride[])
       setSettings((setRes.data ?? []) as Setting[])
-    })()
-  }, [id])
+    })().catch(e => { if (current) setError(e instanceof Error ? e.message : String(e)) }).finally(() => { if (current) setLoading(false) })
+    return () => { current = false }
+  }, [id, isAdmin])
 
   const ctx = useMemo(() => {
     const areaMap = new Map<string, Map<string, string>>()
@@ -94,6 +105,8 @@ export default function Budget() {
     [bid, areas, linesByArea, ctx],
   )
 
+  const { revenue, loading: contractLoading } = useProjectRevenue(bid, pricing?.contractAmount ?? 0, isAdmin)
+
   if (!isAdmin) {
     return (
       <p className="rounded-lg border-2 border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
@@ -103,12 +116,15 @@ export default function Budget() {
   }
   if (error)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
-  if (!bid || !pricing) return <p className="text-sm text-slate-500">Loading…</p>
+  if (loading || !bid || !pricing || contractLoading || !revenue) return <p className="text-sm text-slate-500">Loading…</p>
 
   const cb = pricing.costBreakdown
   const enabledAdders = pricing.adders.filter((a) => a.enabled)
   const today = new Date().toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })
-  const totalWithTax = pricing.contractAmount + pricing.tax
+  const contractAmount = revenue.amount
+  const tax = contractAmount == null ? null : cents(bid.tax_exempt ? 0 : contractAmount * (ctx.settings.tax_rate ?? 0))
+  const totalWithTax = contractAmount == null || tax == null ? null : cents(contractAmount + tax)
+  const { profit, margin } = revenueProfit(contractAmount, pricing.trueCost)
   const rates = costRateBreakdown(ctx.settings)
   const installCost = pricing.installLaborCost
   const laborRows = jobLaborCostRows(ctx.settings, cb.shopLabor, installCost)
@@ -149,10 +165,14 @@ export default function Budget() {
           {/* Price side */}
           <section>
             <h3 className="mb-1.5 font-mono text-[11px] uppercase tracking-widest text-slate-500">
-              Price — what the customer pays
+              {bid.status === "won" ? "Contract revenue" : "Price — what the customer pays"}
             </h3>
             <table className="w-full text-sm">
               <tbody>
+                {bid.status === 'won' && revenue.source === 'accepted' ? <>
+                  <Row label="Accepted original contract" value={revenue.original} />
+                  {changeOrders.filter(co => co.status === 'approved').map(co => <Row key={co.id} label={`Approved CO #${co.co_number} — ${co.title}`} value={co.amount == null ? null : Number(co.amount)} />)}
+                </> : <>
                 {areas.filter((a) => !a.is_alternate).map((a) => (
                   <Row
                     key={a.id}
@@ -170,8 +190,10 @@ export default function Budget() {
                     value={pricing.adjustment}
                   />
                 )}
-                <Row label="Contract amount" value={pricing.contractAmount} bold rule />
-                <Row label={bid.tax_exempt ? 'Tax (exempt)' : 'Tax'} value={pricing.tax} />
+                </>}
+                {bid.status === 'won' && revenue.source !== 'accepted' && <Row label="Working estimate (not accepted contract)" value={pricing.contractAmount} muted />}
+                <Row label="Contract amount" value={contractAmount} bold rule />
+                <Row label={bid.tax_exempt ? 'Tax (exempt)' : 'Tax'} value={tax} />
                 <Row label="Total with tax" value={totalWithTax} bold />
                 {(() => {
                   const optionsAllIn = areas
@@ -182,13 +204,14 @@ export default function Budget() {
                     .reduce((sum, co) => sum + priceChangeOrder(bid, areas, linesByArea, ctx, co.id) + Number(co.price_adjustment ?? 0), 0)
                   return (
                     <>
-                      {optionsAllIn > 0 && <Row label="Options, all-in (not in contract)" value={optionsAllIn} muted />}
+                      {optionsAllIn > 0 && <Row label={bid.status === 'won' ? "Working estimate options (reference only)" : "Options, all-in (not in contract)"} value={optionsAllIn} muted />}
                       {pendingCos !== 0 && <Row label="Pending change orders (not in contract)" value={pendingCos} muted />}
                     </>
                   )
                 })()}
               </tbody>
             </table>
+            <p className="mt-2 text-xs text-slate-500">{revenue.note} {bid.status === 'won' && revenue.source !== 'accepted' && <Link className="underline print:hidden" to={`/bids/${bid.id}#awarded-contract`}>Review awarded contract</Link>}</p>
           </section>
 
           {/* Cost side */}
@@ -213,7 +236,7 @@ export default function Budget() {
             <div className="mt-4 overflow-hidden rounded-md border-2 border-slate-900 print:mt-6">
               <div className="flex items-baseline justify-between px-3 py-1.5 text-sm">
                 <span>Contract</span>
-                <span className="tabular-nums">{fmtMoney(pricing.contractAmount)}</span>
+                <span className="tabular-nums">{fmtMoney(contractAmount)}</span>
               </div>
               <div className="flex items-baseline justify-between px-3 py-1.5 text-sm">
                 <span>− True cost</span>
@@ -222,13 +245,14 @@ export default function Budget() {
               <div className="flex items-center border-t-2 border-slate-900 bg-slate-100 px-3 py-2">
                 <span className="font-semibold">Projected profit</span>
                 <span className="ml-auto text-right">
-                  <span className="block text-lg font-bold leading-tight tabular-nums">{fmtMoney(pricing.profit)}</span>
+                  <span className="block text-lg font-bold leading-tight tabular-nums">{fmtMoney(profit)}</span>
                   <span className="block text-xs font-semibold text-slate-500">
-                    {pricing.marginPct != null ? `${(pricing.marginPct * 100).toFixed(1)}% margin` : '—'}
+                    {margin != null ? `${(margin * 100).toFixed(1)}% margin` : '—'}
                   </span>
                 </span>
               </div>
             </div>
+            {bid.status === "won" && <p className="mt-2 text-xs text-slate-500">Profit uses contract revenue less the current working estimate’s costs. Ensure awarded scope and options are reflected in your working estimate.</p>}
             <p className="mt-2 text-[10px] leading-snug text-slate-500">
               {rates ? `Labor ${fmtMoney(rates.labor)}/hr · Overhead ${fmtMoney(rates.overhead)}/hr. Both are included in total cost.` : 'Labor and overhead use the combined hourly cost rate. Set their split in Settings → Overhead.'}
             </p>
@@ -243,7 +267,7 @@ function Row({
   label, value, bold, rule, muted,
 }: {
   label: string
-  value: number
+  value: number | null
   bold?: boolean
   rule?: boolean
   muted?: boolean

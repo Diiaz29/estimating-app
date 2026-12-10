@@ -14,6 +14,7 @@ import type {
 } from '../lib/types'
 import { buildContext, priceBid, priceLine, priceChangeOrder, priceChangeOrderDetails, changeOrderAdderSelection, changeOrderAddedCostsTotal, baseAdderSelection, resolveMaterialId } from '../lib/pricing'
 import { fmtCost, fmtDueDate, fmtMoney } from '../lib/format'
+import { projectRevenue, revenueProfit } from '../lib/projectRevenue'
 import { contractBeforeChange, cents, type BidAward } from '../lib/awardedContract'
 import { loadBidAward } from '../lib/loadBidAward'
 import { loadRestoreBackups, restoreEstimateVersion, restoreMessage, type RestoreBackup } from '../lib/estimateRestore'
@@ -74,6 +75,7 @@ export default function Estimate() {
   const [areaFinishOverrides, setAreaFinishOverridesState] = useState<AreaFinishOverride[]>([])
   const [revisions, setRevisions] = useState<Revision[]>([])
   const [award, setAward] = useState<BidAward | null>(null)
+  const [awardLoading, setAwardLoading] = useState(true)
   const [awardError, setAwardError] = useState<string | null>(null)
   const [changeOrders, setChangeOrders] = useState<ChangeOrder[]>([])
   const saves = useSaveQueue()
@@ -95,6 +97,7 @@ export default function Estimate() {
   }, [estimateSection, selectedCoId, changeOrders.length])
 
   async function loadAll() {
+    setAwardLoading(true)
     const [bidRes, areaRes, bfRes, asmRes, bomRes, matRes, finRes, setRes, ovrRes, revRes, coRes] = await Promise.all([
       supabase!.from('bids').select('*').eq('id', id!).single(),
       supabase!.from('areas').select('*').eq('bid_id', id!).order('sort_order').order('created_at'),
@@ -151,6 +154,7 @@ export default function Estimate() {
     setChangeOrders((coRes.data ?? []) as ChangeOrder[])
     try { setAward(await loadBidAward(id!)); setAwardError(null) }
     catch (e) { setAward(null); setAwardError(e instanceof Error ? e.message : String(e)) }
+    finally { setAwardLoading(false) }
     if (canEdit) {
       try { setRestoreBackups(await loadRestoreBackups(id!)); setBackupError(null) }
       catch (e) { setBackupError(e instanceof Error ? e.message : String(e)) }
@@ -742,7 +746,10 @@ export default function Estimate() {
 
   const baseAreas = areas.filter(a => !a.change_order_id)
   const activeBaseAreaId = baseAreas.some(a => a.id === selectedAreaId) ? selectedAreaId : baseAreas[0]?.id
-  const currentContract = contractBeforeChange(award?.bid_id === bid.id ? award : null, changeOrders)
+  const currentContract = awardLoading ? null : contractBeforeChange(award?.bid_id === bid.id ? award : null, changeOrders)
+  const revenue = projectRevenue(bid, award?.bid_id === bid.id ? award : null, changeOrders, revisions[0]?.contract_amount == null ? null : Number(revisions[0].contract_amount), pricing.contractAmount, !!awardError || awardLoading)
+  const revenueTax = revenue.amount == null ? null : cents(bid.tax_exempt ? 0 : revenue.amount * (ctx.settings.tax_rate ?? 0))
+  const { profit: revenueProfitAmount, margin: revenueMargin } = revenueProfit(revenue.amount, pricing.trueCost)
   const selectedCo = changeOrders.find(co => co.id === selectedCoId)
   const selectedCoAreas = areas.filter(a => a.change_order_id === selectedCo?.id)
   const selectedCoCosts = selectedCo?.status === 'draft'
@@ -1212,15 +1219,17 @@ export default function Estimate() {
 </div>
 </div>      {/* Pinned title-block totals bar (sits above the phone tab bar) */}
       <div className="estimate-summary-panel">
-        <h2>Bid summary</h2>
+        <h2>{bid.status === "won" ? "Job summary" : "Bid summary"}</h2>
         <div className="estimate-summary-lines">
           <TotalCell label="Base bid" value={fmtMoney(pricing.cabinetTotal)} />
           <TotalCell label="Added costs" value={fmtMoney(pricing.addersTotal)} />
           {pricing.adjustment !== 0 && (
             <TotalCell label={pricing.adjustment < 0 ? 'Discount' : 'Price add'} value={fmtMoney(pricing.adjustment)} />
           )}
-          <TotalCell label="Contract" value={fmtMoney(pricing.contractAmount)} strong />
-          <TotalCell label={bid.tax_exempt ? 'Tax (exempt)' : 'Tax'} value={fmtMoney(pricing.tax)} />
+          {bid.status === 'won' && <TotalCell label="Working estimate" value={fmtMoney(pricing.contractAmount)} muted />}
+          {bid.status === 'won' && revenue.source === 'accepted' && <><TotalCell label="Accepted original" value={fmtMoney(revenue.original)} /><TotalCell label="Approved COs" value={fmtMoney(revenue.approvedChanges)} /></>}
+          <TotalCell label={bid.status === "won" && revenue.source === "unavailable" ? "Contract unavailable" : bid.status === "won" && revenue.source !== "accepted" ? "Unconfirmed contract" : "Contract"} value={bid.status === "won" && awardLoading ? "Loading…" : fmtMoney(revenue.amount)} strong title={revenue.note} />
+          <TotalCell label={bid.tax_exempt ? 'Tax (exempt)' : 'Tax'} value={fmtMoney(revenueTax)} />
           {clientOptionsTotal > 0 && (
             <TotalCell
               label="Options"
@@ -1240,16 +1249,16 @@ export default function Estimate() {
               <TotalCell label="True cost" value={fmtMoney(pricing.trueCost)} muted />
               <TotalCell
                 label="Proj. profit"
-                value={fmtMoney(pricing.profit)}
+                value={fmtMoney(revenueProfitAmount)}
                 strong
-                tone={pricing.profit < 0 ? 'bad' : pricing.marginPct != null && pricing.marginPct < 0.1 ? 'warn' : 'good'}
+                tone={revenueProfitAmount != null && revenueProfitAmount < 0 ? 'bad' : revenueMargin != null && revenueMargin < 0.1 ? 'warn' : 'good'}
               />
               <TotalCell
                 label="Margin"
-                value={pricing.marginPct == null ? '—' : `${(pricing.marginPct * 100).toFixed(1)}%`}
+                value={revenueMargin == null ? '—' : `${(revenueMargin * 100).toFixed(1)}%`}
                 strong
-                tone={pricing.marginPct != null && pricing.marginPct < 0 ? 'bad' : pricing.marginPct != null && pricing.marginPct < 0.1 ? 'warn' : 'good'}
-                title={`Projected profit ${fmtMoney(pricing.profit)}. Labor and overhead are included in the combined hourly cost rate.`}
+                tone={revenueMargin != null && revenueMargin < 0 ? 'bad' : revenueMargin != null && revenueMargin < 0.1 ? 'warn' : 'good'}
+                title={`Projected profit ${fmtMoney(revenueProfitAmount)} based on contract revenue less working estimate costs. Labor and overhead are included in the combined hourly cost rate.`}
               />
             </>
           )}

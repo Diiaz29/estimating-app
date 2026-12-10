@@ -7,6 +7,8 @@ import type {
   Area, AreaFinishOverride, AreaMaterialOverride, Assembly, AssemblyMaterial, Bid, BidFinish, BidMaterialOverride, LineItem, Material, Setting,
 } from '../lib/types'
 import { buildContext, priceBid } from '../lib/pricing'
+import { useProjectRevenue } from '../lib/useProjectRevenue'
+import { revenueProfit } from '../lib/projectRevenue'
 import { fmtMoney } from '../lib/format'
 import { actualsLaborCosts } from '../lib/actuals'
 import { costRateBreakdown, jobLaborCostRows } from '../lib/costAllocation'
@@ -66,7 +68,6 @@ export default function Actuals() {
   const [overrides, setOverrides] = useState<BidMaterialOverride[]>([])
   const [settings, setSettings] = useState<Setting[]>([])
   const [actuals, setActuals] = useState<JobActuals | null>(null)
-  const [contract, setContract] = useState<number | null>(null)
   const [receipts, setReceipts] = useState<Receipt[]>([])
   const [error, setError] = useState<string | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -94,7 +95,7 @@ export default function Actuals() {
     setLoadError(null)
     ;(async () => {
       try {
-        const [bidRes, areaRes, asmRes, bomRes, matRes, bfRes, ovrRes, setRes, actRes, revRes, recRes] =
+        const [bidRes, areaRes, asmRes, bomRes, matRes, bfRes, ovrRes, setRes, actRes, recRes] =
           await Promise.all([
             supabase!.from('bids').select('*').eq('id', id!).single(),
             supabase!.from('areas').select('*').eq('bid_id', id!),
@@ -105,10 +106,9 @@ export default function Actuals() {
             supabase!.from('bid_material_overrides').select('*').eq('bid_id', id!),
             supabase!.from('settings').select('*'),
             supabase!.from('job_actuals').select('*').eq('bid_id', id!).maybeSingle(),
-            supabase!.from('revisions').select('contract_amount').not('rev_number', 'is', null).eq('bid_id', id!).order('rev_number', { ascending: false }).limit(1),
             supabase!.from('receipts').select('*').eq('bid_id', id!).order('created_at', { ascending: false }),
           ])
-        requireLoaded({ Project: bidRes, Areas: areaRes, Assemblies: asmRes, Recipes: bomRes, Materials: matRes, Finishes: bfRes, Overrides: ovrRes, Settings: setRes, 'Actual hours': actRes, Revision: revRes, Receipts: recRes })
+        requireLoaded({ Project: bidRes, Areas: areaRes, Assemblies: asmRes, Recipes: bomRes, Materials: matRes, Finishes: bfRes, Overrides: ovrRes, Settings: setRes, 'Actual hours': actRes, Receipts: recRes })
         if (cancelled) return
         setBid(bidRes.data as Bid)
         const areaRows = (areaRes.data ?? []) as Area[]
@@ -132,8 +132,6 @@ export default function Actuals() {
         setOverrides((ovrRes.data ?? []) as BidMaterialOverride[])
         setSettings((setRes.data ?? []) as Setting[])
         setActuals((actRes.data as JobActuals) ?? { bid_id: id!, ...EMPTY })
-        const rev = (revRes.data ?? [])[0] as { contract_amount: number } | undefined
-        setContract(rev ? Number(rev.contract_amount) : null)
         setReceipts((recRes.data ?? []) as Receipt[])
       } catch (error) { if (!cancelled) setLoadError(errorMessage(error)) }
       finally { if (!cancelled) setLoading(false) }
@@ -169,6 +167,8 @@ export default function Actuals() {
     [bid, areas, linesByArea, ctx],
   )
 
+  const { revenue, loading: contractLoading } = useProjectRevenue(bid, pricing?.contractAmount ?? 0, isAdminRole, reload, true)
+
   if (!isAdmin) {
     return (
       <p className="rounded-lg border-2 border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
@@ -188,7 +188,7 @@ export default function Actuals() {
   const estInstallLabor = labor.estimatedInstallLabor
   const estFuel = labor.estimatedFuel
   const estTravel = cb.travel + estFuel
-  const contractAmount = contract ?? pricing.contractAmount
+  const contractAmount = contractLoading ? null : revenue?.amount ?? null
 
   async function save(fields: ActualsEdit) {
     if (!bid) return
@@ -223,8 +223,10 @@ export default function Actuals() {
   const anyEntered = receipts.length > 0 || a.shop_hours != null || a.install_hours != null
 
   const estTotal = cb.materials + cb.shopLabor + labor.estimatedInstallCost + cb.delivery + cb.travel + cb.subs + cb.other
-  const estProfit = contractAmount - estTotal
-  const actProfit = contractAmount - actTotal
+  const estimatedRevenue = revenueProfit(contractAmount, estTotal)
+  const actualRevenue = revenueProfit(contractAmount, actTotal)
+  const estProfit = estimatedRevenue.profit
+  const actProfit = actualRevenue.profit
 
   return (
     <div className="zaid-page zaid-actuals max-w-3xl space-y-5 print:max-w-none print:space-y-0">
@@ -239,7 +241,7 @@ export default function Actuals() {
           {bid.name} — estimated vs actual
         </h1>
         <button type="button" className="index-secondary" aria-expanded={showPrintPreview} aria-controls="actuals-print-preview" onClick={() => setShowPrintPreview(value => !value)}>{showPrintPreview ? 'Back to actuals' : 'Show print preview'}</button>
-        <button type="button" className="index-primary" disabled={saves.pending > 0 || !!saves.error || !!receiptRefreshError} onClick={() => { if (saves.queue.getSnapshot().pending === 0 && !saves.queue.getSnapshot().error) window.print() }}>Print / Save PDF</button>
+        <button type="button" className="index-primary" disabled={saves.pending > 0 || !!saves.error || !!receiptRefreshError || (isAdminRole && contractLoading)} onClick={() => { if (saves.queue.getSnapshot().pending === 0 && !saves.queue.getSnapshot().error) window.print() }}>Print / Save PDF</button>
       </div>
       {(saves.pending > 0 || saves.error) && <p className="text-sm text-slate-500">Printing is available once your changes are saved.</p>}
       </div>
@@ -249,7 +251,7 @@ export default function Actuals() {
       <p className="text-sm text-slate-500">
         Materials and other expenses come from receipts below. Enter shop and install hours;
         labor and overhead costs calculate automatically.
-        {contract == null && ' (No snapshot found — contract uses live pricing.)'}
+        {isAdminRole && <><br />{contractLoading ? 'Loading contract revenue…' : revenue?.note}{bid.status === 'won' && revenue?.source !== 'accepted' && <>{' '}<Link to={`/bids/${bid.id}#awarded-contract`} className="underline">Review awarded contract</Link></>}{bid.status === 'won' && ' Estimated costs use current working scope; ensure accepted options are reflected there.'}</>}
       </p>
 
       {missingAmounts > 0 && (
@@ -298,6 +300,10 @@ export default function Actuals() {
             {/* the money story stays with real admins — office only works the cost side */}
             {isAdminRole && (
               <>
+                {revenue?.source === 'accepted' && !contractLoading && <>
+                  <tr className="border-t border-slate-200 text-slate-500"><td className="px-4 py-1.5">Accepted original</td><td colSpan={2} className="px-2 text-right tabular-nums">{fmtMoney(revenue.original)}</td><td /></tr>
+                  <tr className="border-t border-slate-200 text-slate-500"><td className="px-4 py-1.5">Approved COs / credits</td><td colSpan={2} className="px-2 text-right tabular-nums">{fmtMoney(revenue.approvedChanges)}</td><td /></tr>
+                </>}
                 <tr className="border-t border-slate-200">
                   <td className="px-4 py-2">Contract</td>
                   <td className="px-2 py-2 text-right tabular-nums" colSpan={2}>{fmtMoney(contractAmount)}</td>
@@ -306,20 +312,20 @@ export default function Actuals() {
                 <tr className="border-t border-slate-200 font-semibold">
                   <td className="px-4 py-2">Profit</td>
                   <td className="px-2 py-2 text-right tabular-nums">{fmtMoney(estProfit)}</td>
-                  <td className={`px-2 py-2 text-right tabular-nums ${!anyEntered ? '' : actProfit < 0 ? 'text-red-600' : ''}`}>
+                  <td className={`px-2 py-2 text-right tabular-nums ${!anyEntered ? '' : actProfit != null && actProfit < 0 ? 'text-red-600' : ''}`}>
                     {anyEntered ? fmtMoney(actProfit) : '—'}
                   </td>
-                  <td className={`px-4 py-2 text-right tabular-nums ${!anyEntered ? '' : actProfit < estProfit ? 'text-red-600' : 'text-emerald-700'}`}>
-                    {anyEntered ? fmtMoney(actProfit - estProfit) : ''}
+                  <td className={`px-4 py-2 text-right tabular-nums ${!anyEntered ? '' : actProfit != null && estProfit != null && actProfit < estProfit ? 'text-red-600' : 'text-emerald-700'}`}>
+                    {anyEntered && actProfit != null && estProfit != null ? fmtMoney(actProfit - estProfit) : ''}
                   </td>
                 </tr>
                 <tr className="border-t border-slate-200 text-xs text-slate-500">
                   <td className="px-4 py-1.5">Margin</td>
                   <td className="px-2 py-1.5 text-right tabular-nums">
-                    {contractAmount > 0 ? `${((estProfit / contractAmount) * 100).toFixed(1)}%` : '—'}
+                    {estimatedRevenue.margin != null ? `${(estimatedRevenue.margin * 100).toFixed(1)}%` : '—'}
                   </td>
                   <td className="px-2 py-1.5 text-right tabular-nums">
-                    {anyEntered && contractAmount > 0 ? `${((actProfit / contractAmount) * 100).toFixed(1)}%` : '—'}
+                    {anyEntered && actualRevenue.margin != null ? `${(actualRevenue.margin * 100).toFixed(1)}%` : '—'}
                   </td>
                   <td></td>
                 </tr>
@@ -364,7 +370,7 @@ export default function Actuals() {
           shopHours={a.shop_hours} installHours={a.install_hours} laborRate={shopRate}
           estimatedShopHours={cb.shopHours} estimatedInstallHours={pricing.installHours}
           costSettings={s}
-          contract={contractAmount} showProfit={isAdminRole} liveContract={contract == null}
+          contract={contractAmount} acceptedOriginal={revenue?.source === "accepted" ? revenue.original : null} approvedChanges={revenue?.source === "accepted" ? revenue.approvedChanges : null} showProfit={isAdminRole} contractNote={contractLoading ? "Loading contract revenue…" : revenue?.note && revenue.note + (bid.status === "won" ? " Estimated costs use current working scope; ensure accepted options are reflected there." : "")} liveContract={revenue?.source === "working"}
           receiptCount={receipts.length} missingAmounts={missingAmounts} notes={a.notes} />
       </div>
     </div>
