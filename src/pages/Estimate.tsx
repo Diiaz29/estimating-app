@@ -27,10 +27,14 @@ import BidReviewPanel from '../components/BidReviewPanel'
 import { useBidReview } from '../lib/useBidReview'
 import { canReviewEstimate, type ReviewAction } from '../lib/bidReview'
 
+import { BASE_CABINET_LAMINATE, UPPER_CABINET_LAMINATE, cabinetLaminateLabel, cabinetLaminateSlot } from '../lib/cabinetLaminate'
+
 const SLOTS = ['CABINET_LAM', 'PLAM 1', 'PLAM 2', 'PLAM 3', 'PLAM 4', 'SS 1', 'SS 2', 'SS 3', 'SS 4']
 
 function slotLabel(slot: string): string {
   if (slot === 'CABINET_LAM') return 'Cabinet laminate'
+  const cabinetLabel = cabinetLaminateLabel(slot)
+  if (cabinetLabel) return cabinetLabel
   if (slot.startsWith('PLAM')) return `Countertop laminate ${slot.slice(5)}`
   if (slot.startsWith('SS')) return `Solid surface ${slot.slice(3)}`
   return slot
@@ -483,7 +487,7 @@ export default function Estimate() {
       // any room pick swapped in for its slot (plus room-only slots)
       const roomFinishes = proposalFinishes(
         linesByArea.get(area.id) ?? [], ctx.bomByAssembly, bidFinishes,
-        areaFinishOverrides.filter(o => o.area_id === area.id),
+        areaFinishOverrides.filter(o => o.area_id === area.id), ctx.assemblies,
       )
       return {
         area_id: area.id,
@@ -1705,9 +1709,14 @@ function AreaCard({
     const used = new Set<string>()
     for (const l of lines) {
       if (!l.assembly_id) continue
-      for (const row of ctx.bomByAssembly.get(l.assembly_id) ?? []) if (row.slot) used.add(row.slot)
+      for (const row of ctx.bomByAssembly.get(l.assembly_id) ?? []) {
+        if (!row.slot) continue
+        used.add(row.slot)
+        const cabinetSlot = row.slot === 'CABINET_LAM' && cabinetLaminateSlot(ctx.assemblies.get(l.assembly_id)?.category)
+        if (cabinetSlot) used.add(cabinetSlot)
+      }
     }
-    return SLOTS.filter((s) => used.has(s))
+    return [SLOTS[0], BASE_CABINET_LAMINATE, UPPER_CABINET_LAMINATE, ...SLOTS.slice(1)].filter(s => used.has(s))
   }, [lines, ctx])
   const areaFinOvr = ctx.areaFinishOverrides.get(area.id)
   const roomFinishCount = roomSlots.filter((s) => areaFinOvr?.has(s)).length
@@ -1856,7 +1865,11 @@ function AreaCard({
           </div>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {roomSlots.map((slot) => {
+              const cabinetDefault = cabinetLaminateLabel(slot) ? areaFinOvr?.get('CABINET_LAM') ?? ctx.finishBySlot.get('CABINET_LAM') : undefined
               const jobPick = ctx.finishBySlot.get(slot)
+              const inheritedOption = cabinetLaminateLabel(slot)
+                ? cabinetDefault ? `Use cabinet laminate (${cabinetDefault.name})` : 'Use cabinet laminate (unassigned)'
+                : jobPick ? `${jobPick.name} (job pick)` : '— same as job (unassigned) —'
               const current = areaFinOvr?.get(slot)?.id ?? ''
               const options = allFinishes
                 .filter((fin) => fin.active && (slot.startsWith('SS') ? fin.type === 'Solid surface' : fin.type === 'Laminate'))
@@ -1872,7 +1885,7 @@ function AreaCard({
                     onChange={(e) => onSetAreaFinish(slot, e.target.value || null)}
                     className="input mt-0.5 py-1.5"
                   >
-                    <option value="">{jobPick ? `${jobPick.name} (job pick)` : '— same as job (unassigned) —'}</option>
+                    <option value="">{inheritedOption}</option>
                     {options.map((fin) => (
                       <option key={fin.id} value={fin.id}>
                         {fin.name}{fin.color_code ? ` ${fin.color_code}` : ''} — {fmtCost(fin.cost)}

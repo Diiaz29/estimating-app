@@ -165,7 +165,7 @@ export default function ChangeOrderDoc() {
           : `${Number(line.quantity)} ${asm?.pricing_unit ?? 'EA'}`
         return `${asm?.name ?? line.name ?? 'Item'} (${qty})`
       }).join('; '),
-      finishes: proposalFinishes(areaLines, ctx.bomByAssembly, bidFinishes, areaFinishOverrides.filter(o => o.area_id === area.id)),
+      finishes: proposalFinishes(areaLines, ctx.bomByAssembly, bidFinishes, areaFinishOverrides.filter(o => o.area_id === area.id), ctx.assemblies),
       hardware: [...new Set(areaLines
         .flatMap(l => l.assembly_id ? ctx.bomByAssembly.get(l.assembly_id) ?? [] : [])
         .filter(r => r.material_id)
