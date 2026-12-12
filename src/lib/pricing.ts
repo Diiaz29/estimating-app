@@ -15,6 +15,7 @@ import type {
   Setting,
 } from './types'
 import { daysSince } from './format'
+import { resolveLaminateSlot } from './cabinetLaminate'
 
 export interface PricingContext {
   settings: Record<string, number>
@@ -38,9 +39,9 @@ export function resolveMaterialId(ctx: PricingContext, areaId: string | null, ma
 }
 
 /** A room's finish pick for a slot beats the job-wide assignment. */
-export function resolveFinish(ctx: PricingContext, areaId: string | null, slot: string): Finish | undefined {
-  const areaHit = areaId ? ctx.areaFinishOverrides.get(areaId)?.get(slot) : undefined
-  return areaHit ?? ctx.finishBySlot.get(slot)
+export function resolveFinish(ctx: PricingContext, areaId: string | null, slot: string, category?: string): Finish | undefined {
+  const areaPicks = areaId ? ctx.areaFinishOverrides.get(areaId) : undefined
+  return areaPicks?.get(resolveLaminateSlot(slot, category, areaPicks)) ?? ctx.finishBySlot.get(slot)
 }
 
 export function buildContext(
@@ -172,7 +173,7 @@ export function priceLine(line: LineItem, area: Area, ctx: PricingContext): Line
     let unit: string | null = null
     let ref: Warning['ref']
     if (row.slot) {
-      const finish = resolveFinish(ctx, area.id, row.slot)
+      const finish = resolveFinish(ctx, area.id, row.slot, assembly.category)
       if (!finish) {
         warnings.push({ kind: 'unassigned-slot', message: `${assembly.name}: slot ${row.slot} has no finish assigned` })
         continue

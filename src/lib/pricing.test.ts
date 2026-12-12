@@ -78,7 +78,7 @@ const LAMINATE: Finish = {
 // Base cabinet: EA, 60 build min, 30 install min, 24" typical width.
 // BOM: 0.5 sheet melamine (no waste) + 6 sq ft CABINET_LAM slot (no waste).
 const BASE_CAB: Assembly = {
-  id: 'asm-base', category: 'base', name: 'Base Cabinet', description: null,
+  id: 'asm-base', category: 'Base Cabinets', name: 'Base Cabinet', description: null,
   pricing_unit: 'EA', build_minutes: 60, install_minutes: 30, typical_width_in: 24,
   width_confirmed: true, active: true, sort_order: 0,
 }
@@ -279,6 +279,20 @@ describe('resolveMaterialId — area beats job beats standard', () => {
     expect(resolveMaterialId(ctx, 'area-1', 'mat-mel')).toBe('mat-nocost')
     // a different area still gets the job override
     expect(resolveMaterialId(ctx, 'area-2', 'mat-mel')).toBe('mat-prefin')
+  })
+})
+
+describe('cabinet groups in the same area', () => {
+  it('prices a base from the area default and an upper from its own laminate', () => {
+    const upper = { ...BASE_CAB, id: 'asm-upper', category: 'Wall Cabinets' }
+    const oak = { ...LAMINATE, id: 'oak', name: 'Oak', cost: 3 }
+    const white = { ...LAMINATE, id: 'white', name: 'White', cost: 5 }
+    const ctx = buildContext(SETTINGS, [BASE_CAB, upper], [...BASE_BOM, ...BASE_BOM.map(row => ({ ...row, assembly_id: upper.id }))], [MELAMINE], [], undefined, undefined, [
+      { area_id: 'area-1', slot: 'CABINET_LAM', finish_id: oak.id, finish: oak },
+      { area_id: 'area-1', slot: 'CABINET_LAM_UPPER', finish_id: white.id, finish: white },
+    ])
+    expect(priceLine(assemblyLine(), makeArea(), ctx).materialCost).toBe(38)
+    expect(priceLine(assemblyLine({ assembly_id: upper.id }), makeArea(), ctx).materialCost).toBe(50)
   })
 })
 

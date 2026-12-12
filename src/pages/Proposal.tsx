@@ -353,7 +353,7 @@ export default function Proposal() {
         // the job finish list with this room's picks swapped in for their slots
         const roomFinishes = proposalFinishes(
           linesByArea.get(area.id) ?? [], ctx.bomByAssembly, bidFinishes,
-          areaFinishOverrides.filter(o => o.area_id === area.id),
+          areaFinishOverrides.filter(o => o.area_id === area.id), ctx.assemblies,
         )
         return {
           name: area.name,

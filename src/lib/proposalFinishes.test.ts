@@ -15,6 +15,20 @@ describe('proposal finishes', () => {
     expect(proposalFinishes([{ assembly_id: 'desk' }], bom, picks, overrides)).toEqual([{ slot: 'PLAM 1', name: 'Oak' }])
     expect(proposalFinishes([{ assembly_id: 'desk' }], bom, [], overrides)).toEqual([{ slot: 'PLAM 1', name: 'Oak' }])
   })
+  it('prints both cabinet colors under one area, including an inherited color', () => {
+    const cabinetBom = new Map([['base', [{ slot: 'CABINET_LAM' }]], ['upper', [{ slot: 'CABINET_LAM' }]]])
+    const assemblies = new Map([['base', { category: 'Base Cabinets' }], ['upper', { category: 'Wall Cabinets' }]])
+    const lines = [{ assembly_id: 'base' }, { assembly_id: 'upper' }]
+    const job = [{ slot: 'CABINET_LAM', finish: white }]
+    const overrides = [{ slot: 'CABINET_LAM_BASE', finish: { name: 'Oak', color_code: 'O-1' } }]
+    expect(proposalFinishes(lines, cabinetBom, job, overrides, assemblies)).toEqual([
+      { slot: 'Base cabinet laminate', name: 'Oak O-1' },
+      { slot: 'Upper cabinet laminate', name: 'DESIGNER WHITE D354-60' },
+    ])
+    expect(proposalFinishes([lines[1]], cabinetBom, job, overrides, assemblies)).toEqual([
+      { slot: 'CABINET_LAM', name: 'DESIGNER WHITE D354-60' },
+    ])
+  })
   it('prints no finishes for an area with no finish slots', () => {
     expect(proposalFinishes([{ assembly_id: null }], bom, picks, [])).toEqual([])
   })

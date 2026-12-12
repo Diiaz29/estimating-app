@@ -5,8 +5,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { resolveLaminateSlot } from '../lib/cabinetLaminate'
 import type {
-  Area, AreaFinishOverride, AreaMaterialOverride, AssemblyMaterial, Bid, BidFinish, BidMaterialOverride,
+  Area, AreaFinishOverride, AreaMaterialOverride, Assembly, AssemblyMaterial, Bid, BidFinish, BidMaterialOverride,
   Finish, LineItem, Material,
 } from '../lib/types'
 import { fmtCost, fmtMoney } from '../lib/format'
@@ -31,6 +32,7 @@ export default function OrderSheet() {
   const [bid, setBid] = useState<Bid | null>(null)
   const [areas, setAreas] = useState<Area[]>([])
   const [lines, setLines] = useState<LineItem[]>([])
+  const [assemblies, setAssemblies] = useState<Pick<Assembly, 'id' | 'category'>[]>([])
   const [bom, setBom] = useState<AssemblyMaterial[]>([])
   const [materials, setMaterials] = useState<Material[]>([])
   const [bidFinishes, setBidFinishes] = useState<BidFinish[]>([])
@@ -45,9 +47,10 @@ export default function OrderSheet() {
     let current = true
     setLoading(true)
     ;(async () => {
-      const [bidRes, areaRes, bomRes, matRes, bfRes, ovrRes, chkRes] = await Promise.all([
+      const [bidRes, areaRes, assemblyRes, bomRes, matRes, bfRes, ovrRes, chkRes] = await Promise.all([
         supabase!.from('bids').select('*').eq('id', id!).single(),
         supabase!.from('areas').select('*').eq('bid_id', id!),
+        supabase!.from('assemblies').select('id, category'),
         supabase!.from('assembly_materials').select('*'),
         supabase!.from('materials').select('*'),
         supabase!.from('bid_finishes').select('*, finish:finishes(*)').eq('bid_id', id!),
@@ -55,7 +58,7 @@ export default function OrderSheet() {
         supabase!.from('order_checks').select('item_key').eq('bid_id', id!),
       ])
       if (!current) return
-      for (const result of [bidRes,areaRes,bomRes,matRes,bfRes,ovrRes,chkRes]) if (result.error) throw new Error(result.error.message)
+      for (const result of [bidRes,areaRes,assemblyRes,bomRes,matRes,bfRes,ovrRes,chkRes]) if (result.error) throw new Error(result.error.message)
       setBid(bidRes.data as Bid)
       const areaRows = (areaRes.data ?? []) as Area[]
       setAreas(areaRows)
@@ -71,6 +74,7 @@ export default function OrderSheet() {
         setAreaOverrides((aoRes.data ?? []) as AreaMaterialOverride[])
         setAreaFinishOverrides((afoRes.data ?? []) as AreaFinishOverride[])
       }
+      setAssemblies(assemblyRes.data ?? [])
       setBom((bomRes.data ?? []) as AssemblyMaterial[])
       setMaterials((matRes.data ?? []) as Material[])
       setBidFinishes((bfRes.data ?? []) as BidFinish[])
@@ -89,6 +93,7 @@ export default function OrderSheet() {
       if (!bomByAsm.has(r.assembly_id)) bomByAsm.set(r.assembly_id, [])
       bomByAsm.get(r.assembly_id)!.push(r)
     }
+    const categories = new Map(assemblies.map(a => [a.id, a.category]))
     const matById = new Map(materials.map((m) => [m.id, m]))
     const finBySlot = new Map(bidFinishes.map((bf) => [bf.slot, bf.finish!]))
     const areaFinOvr = new Map<string, Map<string, Finish>>()
@@ -116,7 +121,9 @@ export default function OrderSheet() {
         let key: string, name: string, unit: string, supplier: string, cost: number | null
         if (row.slot) {
           // room finish pick beats the job-wide assignment
-          const fin = (areaFinOvr.get(area.id)?.get(row.slot) ?? finBySlot.get(row.slot)) as Finish | undefined
+          const areaPicks = areaFinOvr.get(area.id)
+          const finishSlot = resolveLaminateSlot(row.slot, categories.get(line.assembly_id), areaPicks)
+          const fin = areaPicks?.get(finishSlot) ?? finBySlot.get(row.slot)
           if (!fin) continue
           key = `fin:${fin.id}`
           name = `${fin.name}${fin.color_code ? ` (${fin.color_code})` : ''}`
@@ -150,7 +157,7 @@ export default function OrderSheet() {
       map.get(row.supplier)!.push(row)
     }
     return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]))
-  }, [bid, scope, lines, bom, materials, bidFinishes, overrides, areaOverrides, areaFinishOverrides])
+  }, [bid, scope, lines, assemblies, bom, materials, bidFinishes, overrides, areaOverrides, areaFinishOverrides])
 
   if (error)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
