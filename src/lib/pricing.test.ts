@@ -487,6 +487,15 @@ describe('independent change order added costs', () => {
   const areaRows = [base, draft, other]
   const lines = new Map(areaRows.map((a, i) => [a.id, [assemblyLine({ area_id: a.id, quantity: [10, 3, 2][i] })]]))
 
+  it('counts only this change order’s assembly hours, including room quantities even when install is excluded from price', () => {
+    const rooms = [base, { ...draft, multiplier: 2 }, { ...other, is_alternate: false }]
+    const bid = makeBid({ adders: NO_ADDERS })
+    const ctx = ctxWith()
+    expect(priceChangeOrderDetails(bid, rooms, lines, ctx, 'co-1')).toMatchObject({ shopHours: 6, installHours: 3 })
+    expect(priceChangeOrderDetails(bid, rooms, lines, ctx, 'co-2')).toMatchObject({ shopHours: 2, installHours: 1 })
+    expect(priceChangeOrderDetails(bid, rooms, lines, ctx, 'empty')).toMatchObject({ shopHours: 0, installHours: 0 })
+  })
+
   it('inherits switches for legacy drafts, and lets one CO override them without changing the original or another draft', () => {
     const ctx = ctxWith()
     const original = makeBid({ adders: { ...NO_ADDERS, delivery: true } })
