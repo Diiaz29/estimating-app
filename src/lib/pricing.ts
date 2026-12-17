@@ -540,7 +540,7 @@ export function priceChangeOrderDetails(
   linesByArea: Map<string, LineItem[]>,
   ctx: PricingContext,
   changeOrderId: string,
-): ChangeOrderAddedCosts {
+): ChangeOrderAddedCosts & { shopHours: number; installHours: number } {
   const configured = changeOrderAdderSelection(bid, changeOrderId)
   const scopedBid = { ...bid, adders: configured }
   const beforeAreas = areas.map(a => a.change_order_id === changeOrderId ? { ...a, is_alternate: true } : a)
@@ -549,6 +549,8 @@ export function priceChangeOrderDetails(
   const after = priceBid(scopedBid, afterAreas, linesByArea, ctx, false)
   return {
     itemSubtotal: after.cabinetTotal - before.cabinetTotal,
+    shopHours: after.costBreakdown.shopHours - before.costBreakdown.shopHours,
+    installHours: after.installHours - before.installHours,
     installLaborCost: after.installLaborCost - before.installLaborCost,
     adders: after.baseAdders.map((row, i) => ({
       ...row,

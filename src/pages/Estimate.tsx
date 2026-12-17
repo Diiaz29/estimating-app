@@ -770,6 +770,14 @@ export default function Estimate() {
   const selectedCoCosts = selectedCo?.status === 'draft'
     ? priceChangeOrderDetails(bid, areas, linesByArea, ctx, selectedCo.id)
     : selectedCo ? bid.adders.change_orders?.[selectedCo.id]?.approved : undefined
+  const coHours = selectedCoCosts?.shopHours != null && selectedCoCosts.installHours != null
+    ? { shop: selectedCoCosts.shopHours, install: selectedCoCosts.installHours, recalculated: false }
+    : selectedCo ? currentCoHours(selectedCo.id) : null
+
+  function currentCoHours(id: string) {
+    const details = priceChangeOrderDetails(bid!, selectedCoAreas, linesByArea, ctx, id)
+    return { shop: details.shopHours, install: details.installHours, recalculated: true }
+  }
 
   function renderAreaCard(area: Area, readOnly = false) {
     return (
@@ -1128,6 +1136,18 @@ export default function Estimate() {
                 <p className="text-xl font-semibold tabular-nums">{fmtMoney(selectedCo.status === 'approved' ? Number(selectedCo.amount ?? 0) : coDelta(selectedCo))}</p>
               </div>
             </div>
+            {coHours && (
+              <div className="mt-3 flex flex-wrap items-baseline gap-x-5 gap-y-1 border-t border-slate-200 pt-3 text-sm tabular-nums">
+                <span className="font-semibold">Estimated hours · CO #{selectedCo.co_number}</span>
+                <span>Shop labor <strong>{coHours.shop.toFixed(2)} hrs</strong></span>
+                <span>Install <strong>{coHours.install.toFixed(2)} hrs</strong></span>
+                <span>Total <strong>{(coHours.shop + coHours.install).toFixed(2)} hrs</strong></span>
+                {coHours.install > 0 && selectedCoCosts?.adders.some(a => a.key === 'install' && !a.enabled) && (
+                  <span className="text-xs text-slate-600">Install excluded from price</span>
+                )}
+                {coHours.recalculated && <span className="text-xs text-slate-500">Based on current assembly times</span>}
+              </div>
+            )}
             {selectedCo.status === 'draft' && canEdit && (
               <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-slate-200 pt-3">
                 <span className="text-xs text-slate-500">Optional adjustment (discount or credit)</span>

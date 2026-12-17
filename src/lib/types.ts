@@ -209,6 +209,9 @@ export interface ChangeOrderAdderSelection {
 }
 
 export interface ChangeOrderAddedCosts {
+  // Older approvals did not snapshot hours.
+  shopHours?: number
+  installHours?: number
   itemSubtotal: number
   installLaborCost: number
   adders: { key: keyof BidAdders; label: string; price: number; cost: number; enabled: boolean }[]
