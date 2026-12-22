@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import type { Bid, Customer } from '../lib/types'
 import { useWonJobContracts } from '../lib/useWonJobContracts'
-import { jobContractTotal } from '../lib/jobContractValues'
+import { jobSummary, winningContractors } from '../lib/jobReporting'
 import { fmtMoney } from '../lib/format'
 import LoadError from '../components/LoadError'
 import { requireLoaded, errorMessage } from '../lib/loadResults'
@@ -47,32 +47,28 @@ export default function Reports() {
 
   const { loading: contractLoading, error: contractError, draftError, contracts, valueFor: bidValue, valueNote, isWorkingValue, proposalRevision } = useWonJobContracts(bids, isAdmin, reload, true)
 
+  const winners = useMemo(() => winningContractors(links), [links])
   const byGC = useMemo(() => {
     if (!bids || contractLoading) return []
     const bidById = new Map(bids.map((b) => [b.id, b]))
     const rows = customers.map((c) => {
       const myLinks = links.filter((l) => l.customer_id === c.id)
       const myBids = myLinks.map((l) => bidById.get(l.bid_id)).filter(Boolean) as Bid[]
-      const won = myBids.filter(
-        (b) => b.status === 'won' && (myLinks.find((l) => l.bid_id === b.id)?.won_through || links.filter(l => l.bid_id === b.id).length === 1),
-      )
-      const wonAny = myBids.filter((b) => b.status === 'won')
+      const won = myBids.filter(b => b.status === 'won' && winners.get(b.id) === c.id)
       const lost = myBids.filter((b) => b.status === 'lost')
-      const decided = wonAny.length + lost.length
-      const wonValue = jobContractTotal(won.map(bidValue))
-      const unconfirmed = won.filter(b => !contracts.has(b.id)).length
-      const unavailable = won.filter(b => bidValue(b) == null).length
+      const decided = won.length + lost.length
+      const totals = jobSummary(won, contracts, bidValue)
       return {
         customer: c,
         total: myBids.length,
-        won: wonAny.length,
+        won: won.length,
         lost: lost.length,
-        winRate: decided > 0 ? wonAny.length / decided : null,
-        wonValue, unconfirmed, unavailable,
+        winRate: decided > 0 ? won.length / decided : null,
+        ...totals,
       }
     })
-    return rows.filter((r) => r.total > 0).sort((a, b) => b.wonValue - a.wonValue)
-  }, [bids, customers, links, bidValue, contracts, contractLoading])
+    return rows.filter((r) => r.total > 0).sort((a, b) => b.confirmedValue - a.confirmedValue)
+  }, [bids, customers, links, bidValue, contracts, contractLoading, winners])
 
   if (!isAdmin) {
     return (
@@ -90,9 +86,8 @@ export default function Reports() {
     .sort((a, b) => (b.updated_at > a.updated_at ? 1 : -1))
   const lostBids = bids.filter((b) => b.status === 'lost')
 
-  const totalWonValue = jobContractTotal(wonBids.map(bidValue))
-  const unconfirmed = wonBids.filter(b => !contracts.has(b.id)).length
-  const unavailable = wonBids.filter(b => bidValue(b) == null).length
+  const totals = jobSummary(wonBids, contracts, bidValue)
+  const noWinner = wonBids.filter(b => !winners.has(b.id))
   const margins = wonBids
     .map((b) => proposalRevision(b)?.margin_pct)
     .filter((m): m is number => m != null)
@@ -109,14 +104,15 @@ export default function Reports() {
       <div className="construction-report-summary">
         <div className="construction-report-summary-heading">
           <h2>Bid results</h2>
-          <p>Won values use the accepted contract plus approved change orders, before tax. Unconfirmed jobs show an estimate until their award is recorded. Margins are from the saved proposal, not recalculated from change orders.</p>
-          {(unconfirmed > 0 || unavailable > 0) && <p role="status">{[unconfirmed ? `${unconfirmed} unconfirmed` : '', unavailable ? `${unavailable} unavailable` : ''].filter(Boolean).join(' · ')}</p>}
+          <p>Confirmed value includes accepted contracts and approved changes before tax. Margins reflect saved proposals.</p>
+          {totals.estimateCount > 0 && <p>{fmtMoney(totals.estimateValue)} in estimates across {totals.estimateCount} unconfirmed jobs, excluded from confirmed value.</p>}
+          {totals.unavailable > 0 && <p role="status">{totals.unavailable} without a value</p>}
           {draftError && <p role="status">Working estimates unavailable. Refresh to retry.</p>}
         </div>
         <dl className="construction-report-metrics">
         <Stat label="Jobs won" value={String(wonBids.length)} />
         <Stat label="Jobs lost" value={String(lostBids.length)} />
-        <Stat label="Won value" value={fmtMoney(totalWonValue)} />
+        <Stat label="Confirmed value" value={totals.confirmedCount ? fmtMoney(totals.confirmedValue) : '—'} />
         <Stat label="Avg proposal margin (won)" value={avgMargin == null ? '—' : `${(avgMargin * 100).toFixed(1)}%`} />
         </dl>
       </div>
@@ -126,6 +122,8 @@ export default function Reports() {
         <h2 className="mb-2 font-mono text-[11px] uppercase tracking-widest text-slate-500">
           Win / loss by contractor
         </h2>
+        <p className="mb-3 text-sm">Only the winning contractor gets credit. Bids won through another contractor are excluded from the win rate.</p>
+        {noWinner.length > 0 && <p className="mb-3 text-sm">Choose a winning contractor for {noWinner.map(b => <Link className="mr-2 underline" to={`/bids/${b.id}`} key={b.id}>{b.job_number}</Link>)}</p>}
         {byGC.length === 0 ? (
           <p className="rounded-lg border-2 border-dashed border-slate-300 bg-white p-5 text-sm text-slate-500">
             No bids linked to contractors yet.
@@ -140,7 +138,7 @@ export default function Reports() {
                   <th className="px-2 py-2 font-medium text-right">Won</th>
                   <th className="px-2 py-2 font-medium text-right">Lost</th>
                   <th className="px-2 py-2 font-medium text-right">Win rate</th>
-                  <th className="px-4 py-2 font-medium text-right">Won value</th>
+                  <th className="px-4 py-2 font-medium text-right">Confirmed value</th>
                 </tr>
               </thead>
               <tbody>
@@ -157,7 +155,7 @@ export default function Reports() {
                     <td data-label="Win rate" className="px-2 py-2 text-right tabular-nums">
                       {r.winRate == null ? '—' : `${Math.round(r.winRate * 100)}%`}
                     </td>
-                    <td data-label="Won value" className="px-4 py-2 text-right tabular-nums">{fmtMoney(r.wonValue)}{r.unconfirmed > 0 && <small className="block font-normal">{r.unconfirmed} unconfirmed</small>}{r.unavailable > 0 && <small className="block font-normal">{r.unavailable} unavailable</small>}</td>
+                    <td data-label="Confirmed value" className="px-4 py-2 text-right tabular-nums">{r.confirmedCount || !r.won ? fmtMoney(r.confirmedValue) : '—'}{r.estimateCount > 0 && <small className="block font-normal">{fmtMoney(r.estimateValue)} estimated</small>}{r.unavailable > 0 && <small className="block font-normal">{r.unavailable} unavailable</small>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -188,6 +186,7 @@ export default function Reports() {
                 >
                   <span className="font-mono text-xs text-slate-500">{b.job_number}</span>
                   <span className="min-w-0 flex-1 truncate text-sm font-medium">{b.name}</span>
+                  {!winners.has(b.id) && <span className="text-xs">No winning contractor</span>}
                   {isWorkingValue(b) && <span className="text-xs text-slate-500">Estimate</span>}{valueNote(b) && <span className="text-xs text-slate-500">{valueNote(b)}</span>}
                   <span className="text-sm font-semibold tabular-nums">{value == null ? '—' : fmtMoney(value)}</span>
                   <span className="w-14 text-right text-xs tabular-nums text-slate-500" title="Proposal margin, not recalculated for approved change orders">

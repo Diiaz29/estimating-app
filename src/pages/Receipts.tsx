@@ -2,6 +2,8 @@ import LoadError from '../components/LoadError'
 import SaveFeedback from '../components/SaveFeedback'
 import { useReceiptQuickBooks } from '../lib/useReceiptQuickBooks'
 import { useSaveQueue, useUnsavedWarning } from '../lib/useSaveQueue'
+import { toDay } from '../lib/schedule'
+import { receiptInList } from '../lib/jobReporting'
 import { checkedWrite } from '../lib/saveQueue'
 import { requireLoaded, errorMessage } from '../lib/loadResults'
 import UiIcon from '../components/UiIcon'
@@ -17,7 +19,11 @@ import ConfirmDialog from '../components/ConfirmDialog'
 
 const fmtDay = (iso: string) =>
   new Date(`${iso}T12:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
-const isoDaysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10)
+const isoDaysAgo = (days: number) => {
+  const day = new Date()
+  day.setDate(day.getDate() - days)
+  return toDay(day)
+}
 // local time (not UTC) so late evenings don't roll into next month
 const localYm = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 const thisMonth = () => localYm(new Date())
@@ -125,6 +131,7 @@ export default function Receipts() {
   const [ohCats, setOhCats] = useState<OverheadCategory[]>([])
   const [managingCats, setManagingCats] = useState(false)
   const [methods, setMethods] = useState<PaymentMethod[]>([])
+  const [reviewFilter, setReviewFilter] = useState('')
   const [filterMethod, setFilterMethod] = useState('') // '' = any
   const [filterJob, setFilterJob] = useState('') // '' = any | 'overhead' | bid id
   // the lists show one month at a time so they stay short; 'all' opens everything
@@ -133,7 +140,7 @@ export default function Receipts() {
   // printable expense report (office/admin)
   const [reportOpen, setReportOpen] = useState(false)
   const [repFrom, setRepFrom] = useState(() => isoDaysAgo(29))
-  const [repTo, setRepTo] = useState(() => new Date().toISOString().slice(0, 10))
+  const [repTo, setRepTo] = useState(() => toDay(new Date()))
   const [repPeople, setRepPeople] = useState<string[]>([]) // uploaded_by emails; empty = all
   const [repJobs, setRepJobs] = useState<string[]>([]) // bid ids or 'overhead'; empty = all
   const [repPicker, setRepPicker] = useState<'people' | 'jobs' | null>(null)
@@ -148,7 +155,7 @@ export default function Receipts() {
   const [category, setCategory] = useState<Receipt['category']>('materials')
   const [amount, setAmount] = useState('')
   const [note, setNote] = useState('')
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [date, setDate] = useState(() => toDay(new Date()))
   // did the uploader change the date by hand? if not, the date read off the receipt wins
   const [dateTouched, setDateTouched] = useState(false)
   const [uploading, setUploading] = useState(false)
@@ -419,10 +426,17 @@ export default function Receipts() {
     const byJob =
       filterJob === 'overhead' ? byCard.filter((r) => r.is_overhead) : filterJob ? byCard.filter((r) => r.bid_id === filterJob) : byCard
     const list = month === 'all' ? byJob : byJob.filter((r) => (r.receipt_date ?? r.created_at).slice(0, 7) === month)
-    return [...list].sort(
+    return list.filter(r => {
+      if (!receiptInList(r, jobById, showCompleted, filterJob)) return false
+      if (!reconciles) return true
+      if (reviewFilter === 'unchecked') return !quickBooks.error && !quickBooks.loading && !quickBooks.marks.has(r.id)
+      if (reviewFilter === 'amount') return r.amount == null
+      if (reviewFilter === 'card') return !r.payment_method_id || r.needs_card_review
+      return true
+    }).sort(
       (a, b) => (b.receipt_date ?? '').localeCompare(a.receipt_date ?? '') || b.created_at.localeCompare(a.created_at),
     )
-  }, [receipts, filterMethod, filterJob, month, reconciles, session?.user.email])
+  }, [receipts, filterMethod, filterJob, month, reconciles, session?.user.email, jobById, showCompleted, reviewFilter, quickBooks.marks, quickBooks.loading, quickBooks.error])
 
   // Split a list into overhead → category and job → category → receipts
   // (rows arrive date-sorted from the query).
@@ -439,7 +453,6 @@ export default function Receipts() {
       if (!r.bid_id) continue
       const job = jobById.get(r.bid_id)
       if (!job) continue
-      if (!showCompleted && job.completed_at && filterJob !== r.bid_id) continue
       if (!byJob.has(r.bid_id)) byJob.set(r.bid_id, new Map())
       const cats = byJob.get(r.bid_id)!
       if (!cats.has(r.category)) cats.set(r.category, [])
@@ -453,7 +466,7 @@ export default function Receipts() {
       overheadTotal: list.filter((r) => r.is_overhead).reduce((s, r) => s + Number(r.amount ?? 0), 0),
     }
   }
-  const { overheadGrouped, grouped, overheadTotal } = useMemo(() => groupReceipts(visible), [visible, jobById, showCompleted, filterJob]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { overheadGrouped, grouped, overheadTotal } = useMemo(() => groupReceipts(visible), [visible, jobById]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Within a job (or overhead), receipts are split by the card they went on so
   // the office can reconcile each statement. Everyone sees the split; the card
@@ -492,9 +505,7 @@ export default function Receipts() {
       </div>
     )
   }
-  const filteredTotal = visible
-    .filter((r) => r.is_overhead || (r.bid_id && jobById.get(r.bid_id)))
-    .reduce((s, r) => s + Number(r.amount ?? 0), 0)
+  const filteredTotal = visible.reduce((s, r) => s + Number(r.amount ?? 0), 0)
 
   // ---- report: date range + people + jobs (overhead is a pseudo-job) ----
   const repPeopleAll = [...new Set(receipts.map((r) => r.uploaded_by ?? 'unknown'))].sort()
@@ -688,7 +699,7 @@ export default function Receipts() {
 
         {grouped.length === 0 ? (
           <p className="rounded-lg border-2 border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
-            No job receipts filed yet.
+            No job receipts match this view.
           </p>
         ) : (
           <div className="space-y-4">
@@ -809,7 +820,7 @@ export default function Receipts() {
       </>
     )
   }
-  const missingAmount = receipts.filter((r) => r.amount == null && (r.is_overhead || (r.bid_id && jobById.get(r.bid_id)))).length
+  const missingAmount = visible.filter(r => r.amount == null && !r.is_overhead).length
 
   if (loadError) return <LoadError error={loadError} retry={() => void load()} subject="receipts" />
   if (loading) return <p role="status">Loading receipts…</p>
@@ -1281,10 +1292,19 @@ export default function Receipts() {
               )}
             </select>
           </label>
-          {(filterMethod || filterJob) && (
+          {reconciles && <label className="flex items-center gap-2">
+            <span className="text-xs">Review</span>
+            <select className="input mt-0 w-auto py-1.5" value={reviewFilter} onChange={e => setReviewFilter(e.target.value)}>
+              <option value="">All receipts</option>
+              <option value="unchecked" disabled={quickBooks.loading || !!quickBooks.error}>Unchecked by me</option>
+              <option value="amount">Missing amount</option>
+              <option value="card">Missing card</option>
+            </select>
+          </label>}
+          {(filterMethod || filterJob || reviewFilter) && (
             <button
               type="button"
-              onClick={() => { setFilterMethod(''); setFilterJob('') }}
+              onClick={() => { setFilterMethod(''); setFilterJob(''); setReviewFilter('') }}
               className="text-xs text-slate-500 underline decoration-dotted hover:text-slate-900"
             >
               clear filters

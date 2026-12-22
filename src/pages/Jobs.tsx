@@ -1,4 +1,5 @@
-import { jobContractTotal } from '../lib/jobContractValues'
+import { jobSummary } from '../lib/jobReporting'
+import { useSearchParams } from 'react-router-dom'
 import { useWonJobContracts } from '../lib/useWonJobContracts'
 import ProjectIndex from '../components/ProjectIndex'
 import ConfirmDialog from '../components/ConfirmDialog'
@@ -17,7 +18,9 @@ export default function Jobs() {
   const { canManageBids: canEdit, seesMoney } = useAuth()
   const [jobs, setJobs] = useState<Bid[] | null>(null)
   const [gcLinks, setGcLinks] = useState<GcLink[]>([])
-  const [showCompleted, setShowCompleted] = useState(false)
+  const [params, setParams] = useSearchParams()
+  const showCompleted = params.get('view') === 'completed'
+  const onlyUnconfirmed = seesMoney && params.get('view') === 'unconfirmed'
   const [jobToComplete, setJobToComplete] = useState<Bid | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -55,9 +58,7 @@ export default function Jobs() {
     return `${primary.customer!.company}${links.length > 1 ? ` +${links.length - 1}` : ''}`
   }
   const activeJobs = jobs.filter((b) => !b.completed_at)
-  const totalValue = jobContractTotal(activeJobs.map(valueFor))
-  const unconfirmedActive = activeJobs.filter(b => !contracts.has(b.id)).length
-  const unavailableActive = activeJobs.filter(b => valueFor(b) == null).length
+  const summary = jobSummary(activeJobs, contracts, valueFor)
 
   return (
     <div className="zaid-page zaid-jobs space-y-4">
@@ -73,13 +74,12 @@ export default function Jobs() {
         valueNote={valueNote}
         jobControls={{
           showCompleted,
-          onShowCompleted: setShowCompleted,
-          totalValue,
-          totalNote: contractLoading ? 'Loading contracts…' : contractError ? 'Contract amounts unavailable' : [
-            unconfirmedActive ? `${unconfirmedActive} unconfirmed` : '',
-            unavailableActive ? `${unavailableActive} unavailable` : '',
-          ].filter(Boolean).join(' · ') || undefined,
-          totalUnavailable: contractLoading || !!contractError,
+          onShowCompleted: completed => setParams(completed ? { view: 'completed' } : {}),
+          summary,
+          contractError,
+          onlyUnconfirmed,
+          isUnconfirmed: id => !contractLoading && !contractError && !contracts.has(id),
+          showUnconfirmed: () => setParams({ view: 'unconfirmed' }),
           onToggleComplete: canEdit ? (bid) => bid.completed_at ? void setComplete(bid, false) : setJobToComplete(bid) : undefined,
         }}
       />

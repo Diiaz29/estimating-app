@@ -11,6 +11,9 @@ import type { Bid, BidCustomer, BidStatus, Customer } from '../lib/types'
 import { STATUSES, fmtFollowUp, followUpAt } from '../lib/format'
 import ConfirmDialog from '../components/ConfirmDialog'
 import ViewOnlyBanner from '../components/ViewOnlyBanner'
+import Modal from '../components/Modal'
+import { suggestedWinner, winnerRows } from '../lib/jobWinner'
+import type { BidAward } from '../lib/awardedContract'
 import AwardedContractSection from '../components/AwardedContractSection'
 import PlansSection from '../components/PlansSection'
 import BidEstimatorAssignment from '../components/BidEstimatorAssignment'
@@ -23,14 +26,18 @@ export default function BidDetail() {
   const navigate = useNavigate()
   const location = useLocation()
   const { setProjectStatus } = useProjectNavigation()
-  const { isAdmin, canManageBids: canEdit } = useAuth()
+  const { isAdmin, canManageBids: canEdit, canEdit: canAward } = useAuth()
   const [bid, setBid] = useState<Bid | null>(null)
   const [gcs, setGcs] = useState<BidCustomer[]>([])
   const [allCustomers, setAllCustomers] = useState<Customer[]>([])
   const [error, setError] = useState<string | null>(null)
   const saves = useSaveQueue(false)
+  const [contractorsReady, setContractorsReady] = useState(false)
+  const [winner, setWinner] = useState<string | null>(null)
+  const [conversionError, setConversionError] = useState<string | null>(null)
   const [dirty, setDirty] = useState(false)
   const editVersion = useRef(0)
+  const pendingDetails = useRef<Partial<Bid>>({})
   const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
   const [archiveState, setArchiveState] = useState({ archived: false, available: false })
@@ -42,7 +49,7 @@ export default function BidDetail() {
   const [duplicating, setDuplicating] = useState(false)
   const [followupDefault, setFollowupDefault] = useState(7)
 
-  useUnsavedWarning(dirty || busy || saves.pending > 0)
+  useUnsavedWarning(dirty || busy || winner !== null || saves.pending > 0)
 
   async function load() {
     const [bidRes, gcRes, custRes, setRes] = await Promise.all([
@@ -53,6 +60,8 @@ export default function BidDetail() {
     ])
     if (bidRes.error) setError(bidRes.error.message)
     else { setBid(bidRes.data as Bid); setProjectStatus(bidRes.data.id, bidRes.data.status) }
+    setContractorsReady(!gcRes.error && !custRes.error)
+    if (gcRes.error || custRes.error) setError('Contractors could not load. Refresh before marking this bid won.')
     if (gcRes.data) setGcs(gcRes.data as BidCustomer[])
     if (custRes.data) setAllCustomers(custRes.data as Customer[])
     if (setRes.data) setFollowupDefault(Number(setRes.data.value))
@@ -60,6 +69,10 @@ export default function BidDetail() {
 
   useEffect(() => {
     setBid(null)
+    setContractorsReady(false)
+    pendingDetails.current = {}
+    setWinner(null)
+    setConversionError(null)
     setDirty(false)
     setSaved(false)
     setError(null)
@@ -103,6 +116,7 @@ export default function BidDetail() {
   if (!bid) return <p className="text-sm text-slate-500">Loading…</p>
 
   function patch(fields: Partial<Bid>) {
+    Object.assign(pendingDetails.current, fields)
     setBid((b) => (b ? { ...b, ...fields } : b))
     setSaved(false)
     setDirty(true)
@@ -118,7 +132,7 @@ export default function BidDetail() {
       const { id: _id, created_at: _createdAt, updated_at: _updatedAt, ...fields } = bid
       await checkedWrite(supabase!.from('bids').update(fields).eq('id', bid.id).select('id').single())
       setProjectStatus(bid.id, bid.status)
-      if (version === editVersion.current) { setDirty(false); setSaved(true) }
+      if (version === editVersion.current) { pendingDetails.current = {}; setDirty(false); setSaved(true) }
     } catch (e) { setError(e instanceof Error ? e.message : 'The server did not confirm your changes.') }
     finally { setBusy(false) }
   }
@@ -150,6 +164,48 @@ export default function BidDetail() {
       await checkedWrite(supabase!.from('bid_customers').update({ won_through: true }).eq('bid_id', bid!.id).eq('customer_id', customerId).select('bid_id').single())
       await loadGcs()
     })
+  }
+
+  function closeConversion() {
+    if (busy) return
+    setWinner(null)
+    if (conversionError) setError(conversionError)
+    setConversionError(null)
+  }
+
+  async function convertToJob(award?: BidAward) {
+    if (!bid || !winner || !canEdit || busy || saves.pending || canAward !== !!award) return
+    setBusy(true)
+    setConversionError(null)
+    setError(null)
+    let won = bid.status === 'won'
+    let step = 'status'
+    try {
+      // Contract policies require a Won job. Keep the dialog and entered
+      // numbers available for retry if a subsequent write fails.
+      if (!won) {
+        const fields = { ...pendingDetails.current, status: 'won' }
+        await checkedWrite(supabase!.from('bids').update(fields).eq('id', bid.id).select('id').single())
+        won = true
+        pendingDetails.current = {}
+        setBid({ ...bid, status: 'won' })
+        setProjectStatus(bid.id, 'won')
+        setDirty(false)
+      }
+      step = 'winning contractor'
+      const links = winnerRows(bid.id, gcs, winner)
+      const result = await supabase!.from('bid_customers').upsert(links, { onConflict: 'bid_id,customer_id' }).select('customer_id,won_through')
+      if (result.error || result.data?.length !== links.length) throw new Error(result.error?.message ?? 'Contractor update was not confirmed.')
+      setGcs(links.map(link => ({ ...link, customer: allCustomers.find(c => c.id === link.customer_id) })))
+      if (award) {
+        step = 'accepted contract'
+        await checkedWrite(supabase!.from('bid_awards').upsert(award).select('*').single())
+      }
+      setSaved(true)
+      setWinner(null)
+    } catch (e) {
+      setConversionError((won ? 'The job is marked Won. ' : '') + 'Could not confirm the ' + step + '. ' + (e instanceof Error ? e.message : 'Try again.'))
+    } finally { setBusy(false) }
   }
 
   async function remove() {
@@ -223,26 +279,55 @@ export default function BidDetail() {
           <select
             className="input"
             value={bid.status}
-            disabled={!canEdit}
+            disabled={!canEdit || busy || saves.pending > 0 || archiveBusy}
             onChange={(e) => {
               const status = e.target.value as BidStatus
+              if (status === 'won') {
+                setWinner(suggestedWinner(gcs))
+                return
+              }
               patch({
                 status,
                 // Moving to Sent (re)starts the follow-up clock.
                 ...(status === 'sent' ? { sent_at: new Date().toISOString() } : {}),
               })
-              // Won with a single GC: no ambiguity about who it was won through.
-              if (status === 'won' && gcs.length === 1 && !gcs[0].won_through) {
-                void setWonThrough(gcs[0].customer_id)
-              }
             }}
           >
-            {STATUSES.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+            {STATUSES.map(s => <option key={s.value} value={s.value} disabled={s.value === 'won' && (!contractorsReady || archiveState.archived)}>{s.label}</option>)}
           </select>
         </Field>
       </div>
 
-      {bid.status === 'won' && <div className="space-y-4">
+      {archiveState.archived && bid.status !== 'won' && <p className="text-sm">Restore this archived bid before marking it won.</p>}
+      {winner !== null && <Modal title="Mark bid as won" onClose={closeConversion}>
+        <div className="space-y-4 p-5">
+          <p className="font-semibold break-words">{bid.job_number} / {bid.name}</p>
+          {dirty && <p className="text-sm">Confirming also saves your pending project details.</p>}
+          <label className="block text-sm">Winning contractor or client
+            <select className="input w-full" value={winner} disabled={busy} onChange={e => setWinner(e.target.value)} data-modal-autofocus>
+              <option value="">Choose a contractor</option>
+              {gcs.map(g => <option key={g.customer_id} value={g.customer_id}>{g.customer?.company ?? allCustomers.find(c => c.id === g.customer_id)?.company}</option>)}
+              {allCustomers.length > gcs.length && <optgroup label="Other contractors and clients">
+                {allCustomers.filter(c => !gcs.some(g => g.customer_id === c.id)).map(c => <option key={c.id} value={c.id}>{c.company}</option>)}
+              </optgroup>}
+            </select>
+          </label>
+          {!gcs.length && !allCustomers.length && <p role="alert">Add a contractor or client on the Contractors page first.</p>}
+          {winner && !gcs.some(g => g.customer_id === winner) && <p className="text-sm">This contractor will be added to the project.</p>}
+          {canAward ? <AwardedContractSection bidId={bid.id} blocked={busy} conversion={{
+            ready: !!winner, retry: bid.status === 'won', onSave: convertToJob, onCancel: closeConversion,
+          }} /> : <>
+            <p className="text-sm">An admin or estimator can confirm the contract value and accepted options in Job Details.</p>
+            <div className="flex flex-wrap justify-end gap-3">
+              <button className="index-secondary" disabled={busy} onClick={closeConversion}>{bid.status === 'won' ? 'Close' : 'Cancel'}</button>
+              <button className="index-primary" disabled={!winner || busy} onClick={() => void convertToJob()}>{busy ? 'Saving…' : bid.status === 'won' ? 'Retry save' : 'Confirm and mark won'}</button>
+            </div>
+          </>}
+          {conversionError && <p className="text-sm text-red-700" role="alert">{conversionError}</p>}
+        </div>
+      </Modal>}
+
+      {bid.status === 'won' && winner === null && <div className="space-y-4">
         <AwardedContractSection key={bid.id} bidId={bid.id} blocked={dirty || busy} />
         <PlansSection bidId={bid.id} kind="document" />
       </div>}

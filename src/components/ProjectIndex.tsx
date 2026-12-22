@@ -32,13 +32,15 @@ export default function ProjectIndex({ bids, contractor, valueFor, isWorkingValu
     showCompleted: boolean
     onShowCompleted: (completed: boolean) => void
     onToggleComplete?: (bid: Bid) => void
-    totalValue: number
-    totalNote?: string
-    totalUnavailable?: boolean
+    summary: ReturnType<typeof jobSummary>
+    contractError: string | null
+    onlyUnconfirmed: boolean
+    isUnconfirmed: (id: string) => boolean
+    showUnconfirmed: () => void
   }
 }) {
   const navigate = useNavigate()
-  const { isOffice, isAdmin, seesMoney } = useAuth()
+  const { isOffice, isAdmin, seesMoney, canEdit } = useAuth()
   const [filter, setFilter] = useState('bids')
   const [query, setQuery] = useState('')
   const [jobNumber, setJobNumber] = useState('')
@@ -52,7 +54,7 @@ export default function ProjectIndex({ bids, contractor, valueFor, isWorkingValu
     `${b.name} ${b.job_number} ${contractor(b.id) ?? ''}`.toLowerCase().includes(query.trim().toLowerCase()) &&
     b.job_number.toLowerCase().includes(jobNumber.trim().toLowerCase()) &&
     (!contractorFilter || (contractorFilter === '__unassigned__' ? !contractor(b.id) : contractor(b.id) === contractorFilter))
-  const visible = bids.filter(b => (archiveControls?.showArchived ? true : jobControls ? !!b.completed_at === jobControls.showCompleted : statusFilter !== undefined ? matchesBidStatus(b, statusFilter) : matches(b, filter)) && matchesDetails(b))
+  const visible = bids.filter(b => (archiveControls?.showArchived ? true : jobControls ? !!b.completed_at === jobControls.showCompleted && (!jobControls.onlyUnconfirmed || jobControls.isUnconfirmed(b.id)) : statusFilter !== undefined ? matchesBidStatus(b, statusFilter) : matches(b, filter)) && matchesDetails(b))
   const hasDetailFilters = !!(query || jobNumber || contractorFilter)
   function clearDetailFilters() { setQuery(''); setJobNumber(''); setContractorFilter('') }
   if (!jobControls && (statusFilter === null || statusFilter === 'received' || statusFilter === 'working' || (statusFilter === undefined && filter === 'bids'))) {
@@ -71,14 +73,18 @@ export default function ProjectIndex({ bids, contractor, valueFor, isWorkingValu
     <section className="project-index">
       <div className="project-heading">
         <div><h1>{title}</h1><p>{archiveControls?.showArchived ? 'Set aside for now. Your estimates, notes, and files are kept here.' : jobControls ? 'Won work — this is what the shop builds.' : <>{bids.filter(b => b.status === 'received' || b.status === 'working').length} bids in progress. {sent.length} proposals awaiting a reply.</>}</p></div>
-        {jobControls && <div className="construction-jobs-total">{seesMoney && <strong>{jobControls.totalUnavailable ? "—" : fmtMoney(jobControls.totalValue)}</strong>}<span>{bids.filter(b => !b.completed_at).length} active jobs</span>{seesMoney && jobControls.totalNote && <small>{jobControls.totalNote}</small>}</div>}
+        {jobControls && <div className="construction-jobs-total"><span>{bids.filter(b => !b.completed_at).length} active jobs</span>{seesMoney && <ContractSummary summary={jobControls.summary} loading={valuesLoading} error={jobControls.contractError} />}</div>}
         {onNew && <button className="index-primary" onClick={onNew}>+ New bid</button>}
       </div>
       <div className={`project-workspace construction-register ${showPreview ? 'construction-preview-open' : ''}`}>
         <div className="project-index-column">
           <div className="project-index-tools">
             <nav className="index-tabs" aria-label="Project filters">
-              {archiveControls?.showArchived ? <button onClick={() => { clearDetailFilters(); archiveControls.onShowArchived(false) }}>← Back to bids</button> : jobControls ? ([false, true] as const).map(completed => <button key={String(completed)} aria-pressed={jobControls.showCompleted === completed} onClick={() => jobControls.onShowCompleted(completed)}>{completed ? 'Completed' : 'Active'}<span>{bids.filter(b => !!b.completed_at === completed).length}</span></button>) : onStatusFilter ? ([null, 'received', 'working', 'sent', 'lost', 'won'] as const).map(key => <button key={key ?? 'all'} aria-pressed={statusFilter === key} onClick={() => onStatusFilter(key)}>{key == null ? 'Open bids' : ({ received: 'Received', working: 'Working', sent: 'Sent', lost: 'Lost', won: 'Jobs' })[key]}<span>{bids.filter(b => matchesBidStatus(b, key)).length}</span></button>) : (['bids', 'sent', 'jobs', 'all'] as const).map(key => <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>{({ bids: 'Bids', sent: 'Sent', jobs: 'Jobs', all: 'All' })[key]} <span>{bids.filter(b => matches(b, key)).length}</span></button>)}
+              {archiveControls?.showArchived ? <button onClick={() => { clearDetailFilters(); archiveControls.onShowArchived(false) }}>← Back to bids</button> : jobControls ? ([false, true] as const).map(completed => <button key={String(completed)} aria-pressed={!jobControls.onlyUnconfirmed && jobControls.showCompleted === completed} onClick={() => jobControls.onShowCompleted(completed)}>{completed ? 'Completed' : 'Active'}<span>{bids.filter(b => !!b.completed_at === completed).length}</span></button>) : onStatusFilter ? ([null, 'received', 'working', 'sent', 'lost', 'won'] as const).map(key => <button key={key ?? 'all'} aria-pressed={statusFilter === key} onClick={() => onStatusFilter(key)}>{key == null ? 'Open bids' : ({ received: 'Received', working: 'Working', sent: 'Sent', lost: 'Lost', won: 'Jobs' })[key]}<span>{bids.filter(b => matchesBidStatus(b, key)).length}</span></button>) : (['bids', 'sent', 'jobs', 'all'] as const).map(key => <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>{({ bids: 'Bids', sent: 'Sent', jobs: 'Jobs', all: 'All' })[key]} <span>{bids.filter(b => matches(b, key)).length}</span></button>)}
+              {jobControls && seesMoney && <button disabled={valuesLoading || !!jobControls.contractError}
+                aria-pressed={jobControls.onlyUnconfirmed} onClick={jobControls.showUnconfirmed}>
+                Unconfirmed <span>{valuesLoading || jobControls.contractError ? '—' : jobControls.summary.unconfirmedCount}</span>
+              </button>}
               {archiveControls && <button style={{ marginLeft: 'auto' }} aria-pressed={archiveControls.showArchived} onClick={() => { clearDetailFilters(); archiveControls.onShowArchived(!archiveControls.showArchived) }}>Archived <span>{archiveControls.count}</span></button>}
             </nav>
             <div className="construction-register-filters">
@@ -101,11 +107,15 @@ export default function ProjectIndex({ bids, contractor, valueFor, isWorkingValu
             {visible.map(b => <tr key={b.id} className={showPreview && selected?.id === b.id ? 'construction-selected-row' : undefined}>
               <td data-label="Job number" className="construction-job-number">{b.job_number}</td>
               <td data-label="Project"><button className="construction-project-select" aria-label={`${showPreview && selected?.id === b.id ? 'Open details for' : 'Show overview for'} ${b.name}`} aria-pressed={showPreview && selected?.id === b.id} onClick={() => { if (showPreview && selected?.id === b.id) navigate(`/bids/${b.id}`); else { setSelectedId(b.id); setShowPreview(true) } }}><strong>{b.name}</strong></button></td>
-              <td data-label="Contractor">{contractor(b.id) ?? '—'}</td>{!jobControls && <td data-label="Due date"><span className={isOverdue(b) ? 'construction-overdue' : undefined}>{isOverdue(b) && 'Overdue · '}{b.due_at ? fmtDueDate(b.due_at) : 'Not set'}</span></td>}<td data-label="Status"><div className="flex items-center gap-3"><span>{jobControls ? b.completed_at ? 'Completed' : 'Active' : <StatusBadge status={b.status} />}</span></div></td>{seesMoney && <td data-label={jobControls || statusFilter === 'won' ? 'Contract value' : 'Estimate total'} className="construction-money">{valueFor(b) == null ? valuesLoading ? 'Loading…' : '—' : <>{fmtMoney(valueFor(b)!)}{isWorkingValue?.(b) && <small className="block font-normal">Estimate</small>}</>}{valueNote?.(b) && <small className="block font-normal">{valueNote(b)}</small>}</td>}
+              <td data-label="Contractor">{contractor(b.id) ?? '—'}</td>{!jobControls && <td data-label="Due date"><span className={isOverdue(b) ? 'construction-overdue' : undefined}>{isOverdue(b) && 'Overdue · '}{b.due_at ? fmtDueDate(b.due_at) : 'Not set'}</span></td>}<td data-label="Status"><div className="flex items-center gap-3"><span>{jobControls ? b.completed_at ? 'Completed' : 'Active' : <StatusBadge status={b.status} />}</span></div></td>{seesMoney && <td data-label={jobControls || statusFilter === 'won' ? 'Contract value' : 'Estimate total'} className="construction-money">{valueFor(b) == null ? valuesLoading ? 'Loading…' : '—' : <>{fmtMoney(valueFor(b)!)}{(isWorkingValue?.(b) || jobControls?.isUnconfirmed(b.id)) && <small className="block font-normal">Estimate</small>}</>}{jobControls?.isUnconfirmed(b.id) && canEdit
+                ? <Link className="block text-xs font-normal underline underline-offset-2" to={`/bids/${b.id}#awarded-contract`}>Record award</Link>
+                : valueNote?.(b) && <small className="block font-normal">{valueNote(b)}</small>}</td>}
               {jobControls?.onToggleComplete && <td data-label="" style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{jobControls?.onToggleComplete && <button className="index-secondary construction-complete-job" onClick={() => jobControls.onToggleComplete?.(b)}>{b.completed_at ? 'Reopen' : <><UiIcon name="check" /> Complete</>}</button>}</td>}
             </tr>)}
           </tbody></table>
-            {!visible.length && <div className="index-empty"><h2>{archiveControls?.showArchived && !hasDetailFilters ? 'No archived bids' : jobControls ? hasDetailFilters ? 'No matching jobs' : jobControls.showCompleted ? 'Nothing completed yet' : 'No active jobs' : 'No matching projects'}</h2><p>{archiveControls?.showArchived && !hasDetailFilters ? 'To set a bid aside, open its Details page and choose Archive bid.' : jobControls && !hasDetailFilters ? jobControls.showCompleted ? 'Completed jobs will appear here. You can reopen them later.' : 'When a bid is marked Won, it moves here.' : 'Try another project name, number, or contractor.'}</p>{(!archiveControls?.showArchived || hasDetailFilters) && (!jobControls || hasDetailFilters) && <button onClick={() => { clearDetailFilters(); setFilter('all'); onStatusFilter?.(null) }}>{jobControls ? 'Clear filters' : onStatusFilter ? 'Show all bids' : 'Show all projects'}</button>}</div>}
+            {!visible.length && jobControls?.onlyUnconfirmed && !hasDetailFilters
+            ? <div className="index-empty">{valuesLoading ? 'Loading contracts…' : jobControls.contractError ? 'Cannot check awards.' : 'All active jobs have a recorded award.'}</div>
+            : !visible.length && <div className="index-empty"><h2>{archiveControls?.showArchived && !hasDetailFilters ? 'No archived bids' : jobControls ? hasDetailFilters ? 'No matching jobs' : jobControls.showCompleted ? 'Nothing completed yet' : 'No active jobs' : 'No matching projects'}</h2><p>{archiveControls?.showArchived && !hasDetailFilters ? 'To set a bid aside, open its Details page and choose Archive bid.' : jobControls && !hasDetailFilters ? jobControls.showCompleted ? 'Completed jobs will appear here. You can reopen them later.' : 'When a bid is marked Won, it moves here.' : 'Try another project name, number, or contractor.'}</p>{(!archiveControls?.showArchived || hasDetailFilters) && (!jobControls || hasDetailFilters) && <button onClick={() => { clearDetailFilters(); setFilter('all'); onStatusFilter?.(null) }}>{jobControls ? 'Clear filters' : onStatusFilter ? 'Show all bids' : 'Show all projects'}</button>}</div>}
           </div>
           <div className="index-list-foot">{visible.length} {visible.length === 1 ? jobControls ? 'job' : 'project' : jobControls ? 'jobs' : 'projects'}</div>
           {!archiveControls?.showArchived && !!filteredSent.length && <section className="index-followups"><div className="index-section-line"><h2>Follow up</h2><span>Proposals awaiting a reply</span></div>{filteredSent.map(b => <div className="index-follow-row" key={b.id}><div><strong>{b.name}</strong><p>{contractor(b.id)}{seesMoney && valueFor(b) != null ? ` · ${fmtMoney(valueFor(b)!)}` : ''}</p><p className="index-follow-date">{(() => { const date = followUpAt(b, followupDays); return date ? `${date.getTime() <= Date.now() ? 'Follow up due' : 'Follow up'} ${fmtFollowUp(date)}` : 'Follow-up date not set' })()}</p></div><Link className="index-secondary" to={`/bids/${b.id}`}>Open bid</Link></div>)}</section>}
@@ -126,3 +136,5 @@ export default function ProjectIndex({ bids, contractor, valueFor, isWorkingValu
   )
 }
 import CopyAddress from './CopyAddress'
+import ContractSummary from './ContractSummary'
+import type { jobSummary } from '../lib/jobReporting'
