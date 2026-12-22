@@ -1,3 +1,4 @@
+import { toDay } from '../lib/schedule'
 import UiIcon from '../components/UiIcon'
 import { timeCategories, timeCategoryLabel, type TimeCategory } from '../lib/timeCategories'
 import Modal from '../components/Modal'
@@ -327,18 +328,20 @@ function TimeEntryForm({ bidId, onAdded }: { bidId: string; onAdded: () => void 
   const { session, profile } = useAuth()
   // time always logs against the signed-in account — no typing someone else's name
   const worker = profile ? profileName(profile) : session?.user.email ?? 'unknown'
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [date, setDate] = useState(() => toDay(new Date()))
   const [hours, setHours] = useState('')
   const [note, setNote] = useState('')
   const [kind, setKind] = useState<TimeCategory>('field')
   const [night, setNight] = useState(false)
   const [busy, setBusy] = useState(false)
 
+  const [timeError, setTimeError] = useState('')
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    if (!hours) return
+    if (!hours || busy) return
     setBusy(true)
-    await supabase!.from('time_entries').insert({
+    setTimeError('')
+    const { error } = await supabase!.from('time_entries').insert({
       bid_id: bidId,
       worker,
       work_date: date,
@@ -348,6 +351,11 @@ function TimeEntryForm({ bidId, onAdded }: { bidId: string; onAdded: () => void 
       night,
       created_by: session?.user.email ?? null,
     })
+    if (error) {
+      setBusy(false)
+      setTimeError('Time could not be confirmed. Check recent entries before retrying. ' + error.message)
+      return
+    }
     setHours('')
     setNote('')
     setNight(false)
@@ -357,6 +365,7 @@ function TimeEntryForm({ bidId, onAdded }: { bidId: string; onAdded: () => void 
 
   return (
     <form onSubmit={handleSubmit} className="field-time-form flex flex-wrap items-end gap-2 rounded-lg border-2 border-slate-800 bg-white p-3">
+      {timeError && <p role="alert" className="w-full text-sm">{timeError}</p>}
       <div className="block">
         <span className="font-mono text-[10px] uppercase tracking-widest text-slate-500">Logging as</span>
         <div className="field-time-worker mt-0.5 rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 text-sm font-medium text-slate-600">
@@ -422,7 +431,7 @@ function ReportForm({
   onClose: () => void
   onSaved: () => void
 }) {
-  const [date, setDate] = useState(report?.report_date ?? new Date().toISOString().slice(0, 10))
+  const [date, setDate] = useState(() => report?.report_date ?? toDay(new Date()))
   const [crew, setCrew] = useState(report?.crew ?? '')
   const [work, setWork] = useState(report?.work_performed ?? '')
   const [issues, setIssues] = useState(report?.issues ?? '')

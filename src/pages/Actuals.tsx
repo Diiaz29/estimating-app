@@ -12,7 +12,10 @@ import { buildContext, priceBid } from '../lib/pricing'
 import { useProjectRevenue } from '../lib/useProjectRevenue'
 import { revenueProfit } from '../lib/projectRevenue'
 import { fmtMoney } from '../lib/format'
+import { toDay } from '../lib/schedule'
 import { actualsLaborCosts } from '../lib/actuals'
+import { watchLoggedHours } from '../lib/watchLoggedHours'
+import { effectiveHours, loadLoggedHours, type LoggedHours } from '../lib/actualsHours'
 import { costRateBreakdown, jobLaborCostRows } from '../lib/costAllocation'
 import ConfirmDialog from '../components/ConfirmDialog'
 import LoadError from '../components/LoadError'
@@ -70,6 +73,8 @@ export default function Actuals() {
   const [overrides, setOverrides] = useState<BidMaterialOverride[]>([])
   const [settings, setSettings] = useState<Setting[]>([])
   const [actuals, setActuals] = useState<JobActuals | null>(null)
+  const [logged, setLogged] = useState<LoggedHours | null>(null)
+  const [timeError, setTimeError] = useState<string | null>(null)
   const [receipts, setReceipts] = useState<Receipt[]>([])
   const [error, setError] = useState<string | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -97,7 +102,7 @@ export default function Actuals() {
     setLoadError(null)
     ;(async () => {
       try {
-        const [bidRes, areaRes, asmRes, bomRes, matRes, bfRes, ovrRes, setRes, actRes, recRes] =
+        const [bidRes, areaRes, asmRes, bomRes, matRes, bfRes, ovrRes, setRes, actRes, recRes, hours] =
           await Promise.all([
             supabase!.from('bids').select('*').eq('id', id!).single(),
             supabase!.from('areas').select('*').eq('bid_id', id!),
@@ -109,6 +114,7 @@ export default function Actuals() {
             supabase!.from('settings').select('*'),
             supabase!.from('job_actuals').select('*').eq('bid_id', id!).maybeSingle(),
             supabase!.from('receipts').select('*').eq('bid_id', id!).order('created_at', { ascending: false }),
+            loadLoggedHours(supabase!, id!),
           ])
         requireLoaded({ Project: bidRes, Areas: areaRes, Assemblies: asmRes, Recipes: bomRes, Materials: matRes, Finishes: bfRes, Overrides: ovrRes, Settings: setRes, 'Actual hours': actRes, Receipts: recRes })
         if (cancelled) return
@@ -134,6 +140,8 @@ export default function Actuals() {
         setOverrides((ovrRes.data ?? []) as BidMaterialOverride[])
         setSettings((setRes.data ?? []) as Setting[])
         setActuals((actRes.data as JobActuals) ?? { bid_id: id!, ...EMPTY })
+        setLogged(hours)
+        setTimeError(null)
         setReceipts((recRes.data ?? []) as Receipt[])
       } catch (error) { if (!cancelled) setLoadError(errorMessage(error)) }
       finally { if (!cancelled) setLoading(false) }
@@ -141,6 +149,18 @@ export default function Actuals() {
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, isAdmin, reload])
+
+  useEffect(() => {
+    if (!isAdmin || !id || loading || loadError || actuals?.bid_id !== id) return
+    return watchLoggedHours(
+      () => loadLoggedHours(supabase!, id),
+      hours => {
+        setLogged(hours)
+        setTimeError(null)
+      },
+      err => setTimeError(errorMessage(err)),
+    )
+  }, [id, isAdmin, loading, loadError, actuals?.bid_id])
 
   const ctx = useMemo(() => {
     const areaMap = new Map<string, Map<string, string>>()
@@ -182,11 +202,12 @@ export default function Actuals() {
   if (receiptRefreshError) return <><SaveFeedback state={saves} retry={saves.queue.retry} explanation="" /><LoadError subject="updated receipts" error={receiptRefreshError} retry={() => void loadReceipts()} /></>
   if (loadError) return <LoadError subject="actual costs" error={loadError} retry={() => setReload(n => n + 1)} />
   if (scopeError) return <LoadError subject="production scope" error={scopeError} retry={() => setReload(n => n+1)} />
-  if (loading || scopeLoading || !scope || !bid || !pricing || !actuals) return <p role="status" className="text-sm text-slate-500">Loading actual costs…</p>
+  if (loading || scopeLoading || !scope || !bid || !pricing || !actuals || !logged) return <p role="status" className="text-sm text-slate-500">Loading actual costs…</p>
 
   const s = ctx.settings
   const cb = pricing.costBreakdown
-  const labor = actualsLaborCosts(s, actuals.shop_hours, actuals.install_hours,
+  const a = { ...actuals, ...effectiveHours(actuals, logged) }
+  const labor = actualsLaborCosts(s, a.shop_hours, a.install_hours,
     pricing.installHours, cb.install, bid.adders.install, pricing.installLaborCost)
   const shopRate = labor.rate
   const estInstallLabor = labor.estimatedInstallLabor
@@ -202,7 +223,6 @@ export default function Actuals() {
     saves.queue.enqueue('Actual costs', () => writeActualsFields(supabase!, bidId, session?.user.email ?? null, fields))
   }
 
-  const a = actuals
   // Money comes ONLY from receipts — summed per category, no retyping
   const receiptTotal = (cat: string) => {
     const rows = receipts.filter((r) => r.category === cat)
@@ -245,16 +265,16 @@ export default function Actuals() {
           {bid.name} — estimated vs actual
         </h1>
         <button type="button" className="index-secondary" aria-expanded={showPrintPreview} aria-controls="actuals-print-preview" onClick={() => setShowPrintPreview(value => !value)}>{showPrintPreview ? 'Back to actuals' : 'Show print preview'}</button>
-        <button type="button" className="index-primary" disabled={saves.pending > 0 || !!saves.error || !!receiptRefreshError || (isAdminRole && contractLoading) || scope.issues.length > 0} onClick={() => { if (saves.queue.getSnapshot().pending === 0 && !saves.queue.getSnapshot().error) window.print() }}>Print / Save PDF</button>
+        <button type="button" className="index-primary" disabled={!!timeError || saves.pending > 0 || !!saves.error || !!receiptRefreshError || (isAdminRole && contractLoading) || scope.issues.length > 0} onClick={() => { if (saves.queue.getSnapshot().pending === 0 && !saves.queue.getSnapshot().error) window.print() }}>Print / Save PDF</button>
       </div>
       {(saves.pending > 0 || saves.error) && <p className="text-sm text-slate-500">Printing is available once your changes are saved.</p>}
+      {timeError && <p role="alert">Showing the last available hours. Retrying automatically. {timeError}</p>}
       </div>
 
       <div className={showPrintPreview ? 'hidden' : 'space-y-5 print:hidden'}>
 
       <p className="text-sm text-slate-500">
-        Materials and other expenses come from receipts below. Enter shop and install hours;
-        labor and overhead costs calculate automatically.
+        Expenses come from receipts. Shop and install hours come from team time unless you enter a manual total.
         {isAdminRole && <><br />{contractLoading ? 'Loading contract revenue…' : revenue?.note}{bid.status === 'won' && revenue?.source !== 'accepted' && <>{' '}<Link to={`/bids/${bid.id}#awarded-contract`} className="underline">Review awarded contract</Link></>}{bid.status === 'won' && ' Estimated costs use accepted production scope at current library rates.'}</>}
       </p>
 
@@ -269,9 +289,12 @@ export default function Actuals() {
       <section className="rounded-lg border border-slate-300 bg-white p-4">
         <h2 className="mb-3 text-sm font-semibold">Hours worked</h2>
         <div className="grid gap-3 sm:grid-cols-2">
-          <HoursField label="Shop hours" estimated={cb.shopHours} actual={a.shop_hours} onSave={v => void save({ shop_hours: v })} />
-          <HoursField label="Install hours" estimated={pricing.installHours} actual={a.install_hours} onSave={v => void save({ install_hours: v })} />
+          <HoursField label="Shop hours" estimated={cb.shopHours} manual={actuals.shop_hours} logged={logged.shop} disabled={!!timeError} onSave={v => void save({ shop_hours: v })} />
+          <HoursField label="Install hours" estimated={pricing.installHours} manual={actuals.install_hours} logged={logged.field} disabled={!!timeError} onSave={v => void save({ install_hours: v })} />
         </div>
+        {(logged.site_visit != null || logged.punch_list != null) && (
+          <p className="mt-3 text-xs text-slate-500">Separate time excluded from automatic costs · Site visits {logged.site_visit ?? 0} hrs · Punch list {logged.punch_list ?? 0} hrs</p>
+        )}
         <p className="mt-3 text-xs text-slate-500">{rates ? `Each recorded hour includes ${fmtMoney(rates.labor)} labor and ${fmtMoney(rates.overhead)} overhead.` : `Each recorded hour uses ${fmtMoney(shopRate)} for labor and overhead. Set their split in Settings → Overhead.`}</p>
       </section>
 
@@ -420,7 +443,7 @@ function ReceiptsSection({
         amount: first && amount !== '' ? Number(amount) : null,
         category,
         note: first && note.trim() ? note.trim() : null,
-        receipt_date: new Date().toISOString().slice(0, 10),
+        receipt_date: toDay(new Date()),
         uploaded_by: userEmail,
       })
       if (error) onError(error.message)
@@ -578,24 +601,41 @@ function ReceiptsSection({
   )
 }
 
-function HoursField({ label, estimated, actual, onSave }: {
-  label: string; estimated: number; actual: number | null; onSave: (value: number | null) => void
+function HoursField({ label, estimated, manual, logged, disabled, onSave }: {
+  label: string; estimated: number; manual: number | null; logged: number | null; disabled: boolean; onSave: (value: number | null) => void
 }) {
-  const [draft, setDraft] = useState(actual == null ? '' : String(actual))
-  useEffect(() => setDraft(actual == null ? '' : String(actual)), [actual])
-  return <label className="block text-sm">
+  const actual = manual ?? logged
+  const [confirmReset, setConfirmReset] = useState(false)
+  // Keep unsaved input intact when a new total arrives in the background.
+  const [draft, setDraft] = useState<string | null>(null)
+
+  return <div className="text-sm">
+    <label className="block">
     <span className="font-medium">{label}</span>
-    <input type="number" step="any" min="0" value={draft} placeholder="Not recorded"
+    <input type="number" step="any" min="0" value={draft ?? actual ?? ''} disabled={disabled && draft == null} placeholder="Not recorded"
       onChange={event => setDraft(event.target.value)}
       onBlur={event => {
-        if (!event.currentTarget.reportValidity()) return
-        const value = draft === '' ? null : Number(draft)
-        if (value !== actual) onSave(value)
+        if (draft == null || !event.currentTarget.reportValidity()) return
+        setDraft(null)
+        if (draft === '') {
+          if (manual != null) setConfirmReset(true)
+        } else if (Number(draft) !== actual) onSave(Number(draft))
       }}
       onKeyDown={event => event.key === 'Enter' && event.currentTarget.blur()}
       className="input mt-1" />
-    <span className="mt-1 block text-xs text-slate-500">Estimated: {estimated.toFixed(1)} hrs</span>
-  </label>
+    </label>
+    <p className="mt-1 text-xs text-slate-500">Estimated {estimated.toFixed(1)} hrs · {manual == null ? 'Automatic' : 'Manual'}</p>
+    {manual != null && <>
+      <p className="my-2 text-xs">
+        {logged == null ? 'No time logged' : <>Logged {logged} hrs{logged !== manual && <strong> · {logged > manual ? '+' : ''}{Number((logged - manual).toFixed(10))} hrs vs manual</strong>}</>}
+      </p>
+      <button type="button" disabled={disabled} className="index-secondary" onClick={() => setConfirmReset(true)}>Use logged hours</button>
+    </>}
+    {confirmReset && <ConfirmDialog title={`Use logged ${label.toLowerCase()}?`}
+      message={`Replace the manual total of ${manual} hrs with ${logged == null ? 'an empty field until time is logged' : logged + ' logged hrs'}? Future time corrections will be included automatically.`}
+      confirmLabel="Use logged hours" onCancel={() => setConfirmReset(false)}
+      onConfirm={() => { setConfirmReset(false); onSave(null) }} />}
+  </div>
 }
 
 function Row({
@@ -612,7 +652,7 @@ function Row({
   onSave?: (v: number | null) => void
 }) {
   const [draft, setDraft] = useState(actual == null ? '' : String(actual))
-  useEffect(() => setDraft(actual == null ? '' : String(actual)), [actual])
+
   const fmt = (v: number) => (money ? fmtMoney(v) : `${Math.round(v * 10) / 10} hrs`)
   const diff = actual == null ? null : (actualMoney ?? actual) - (estMoney ?? est)
 

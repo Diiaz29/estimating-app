@@ -1,3 +1,4 @@
+import { missingShopWorkers } from '../lib/jobReporting'
 import { timeWeek } from '../lib/timeWeek'
 import { toDay } from '../lib/schedule'
 import LoadError from '../components/LoadError'
@@ -78,7 +79,7 @@ function PersonalTimeClock() {
   const [allBids, setAllBids] = useState<Pick<Bid, 'id' | 'job_number' | 'name'>[]>([])
   const [mine, setMine] = useState<TimeEntry[]>([])
   const [jobId, setJobId] = useState('')
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [date, setDate] = useState(() => toDay(new Date()))
   const [hours, setHours] = useState('')
   const [note, setNote] = useState('')
   const [kind, setKind] = useState<TimeCategory>('shop')
@@ -245,6 +246,9 @@ function PersonalTimeClock() {
   if (loading) return <p role="status">Loading time entries…</p>
 
   // filters: empty picks mean "all"
+  const week = repFrom ? timeWeek(repFrom) : null
+  const missingWorkers = canManageTimeEntries && week?.start === repFrom && week.end === repTo && !pickedJobs.length && !pickedWorkers.length
+    ? missingShopWorkers(shopWorkers, report) : []
   const allWorkers = [...new Set(report.map(personName))].sort()
   const allJobIds = [...new Set(report.map((t) => t.bid_id))]
   const filtered = report.filter(
@@ -517,6 +521,10 @@ function PersonalTimeClock() {
           {reportLoading && <p role="status" className="p-4">Loading time report…</p>}
           {!showReportPreview && !reportError && !reportLoading && (
             <div className="print:hidden">
+              {missingWorkers.length > 0 && <details className="px-4 py-2 text-sm">
+                <summary className="cursor-pointer font-semibold">Shop workers with no logged time this week ({missingWorkers.length})</summary>
+                <p className="mt-1">{missingWorkers.join(' · ')}</p>
+              </details>}
               <div className="construction-time-report-caption">
                 <span>{filtered.length} {filtered.length === 1 ? 'entry' : 'entries'}</span>
                 <span>{grandTotal.toFixed(1)} hrs total</span>

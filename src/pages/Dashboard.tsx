@@ -1,5 +1,6 @@
 import { useWonJobContracts } from '../lib/useWonJobContracts'
-import { jobContractTotal } from '../lib/jobContractValues'
+import { jobSummary } from '../lib/jobReporting'
+import ContractSummary from '../components/ContractSummary'
 import { loadBidArchives } from '../lib/bidArchives'
 import UiIcon from '../components/UiIcon'
 import { useEffect, useState } from 'react'
@@ -86,9 +87,7 @@ export default function Dashboard() {
   const jobs = bids
     .filter((b) => b.status === 'won' && !b.completed_at)
     .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
-  const activeContractTotal = jobContractTotal(jobs.map(jobValue))
-  const unconfirmedJobs = jobs.filter(b => !contracts.has(b.id)).length
-  const unavailableJobs = jobs.filter(b => jobValue(b) == null).length
+  const summary = jobSummary(jobs, contracts, jobValue)
 
   // "won through" GC first; otherwise the first one attached; +N when bidding to several
   const gcLabel = (bidId: string) => {
@@ -198,7 +197,11 @@ export default function Dashboard() {
         <section className="zaid-job-index">
           <div className="mb-2 flex items-baseline">
             <SectionTitle>Jobs</SectionTitle>
-            {seesMoney && <div className="ml-3 text-sm"><strong>{contractLoading ? 'Loading…' : contractError ? '—' : fmtMoney(activeContractTotal)}</strong><small className="block font-normal text-slate-500">Active contract value{!contractLoading && !contractError && (unconfirmedJobs || unavailableJobs) ? ` · ${[unconfirmedJobs ? `${unconfirmedJobs} unconfirmed` : '', unavailableJobs ? `${unavailableJobs} unavailable` : ''].filter(Boolean).join(' · ')}` : ''}</small></div>}
+            {seesMoney && <div className="ml-3 flex flex-col text-sm">
+              <ContractSummary summary={summary} loading={contractLoading} error={contractError} />
+              {!contractLoading && !contractError && summary.unconfirmedCount > 0 &&
+                <Link className="text-xs underline underline-offset-2" to="/jobs?view=unconfirmed">{summary.unconfirmedCount} unconfirmed</Link>}
+            </div>}
             <Link to="/jobs" className="ml-auto text-xs text-slate-500 underline hover:text-slate-900">
               All jobs <UiIcon name="right" />
             </Link>

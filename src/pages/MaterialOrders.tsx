@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { orderNote, orderTag } from '../lib/orderCoverage'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { supabase } from '../lib/supabase'
 import { errorMessage } from '../lib/loadResults'
@@ -36,8 +37,9 @@ function Orders({ stockRequest, clearStockRequest }: { stockRequest: RequestInpu
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [search, setSearch] = useState('')
-  const [jobFilter, setJobFilter] = useState('all')
-  const [statusFilter, setStatusFilter] = useState<OrderStatus | 'all'>('requested')
+  const [params] = useSearchParams()
+  const [jobFilter, setJobFilter] = useState(params.get('job') || 'all')
+  const [statusFilter, setStatusFilter] = useState<OrderStatus | 'all'>(params.has('job') ? 'all' : 'requested')
   const [editing, setEditing] = useState<MaterialRequest | 'new' | null>(stockRequest ? 'new' : null)
 
   const load = useCallback(async () => {
@@ -62,10 +64,10 @@ function Orders({ stockRequest, clearStockRequest }: { stockRequest: RequestInpu
     return p ? [p.first_name, p.last_name].filter(Boolean).join(' ') || p.email : 'Former team member'
   }
   const visibleRows = canSchedule ? rows : rows.filter(row => row.requested_by === userId)
-  const filtered = visibleRows.filter(row => (statusFilter === 'all' || row.status === statusFilter)
-    && (jobFilter === 'all' || (row.bid_id ?? 'shop') === jobFilter)
-    && `${row.title} ${row.notes} ${destination(row)} ${personName(row.requested_by)}`.toLowerCase().includes(search.trim().toLowerCase()))
-  const filterJobs = jobs.filter(job => visibleRows.some(row => row.bid_id === job.id))
+  const matching = visibleRows.filter(row => (jobFilter === 'all' || (row.bid_id ?? 'shop') === jobFilter)
+    && `${row.title} ${orderNote(row.notes)} ${destination(row)} ${personName(row.requested_by)}`.toLowerCase().includes(search.trim().toLowerCase()))
+  const filtered = matching.filter(row => statusFilter === 'all' || row.status === statusFilter)
+  const filterJobs = jobs.filter(job => job.id === jobFilter || visibleRows.some(row => row.bid_id === job.id))
   return <div className="material-orders project-index">
     <div className="material-orders-heading">
       <p>{canSchedule ? 'Requests for the shop and your jobs, from order to delivery.' : 'Request materials for a job or the shop and track your requests here.'}</p>
@@ -77,7 +79,7 @@ function Orders({ stockRequest, clearStockRequest }: { stockRequest: RequestInpu
     <section className="material-orders-register construction-register" aria-label="Material requests">
       <div className="project-index-tools">
       <div className="index-tabs material-orders-tabs" aria-label="Order status">
-        {(Object.entries(ORDER_STATUSES) as [OrderStatus, string][]).map(([status, label]) => <button key={status} aria-pressed={statusFilter === status} onClick={() => setStatusFilter(status)}>{label} <span>{visibleRows.filter(row => row.status === status).length}</span></button>)}
+        {(Object.entries(ORDER_STATUSES) as [OrderStatus, string][]).map(([status, label]) => <button key={status} aria-pressed={statusFilter === status} onClick={() => setStatusFilter(status)}>{label} <span>{matching.filter(row => row.status === status).length}</span></button>)}
         <button aria-pressed={statusFilter === 'all'} onClick={() => setStatusFilter('all')}>All</button>
       </div>
       <div className="construction-register-filters">
@@ -91,7 +93,7 @@ function Orders({ stockRequest, clearStockRequest }: { stockRequest: RequestInpu
         <div className="construction-table-scroll"><table className="responsive-record-table construction-register-table material-orders-table">
           <thead><tr><th scope="col">Material / item</th><th scope="col">Quantity</th><th scope="col">Job / shop</th><th scope="col">Requested by</th><th scope="col">Status</th><th scope="col">Expected arrival</th>{canSchedule && <th scope="col"><span className="sr-only">Update order</span></th>}</tr></thead>
           <tbody>{filtered.map(row => <tr key={row.id}>
-            <td data-label="Material"><strong>{row.title}</strong>{row.notes && <details className="material-order-details"><summary>Details</summary><p>{row.notes}</p></details>}</td>
+            <td data-label="Material"><strong>{row.title}</strong>{orderNote(row.notes) && <details className="material-order-details"><summary>Details</summary><p>{orderNote(row.notes)}</p></details>}</td>
             <td data-label="Quantity">{row.quantity} {row.unit}</td>
             <td data-label="Job">{row.bid_id ? <Link to={`/bids/${row.bid_id}`}>{destination(row)}</Link> : 'Shop'}</td>
             <td data-label="Requested by">{personName(row.requested_by)}<small>{shortDate(row.created_at)}</small></td>
@@ -106,7 +108,7 @@ function Orders({ stockRequest, clearStockRequest }: { stockRequest: RequestInpu
       const existing = editing === 'new' ? undefined : editing
       const result = await saveMaterialRequest(userId, input, preview, existing)
       setRows(previous => existing ? previous.map(row => row.id === result.id ? result : row) : [result, ...previous])
-      setStatusFilter(result.status); setSearch(''); setJobFilter('all'); setNotice(existing ? 'Order updated.' : 'Material request added.'); setEditing(null); clearStockRequest()
+      setStatusFilter(result.status); setSearch(''); if (jobFilter !== (result.bid_id ?? 'shop')) setJobFilter('all'); setNotice(existing ? 'Order updated.' : 'Material request added.'); setEditing(null); clearStockRequest()
     }} />}
   </div>
 }
@@ -117,7 +119,8 @@ function RequestForm({ existing, initial, jobs, onClose, onSave }: { existing?: 
   const [quantity, setQuantity] = useState(String(values?.quantity ?? 1))
   const [unit, setUnit] = useState(values?.unit ?? 'each')
   const [bidId, setBidId] = useState(values ? values.bid_id ?? 'shop' : '')
-  const [notes, setNotes] = useState(values?.notes ?? '')
+  const tag = orderTag(values?.notes ?? '')
+  const [notes, setNotes] = useState(orderNote(values?.notes ?? ''))
   const [status, setStatus] = useState<OrderStatus>(existing?.status ?? 'requested')
   const [expected, setExpected] = useState(existing?.expected_on ?? '')
   const [saving, setSaving] = useState(false)
@@ -127,7 +130,7 @@ function RequestForm({ existing, initial, jobs, onClose, onSave }: { existing?: 
     if (!title.trim() || !unit.trim() || !bidId || !Number.isFinite(Number(quantity)) || Number(quantity) <= 0 || Number(quantity) > 1000000) { setError('Enter an item, a valid quantity, a unit, and a job or Shop.'); return }
     setSaving(true); setError('')
     try {
-      const input: RequestInput = { title: title.trim(), quantity: Number(quantity), unit: unit.trim(), bid_id: bidId === 'shop' ? null : bidId, notes: notes.trim() }
+      const input: RequestInput = { title: title.trim(), quantity: Number(quantity), unit: unit.trim(), bid_id: bidId === 'shop' ? null : bidId, notes: notes.trim() + (title.trim() === existing?.title && bidId === existing.bid_id ? tag : '') }
       const expectedOn = String(new FormData(e.currentTarget).get('expected_on') ?? '') || null
       await onSave(existing ? { ...input, status, expected_on: status === 'requested' ? null : expectedOn } : input)
     } catch (e) { setError(errorMessage(e)); setSaving(false) }
@@ -138,7 +141,7 @@ function RequestForm({ existing, initial, jobs, onClose, onSave }: { existing?: 
         <label>Item or material<input data-modal-autofocus className="input" required maxLength={200} value={title} onChange={e => setTitle(e.target.value)} /></label>
         <div className="material-order-form-pair"><label>Quantity<input className="input" type="number" required min="0.001" max="1000000" step="any" value={quantity} onChange={e => setQuantity(e.target.value)} /></label><label>Unit<select className="input" required value={unit} onChange={e => setUnit(e.target.value)}>{!['each', 'case', 'gal', 'ft'].includes(unit) && <option value={unit}>{unit} (current)</option>}{['each', 'case', 'gal', 'ft'].map(option => <option key={option} value={option}>{option}</option>)}</select></label></div>
         <label>For job or shop<select className="input" required value={bidId} onChange={e => setBidId(e.target.value)}><option value="" disabled>Choose a job or Shop</option><option value="shop">Shop</option>{jobs.filter(job => (job.status === 'won' && !job.completed_at) || job.id === existing?.bid_id).map(job => <option key={job.id} value={job.id}>{jobLabel(job)}</option>)}</select></label>
-        <label>Details (optional)<textarea className="input" rows={3} maxLength={4000} placeholder="Size, supplier, product link, or other details" value={notes} onChange={e => setNotes(e.target.value)} /></label>
+        <label>Details (optional)<textarea className="input" rows={3} maxLength={4000 - tag.length} placeholder="Size, supplier, product link, or other details" value={notes} onChange={e => setNotes(e.target.value)} /></label>
         {existing && <div className="material-order-form-pair"><label>Status<select className="input" value={status} onChange={e => setStatus(e.target.value as OrderStatus)}>{Object.entries(ORDER_STATUSES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><label>Expected arrival<input className="input" type="date" name="expected_on" disabled={status === 'requested'} value={status === 'requested' ? '' : expected} onInput={e => setExpected(e.currentTarget.value)} onChange={e => setExpected(e.target.value)} /></label></div>}
       </fieldset>
       {error && <p role="alert" className="material-orders-error">{error}</p>}
