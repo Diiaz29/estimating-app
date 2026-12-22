@@ -1,9 +1,11 @@
 import { useState } from 'react'
+import Modal from './Modal'
 import { Link } from 'react-router-dom'
 import type { BidReview, BidReviewNote, ReviewAction, ReviewEstimator } from '../lib/bidReview'
 import { canReviewAction, reviewStageLabel } from '../lib/bidReview'
 
-export default function BidReviewPanel({ bidId, review, history = [], assignedEstimatorId, estimators = [], admin, editor, busy, blocked, error, available, onAction, onRetry }: {
+export default function BidReviewPanel({ bidId, review, history = [], assignedEstimatorId, estimators = [], admin, editor, busy, blocked, error, available, onAction, onRetry, missingPrices = 0 }: {
+  missingPrices?: number
   bidId: string; review: BidReview | null; admin: boolean; editor: boolean; busy: boolean; blocked: boolean
   history?: BidReviewNote[]
   assignedEstimatorId?: string | null; estimators?: ReviewEstimator[]
@@ -12,6 +14,7 @@ export default function BidReviewPanel({ bidId, review, history = [], assignedEs
   const standaloneNote = review?.note && !history.some(entry => entry.review_version === review.version) ? review.note : null
   const noteCount = history.length + (standaloneNote ? 1 : 0)
   const [returning, setReturning] = useState(false)
+  const [confirmSubmit, setConfirmSubmit] = useState(false)
   const [note, setNote] = useState('')
   const [recipient, setRecipient] = useState('')
   async function run(action: ReviewAction) {
@@ -21,7 +24,16 @@ export default function BidReviewPanel({ bidId, review, history = [], assignedEs
   return <section className="bid-review-panel print:hidden" aria-label="Bid review">
     <div className="review-panel-summary"><strong>{review ? reviewStageLabel[review.stage] : 'Working — not submitted for review'}</strong><p>{review?.stage === 'ready' ? 'An internal review copy is waiting for an admin to review.' : review?.stage === 'approved' ? 'Review is complete. An admin must sign the approved proposal.' : review?.stage === 'signed' ? 'The approved revision has been signed.' : admin && review?.stage === 'changes_requested' ? 'Review the submitted estimate and send feedback below.' : 'Save your work, then submit for internal review. This does not create a client revision.'}</p>{review?.revision_id && <Link to={`/bids/${bidId}/revisions/${review.revision_id}`} className="review-revision-link">View submitted estimate</Link>}</div>
     <div className="review-panel-actions">
-      {canReviewAction('submit', review?.stage ?? null, admin, editor) && <button className="index-primary" disabled={!available || busy || blocked} onClick={() => void run('submit')}>{busy ? 'Submitting…' : review ? 'Resubmit for review' : 'Submit for review'}</button>}
+      {canReviewAction('submit', review?.stage ?? null, admin, editor) && <>
+        <button className="index-primary" disabled={!available || busy || blocked} onClick={() => missingPrices ? setConfirmSubmit(true) : void run('submit')}>{busy ? 'Submitting…' : review ? 'Resubmit for review' : 'Submit for review'}</button>
+        {confirmSubmit && <Modal title="Submit with missing pricing?" onClose={() => setConfirmSubmit(false)}
+          description={`${missingPrices} pricing ${missingPrices === 1 ? 'issue remains' : 'issues remain'}. Missing amounts can make this estimate too low. Check the pricing warnings or continue with an incomplete estimate for internal review.`}>
+          <div className="app-modal-actions">
+            <button type="button" data-modal-autofocus className="index-secondary" onClick={() => setConfirmSubmit(false)}>Cancel</button>
+            <button type="button" className="index-primary" disabled={!available || busy || blocked} onClick={() => { setConfirmSubmit(false); void run('submit') }}>{review ? 'Resubmit anyway' : 'Submit anyway'}</button>
+          </div>
+        </Modal>}
+      </>}
       {canReviewAction('approve', review?.stage ?? null, admin, editor) && <button className="index-primary" disabled={busy || blocked} onClick={() => void run('approve')}>Approve for signature</button>}
       {admin && review?.stage === 'approved' && <Link className="index-primary" to={`/bids/${bidId}/proposal`}>Open proposal to sign</Link>}
       {canReviewAction('return', review?.stage ?? null, admin, editor) && <button className="index-secondary" disabled={busy || blocked} onClick={() => { if (!returning) setRecipient(estimators.some(p => p.id === assignedEstimatorId) ? (assignedEstimatorId ?? '') : ''); setReturning(!returning) }}>Return for changes</button>}

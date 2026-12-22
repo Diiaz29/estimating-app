@@ -1,0 +1,27 @@
+@media screen {
+  .zaid-app .zaid-estimate > details.estimate-warnings {
+    padding: 0;
+    background: var(--z-paper);
+    color: var(--z-ink);
+    border: 1px solid var(--z-line);
+    border-left: 3px solid #b88334;
+    border-radius: 6px;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+  .estimate-warnings summary { cursor: pointer; padding: 12px 16px; font-weight: 600; }
+  .estimate-warnings summary span { display: inline-block; font-size: 12px; margin-left: 10px; padding: 2px 7px; background: var(--z-soft); border-radius: 4px; }
+  .estimate-warnings section { padding: 16px; border-top: 1px solid var(--z-line); }
+  .estimate-warnings .warning-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  .estimate-warnings h3 { font-weight: 600; font-size: 15px; }
+  .estimate-warnings p { font-size: 13px; color: var(--z-muted); margin: 4px 0 12px; }
+  .estimate-warnings li { padding-top: 10px; border-top: 1px solid var(--z-line); }
+  .estimate-warnings li + li { margin-top: 8px; }
+  .estimate-warnings .warning-locations { display: flex; flex-wrap: wrap; gap: 2px 16px; }
+  .zaid-app .estimate-warnings .warning-locations button {
+    font-size: 13px; padding: 6px 0; text-align: left; text-decoration: underline; text-underline-offset: 3px;
+    white-space: normal; color: var(--z-accent);
+  }
+  .zaid-app .estimate-warnings .index-secondary { min-height: 32px; padding: 5px 10px; font-size: 13px; }
+  .estimate-items-table tr[data-warning-jump] { outline: 2px solid #b88334; outline-offset: -2px; }
+}

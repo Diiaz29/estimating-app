@@ -1,4 +1,5 @@
 import { productionScope } from './productionScope'
+import { groupPricingWarnings } from './pricingWarnings'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildContext, priceBid, priceChangeOrder, priceChangeOrderDetails, changeOrderAddedCostsTotal, changeOrderAdderSelection, baseAdderSelection, priceLine, resolveMaterialId } from './pricing'
 import { actualsLaborCosts } from './actuals'
@@ -140,6 +141,45 @@ function ctxWith(opts: {
     opts.shopRateOverride,
   )
 }
+
+describe('Estimate pricing warning navigation', () => {
+  it('keeps every occurrence of a missing finish across ordinary and change-order rooms', () => {
+    const areas = [makeArea(), makeArea({ id: 'second', name: 'Lobby', sheet_ref: '2/A5.2', change_order_id: 'co-2', is_alternate: true })]
+    const lines = new Map([
+      ['area-1', [assemblyLine(), assemblyLine({ id: 'line-2' })]],
+      ['second', [assemblyLine({ id: 'line-3', area_id: 'second' })]],
+    ])
+    const priced = priceBid(makeBid(), areas, lines, ctxWith({ finishes: [], materials: [{ ...MELAMINE, cost_updated_at: STALE }] }))
+    const groups = groupPricingWarnings(priced.warnings)
+    expect(groups.missing).toHaveLength(1)
+    expect(groups.stale).toHaveLength(1)
+    expect([...groups.missing[0].locations.keys()]).toEqual(['line-1', 'line-2', 'line-3'])
+    expect(groups.missing[0].locations.get('line-2')).toMatchObject({ position: 2, item: 'Base Cabinet' })
+    expect(groups.missing[0].locations.get('line-3')).toMatchObject({ areaName: 'Lobby', sheetRef: '2/A5.2', changeOrderId: 'co-2' })
+    expect(groups.stale[0].locations.size).toBe(3)
+  })
+
+  it('separates identically named library records and never treats an old price as missing', () => {
+    const groups = groupPricingWarnings(['a', 'a', 'b'].map(id => ({
+      kind: 'stale', message: 'White laminate', ref: { table: 'finishes', id },
+    })))
+    expect(groups.stale.map(issue => issue.ref?.id)).toEqual(['a', 'b'])
+    expect(groups.missing).toEqual([])
+  })
+
+  it('flags missing assemblies, manual prices and quotes, preserving explicit zero', () => {
+    const lines = [
+      assemblyLine({ assembly_id: null }),
+      assemblyLine({ id: 'line-2', kind: 'manual', name: 'Hardware', assembly_id: null }),
+      assemblyLine({ id: 'line-3', kind: 'sub', name: 'Granite', assembly_id: null }),
+      assemblyLine({ id: 'line-4', kind: 'sub', name: 'Free sample', assembly_id: null, unit_price: 0 }),
+    ]
+    const priced = priceBid(makeBid(), [makeArea()], new Map([['area-1', lines]]), ctxWith())
+    const groups = groupPricingWarnings(priced.warnings)
+    expect(groups.missing.flatMap(issue => [...issue.locations.keys()])).toEqual(['line-1', 'line-2', 'line-3'])
+    expect(groups.stale).toEqual([])
+  })
+})
 
 // Hand-computed reference for ONE base cabinet with the fixture above:
 //   material cost = 0.5×40 (melamine) + 6×2 (laminate) = 20 + 12 = 32

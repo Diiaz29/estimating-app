@@ -1,3 +1,5 @@
+import { MarkProposalSent } from '../components/FollowUps'
+import { useProjectNavigation } from '../components/ProjectNavigation'
 import { useProjectRevenue } from '../lib/useProjectRevenue'
 import { canReviewEstimate } from '../lib/bidReview'
 import { proposalFinishes } from '../lib/proposalFinishes'
@@ -125,6 +127,7 @@ const isDelivery = (a: { key?: string; label: string }) =>
 
 export default function Proposal() {
   const { id } = useParams<{ id: string }>()
+  const { setProjectStatus } = useProjectNavigation()
   const [bid, setBid] = useState<Bid | null>(null)
   const [areas, setAreas] = useState<Area[]>([])
   const [lines, setLines] = useState<LineItem[]>([])
@@ -564,6 +567,14 @@ export default function Proposal() {
             </button>
           )
         )}
+        {canEdit && !review.busy && !review.error && reviewedSignature && lockedRev?.rev_number != null
+          && bid.id === id && ['received', 'working', 'sent'].includes(bid.status) && !bid.completed_at &&
+          <MarkProposalSent key={lockedRev.id} bid={bid} revision={{ id: lockedRev.id, number: lockedRev.rev_number, signedAt: reviewedSignature.signed_at }}
+            defaultDays={Number(settings.find(s => s.key === 'followup_days')?.value ?? 7)}
+            onSent={sentAt => {
+              setBid(current => current?.id === bid.id ? { ...current, status: 'sent', sent_at: sentAt } : current)
+              setProjectStatus(bid.id, 'sent')
+            }} />}
         <button
           onClick={() => void printProposal()}
           className={`rounded-md bg-slate-900 px-4 py-1.5 text-sm font-semibold text-white hover:bg-slate-700 ${signer?.signature_data ? '' : 'ml-auto'}`}
