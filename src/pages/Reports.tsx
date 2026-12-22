@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
+import Profitability from '../components/Profitability'
+import '../planning.css'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import type { Bid, Customer } from '../lib/types'
@@ -16,6 +18,24 @@ interface BidCustomerRow {
 }
 
 export default function Reports() {
+  const { isAdmin } = useAuth()
+  const [search, setSearch] = useSearchParams()
+  const showProfit = search.get('view') === 'profitability'
+  if (!isAdmin) {
+    return (
+      <p className="rounded-lg border-2 border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
+        Admins only.
+      </p>
+    )
+  }
+  const tabs = <nav className="index-tabs analysis-tabs print:hidden" aria-label="Reports">
+    <button aria-pressed={!showProfit} onClick={() => setSearch({})}>Bid results</button>
+    <button aria-pressed={showProfit} onClick={() => setSearch({ view: 'profitability' })}>Profitability</button>
+  </nav>
+  return <>{tabs}{showProfit ? <Profitability /> : <BidResults />}</>
+}
+
+function BidResults() {
   const { isAdmin } = useAuth()
   const [bids, setBids] = useState<Bid[] | null>(null)
   const [customers, setCustomers] = useState<Customer[]>([])
@@ -70,13 +90,6 @@ export default function Reports() {
     return rows.filter((r) => r.total > 0).sort((a, b) => b.confirmedValue - a.confirmedValue)
   }, [bids, customers, links, bidValue, contracts, contractLoading, winners])
 
-  if (!isAdmin) {
-    return (
-      <p className="rounded-lg border-2 border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
-        Admins only.
-      </p>
-    )
-  }
   if (error || contractError)
     return <LoadError subject="report data" error={error || contractError!} retry={() => setReload(n => n + 1)} />
   if (!bids || contractLoading) return <p className="text-sm text-slate-500">Loading…</p>

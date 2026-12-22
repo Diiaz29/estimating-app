@@ -566,6 +566,10 @@ export default function Estimate() {
         area_finish_overrides: areaFinishOverrides.map(({ finish: _finish, ...fields }) => fields),
         has_change_orders: changeOrders.length > 0,
         adders: pricing.adders,
+        // Internal history only. Preserve costs at submission even if library rates change.
+        costBreakdown: pricing.costBreakdown,
+        installLaborCost: pricing.installLaborCost,
+        installHours: pricing.installHours,
         totals: {
           cabinetTotal: pricing.cabinetTotal,
           addersTotal: pricing.addersTotal,
