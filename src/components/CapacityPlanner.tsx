@@ -4,7 +4,7 @@ import type { Bid } from '../lib/types'
 import type { CalendarEvent } from '../lib/calendar'
 import { capacityPlan, loadCapacity, type CapacityData, type CapacityWeek, type CrewHours } from '../lib/capacity'
 import {
-  peakDays, readAvailability, testSchedule, workloadLevel, type Availability, type Scenario,
+  peakDays, readAvailability, testSchedule, workloadLevel, type Scenario,
 } from '../lib/crewAvailability'
 import { errorMessage } from '../lib/loadResults'
 import { useSharedCrew } from '../lib/useSharedCrew'
@@ -38,33 +38,76 @@ function offset(day:string, days:number) {
   date.setDate(date.getDate() + days)
   return toDay(date)
 }
-function HoursEditor({ week, close, save }: {week: CapacityWeek; close: () => void; save:(hours:Partial<CrewHours>) => void}) {
+function HoursEditor({ week, version, crewVersion, userId, close, save }: {
+  week: CapacityWeek; version: number; crewVersion: number; userId: string
+  close: () => void
+  save: (day: string, hours: Partial<CrewHours>, version: number) => Promise<void>
+}) {
+  const [base, setBase] = useState({ week, version, crewVersion })
   const [draft, setDraft] = useState<Partial<Record<keyof CrewHours, string>>>({})
-  return <Modal title="Adjust available hours" onClose={close}>
-    <form className="plan-form" onSubmit={e => {
-      e.preventDefault()
-      const changed = { ...week.adjustments }
-      for (const field of phases) {
-        if (draft[field] === undefined) continue
-        const n = Number(draft[field])
-        if (!Number.isFinite(n) || n < 0 || !draft[field]) return
-        if (n !== week.regular[field]) changed[field] = n
-        else delete changed[field]
-      }
-      save(changed)
-    }}>
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const stale = version !== base.version || crewVersion !== base.crewVersion
+  // Never publish a previously private adjustment without an explicit save.
+  const [previous] = useState(() => {
+    if (version) return
+    try { return readAvailability(localStorage.getItem('spoton:capacity-hours:' + userId))[week.start] }
+    catch { return }
+  })
+
+  const hours = { ...base.week.adjustments }
+  for (const field of phases) {
+    if (draft[field] === undefined) continue
+    const value = Number(draft[field])
+    if (value === base.week.regular[field]) delete hours[field]
+    else hours[field] = value
+  }
+  const changed = phases.some(field => hours[field] !== base.week.adjustments?.[field])
+
+  async function submit() {
+    if (busy || stale || !changed) return
+    setBusy(true)
+    setError('')
+    try {
+      await save(week.start, hours, base.version)
+      close()
+    } catch (err) {
+      setError(errorMessage(err))
+      setBusy(false)
+    }
+  }
+
+  function fill(values: Partial<CrewHours>) {
+    setDraft({ shop: String(values.shop ?? week.regular.shop), install: String(values.install ?? week.regular.install) })
+  }
+
+  return <Modal title="Adjust available hours" onClose={() => { if (!busy) close() }}>
+    <form className="plan-form" onSubmit={e => { e.preventDefault(); void submit() }}>
       <div><strong>{dateRange(week.start, week.end)}</strong>
-        <p>Enter the total hours available across each crew for this week. Use zero for a closure.</p>
+        <p>Set each crew’s total hours for this week only. Enter zero for a closure.</p>
       </div>
+      {previous && !version && <button type="button" className="plan-link" disabled={busy || stale}
+        onClick={() => fill(previous)}>Use my previous hours from this browser</button>}
       <div className="plan-fields">{phases.map(field => <label key={field}>{phaseLabel[field]} hours
-        <input type="number" min="0" step="0.01" required inputMode="decimal" value={draft[field] ?? String(week.available[field])}
+        <input type="number" min="0" step="0.01" required inputMode="decimal" disabled={busy}
+          value={draft[field] ?? String(base.week.available[field])}
           onChange={e => setDraft({ ...draft, [field]: e.target.value })} />
-        <small>Regular · {hr(week.regular[field])}</small>
+        <small>Regular · {hr(base.week.regular[field])}</small>
       </label>)}</div>
-      <p>This weekly adjustment is only for you in this browser. To change the regular week for everyone, use Crew settings.</p>
-      <div className="plan-actions"><button type="button" className="plan-link" onClick={() => save({})}>Use regular hours</button>
-        <button type="button" className="index-secondary" onClick={close}>Cancel</button>
-        <button type="submit" className="index-primary">Save hours</button></div>
+      <p>Everyone will see these hours. Regular crew settings and job dates stay the same.</p>
+      {stale && !busy ? <div className="save-feedback save-failed" role="alert">
+        <p>Weekly hours or crew settings changed while you were editing.</p>
+        <button type="button" className="index-secondary" onClick={() => {
+          setBase({ week, version, crewVersion })
+          setDraft({})
+          setError('')
+        }}>Load latest hours</button>
+      </div> : error && <p role="alert" className="plan-negative">{error}</p>}
+      <div className="plan-actions">
+        <button type="button" className="plan-link" disabled={busy || stale} onClick={() => fill({})}>Use regular hours</button>
+        <button type="button" className="index-secondary" disabled={busy} onClick={close}>Cancel</button>
+        <button type="submit" className="index-primary" disabled={busy || stale || !changed}>{busy ? 'Saving…' : 'Save for everyone'}</button>
+      </div>
     </form>
   </Modal>
 }
@@ -120,7 +163,7 @@ function Meter({ week, phase }: {week: CapacityWeek; phase:keyof CrewHours}) {
 }
 
 function WeekRow({ week, current, edit, colorFor, scenarioId, openCalendar }: {
-  week: CapacityWeek; current: boolean; edit:() => void; colorFor:Props['colorFor']; scenarioId?:string; openCalendar:Props['onCalendar']
+  week: CapacityWeek; current: boolean; edit?:() => void; colorFor:Props['colorFor']; scenarioId?:string; openCalendar:Props['onCalendar']
 }) {
   const [expanded, toggle] = useState(false)
   const levels = phases.map(p => workloadLevel(week.planned[p], week.available[p]))
@@ -142,7 +185,7 @@ function WeekRow({ week, current, edit, colorFor, scenarioId, openCalendar }: {
         <span className="capacity-status"><span className={'plan-tag ' + tag}>{status}</span>
           {peaks.length > 0 && <small>{peaks.length} {peaks.length === 1 ? 'day' : 'days'} above normal</small>}</span>
       </button>
-      <button className="capacity-edit" title="Adjust available hours" aria-label={'Adjust hours for ' + longDate(week.start)} onClick={edit}><UiIcon name="pen" /></button>
+      <button className="capacity-edit" title="Adjust available hours" disabled={!edit} aria-label={'Adjust hours for ' + longDate(week.start)} onClick={edit}><UiIcon name="pen" /></button>
     </div>
     {expanded && <div className="capacity-breakdown">
       <div className="capacity-days">{week.days.map(d => <div key={d.day} className={peaks.includes(d) ? 'high' : ''}>
@@ -172,27 +215,15 @@ const filters = { unscheduled:'Missing dates', overdue:'Past dates', conflict:'C
 type IssueFilter = keyof typeof filters
 
 export default function CapacityPlanner({ jobs, events, userId, colorFor, onCalendar }: Props) {
-  const shared = useSharedCrew()
-  const crew = shared.crew?.settings
-  const [showCrew, setShowCrew] = useState(false)
-  const storageKey = 'spoton:capacity-hours:' + userId
-  const [overrides, setOverrides] = useState<Availability>(() => {
-    try { return readAvailability(localStorage.getItem(storageKey)) } catch { return {} }
-  })
-  useEffect(() => {
-    function syncPreferences(event: StorageEvent) {
-      if (event.key === storageKey) setOverrides(readAvailability(event.newValue))
-    }
-    window.addEventListener('storage', syncPreferences)
-    return () => window.removeEventListener('storage', syncPreferences)
-  }, [storageKey])
-
   const [today] = useState(() => toDay(new Date()))
   const thisWeek = timeWeek(today).start
   const [start, setStart] = useState(() => timeWeek(today, -2).start)
+  const shared = useSharedCrew(start, count)
+  const crew = shared.crew?.settings
+  const weekly = shared.weeks
+  const [showCrew, setShowCrew] = useState(false)
   const [data, setData] = useState<CapacityData | null>(null)
   const [error, setError] = useState('')
-  const [storageError, setStorageError] = useState(false)
   const [reload, retry] = useState(0)
   const [editing, edit] = useState<string | null>(null)
   const [testing, test] = useState<Scenario | null>(null)
@@ -207,17 +238,18 @@ export default function CapacityPlanner({ jobs, events, userId, colorFor, onCale
     return () => { cancelled = true }
   }, [jobs, reload])
 
-  const plan = useMemo(() => data && crew
-    ? capacityPlan(data, scenario ? testSchedule(events, scenario) : events, start, count, overrides, today, crew)
-    : null, [data, events, start, overrides, scenario, today, crew])
+  const plan = useMemo(() => data && crew && weekly
+    ? capacityPlan(data, scenario ? testSchedule(events, scenario) : events, weekly.start, count, weekly.overrides, today, crew)
+    : null, [data, events, weekly, scenario, today, crew])
   if (error) return <LoadError subject="shop capacity" error={error} retry={() => { setError(''); retry(n => n + 1) }} />
-  if (!shared.crew && shared.error) return <LoadError subject="shared crew settings" error={shared.error} retry={shared.refresh} />
-  if (!data || !plan || !shared.crew || !crew) return <p role="status">Loading scheduled hours…</p>
+  if ((!shared.crew || !weekly) && shared.error) return <LoadError subject="shared crew settings and weekly hours" error={shared.error} retry={shared.refresh} />
+  if (!data || !plan || !shared.crew || !crew || !weekly) return <p role="status">Loading scheduled hours…</p>
 
+  const switching = weekly.start !== start
   const { weeks, issues, plannedWeeks } = plan
   const editingWeek = weeks.find(w => w.start === editing)
   const inWindow = weeks.some(w => w.jobs.length)
-  const nearest = plannedWeeks.find(d => d >= start) ?? plannedWeeks.at(-1)
+  const nearest = plannedWeeks.find(d => d >= weekly.start) ?? plannedWeeks.at(-1)
   const scenarioJob = data.jobs.find(j => j.id === scenario?.id)
   const issueJobs = (kind: IssueFilter | 'all') => new Set(issues.filter(i => kind === 'all' || kind === i.kind).map(i => i.job.id))
   const shown = issueJobs(filter)
@@ -226,16 +258,6 @@ export default function CapacityPlanner({ jobs, events, userId, colorFor, onCale
     const ready = offset(thisWeek, 12)
     test(scenario && (!id || id === scenario.id) ? scenario : { id, ready, install: offset(ready, 7) })
   }
-  function save(hours: Partial<CrewHours>) {
-    if (!editing) return
-    const next = { ...overrides }
-    if (Object.keys(hours).length) next[editing] = hours
-    else delete next[editing]
-    setOverrides(next)
-    try { localStorage.setItem(storageKey, JSON.stringify(next)); setStorageError(false) }
-    catch { setStorageError(true) }
-    edit(null)
-  }
 
   return <div className="plan-page capacity-page">
     <div className="plan-title">
@@ -243,15 +265,15 @@ export default function CapacityPlanner({ jobs, events, userId, colorFor, onCale
         <p>{data.jobs.length} active {data.jobs.length === 1 ? 'job' : 'jobs'} · {crew.shop} shop · {crew.install} install · {crew.hours} h × {crew.days.length} {crew.days.length === 1 ? 'day' : 'days'}</p>
       </div>
       <div className="plan-actions">
-        <button type="button" className="index-secondary" aria-haspopup="dialog" onClick={() => { void shared.refresh(); setShowCrew(true) }}><UiIcon name="settings" />Crew settings</button>
+        <button type="button" className="index-secondary" aria-haspopup="dialog" disabled={switching} onClick={() => { void shared.refresh(); setShowCrew(true) }}><UiIcon name="settings" />Crew settings</button>
         <button className="index-primary" onClick={() => tryJob()} disabled={!data.jobs.length}><UiIcon name="calendar" />Try job dates</button>
       </div>
     </div>
     {shared.error && <div className="save-feedback save-failed" role="alert">
-      <p>Unable to refresh crew settings. Showing the last confirmed hours.</p>
+      <p>Unable to refresh shared capacity. Showing the last confirmed weeks and hours.</p>
       <button type="button" className="index-secondary" onClick={shared.refresh}>Retry</button>
     </div>}
-    {storageError && <p role="alert">Your browser blocked storage. Your changes will only last until you leave the planner.</p>}
+    {switching && !shared.error && <p role="status">Loading weekly hours…</p>}
     {scenarioJob && scenario && <div className="plan-scenario" role="status">
       <div><strong>Preview · {scenarioJob.name}</strong>
         <p>{[scenario.ready && 'Ready to ship ' + shortDate(scenario.ready), scenario.install && 'Install ' + shortDate(scenario.install)].filter(Boolean).join(' · ')} · Calendar unchanged</p></div>
@@ -264,7 +286,7 @@ export default function CapacityPlanner({ jobs, events, userId, colorFor, onCale
           <div className="plan-actions">
             <button className="capacity-arrow" aria-label="Previous week" onClick={() => setStart(timeWeek(start, -1).start)}><UiIcon name="left" /></button>
             <button className="capacity-arrow" aria-label="Next week" onClick={() => setStart(timeWeek(start, 1).start)}><UiIcon name="right" /></button>
-            <strong aria-live="polite">{dateRange(start, weeks[count - 1].end)}</strong>
+            <strong aria-live="polite">{dateRange(weekly.start, weeks[count - 1].end)}</strong>
           </div>
           <button className="index-secondary" onClick={() => setStart(thisWeek)}>This week</button>
         </div>
@@ -273,7 +295,7 @@ export default function CapacityPlanner({ jobs, events, userId, colorFor, onCale
         <div className="capacity-row plan-headrow" aria-hidden="true">
           <span>Week</span><span>Shop hours</span><span>Install hours</span><span>Weekly status</span>
         </div>
-        {weeks.map(w => <WeekRow key={w.start} week={w} current={w.start === thisWeek} edit={() => edit(w.start)}
+        {weeks.map(w => <WeekRow key={w.start} week={w} current={w.start === thisWeek} edit={switching ? undefined : () => { void shared.refresh(); edit(w.start) }}
           scenarioId={scenario?.id} colorFor={colorFor} openCalendar={(job, day) => {
             const dates = events.filter(e => e.bid_id === job.id && e.kind !== 'custom')
             const date = dates.find(e => e.event_date >= day && e.event_date <= w.end) ?? dates[0]
@@ -283,7 +305,7 @@ export default function CapacityPlanner({ jobs, events, userId, colorFor, onCale
           <summary>How hours are planned</summary>
           <p>Shop work counts backward from Ready to ship. Installation starts on the install date. Multi-day events spread hours across workdays, including any days off you chose as start or end dates.</p>
           <p>Calendar dates take priority. Matching production tasks fill gaps. Each job uses its assigned crew. Shared crew settings determine available workers, shift length and working days. Company holidays reduce availability.</p>
-          <p>Weeks at 90% or higher are nearly full. Open a week to check daily overlaps or use the pencil to adjust available hours. This is scheduled demand, including hours already worked.</p>
+          <p>Weeks at 90% or higher are nearly full. Open a week to check daily overlaps or use the pencil to adjust that week’s hours for everyone. This is scheduled demand, including hours already worked.</p>
         </details>
       </section>
       <section className="plan-panel capacity-issues">
@@ -321,7 +343,8 @@ export default function CapacityPlanner({ jobs, events, userId, colorFor, onCale
     </div>
     {showCrew && <CrewSettingsDialog shared={shared.crew} userId={userId}
       onClose={() => setShowCrew(false)} onSave={shared.save} />}
-    {editingWeek && <HoursEditor week={editingWeek} close={() => edit(null)} save={save} />}
+    {editingWeek && <HoursEditor week={editingWeek} version={weekly.versions[editingWeek.start] ?? 0}
+      crewVersion={shared.crew.version} userId={userId} close={() => edit(null)} save={shared.saveWeek} />}
     {testing && <TryDates data={data} initial={testing} close={() => test(null)} apply={value => {
       setScenario(value)
       setFilter('all')

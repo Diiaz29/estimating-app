@@ -86,7 +86,7 @@ export default function CrewSettingsDialog({ shared, userId, onClose, onSave }: 
         </> : <p>{!days.length ? 'Select at least one working day.'
           : 'Enter whole crew counts of zero or more and daily hours from 0.01 to 24.'}</p>}
       </div>
-      <p>Holidays reduce these hours. Weekly adjustments stay in this browser.</p>
+      <p>Holidays reduce these hours. Shared weekly adjustments still apply.</p>
       {stale && !busy ? <div className="save-feedback save-failed" role="alert">
         <p>Someone changed the crew settings while you were editing. Load their changes before saving.</p>
         <button type="button" className="index-secondary" onClick={() => {
