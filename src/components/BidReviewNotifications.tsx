@@ -14,22 +14,32 @@ export function BidReviewNotificationsProvider({ children }: { children: ReactNo
   const currentUserId = session?.user.id
   const { pathname } = useLocation()
   const [items, setItems] = useState<ReviewQueueItem[]>([])
+  const [archiveStatus, setArchiveStatus] = useState<{ path: string; ids: ReadonlySet<string> } | null>(null)
+  const archivedIds = archiveStatus?.path === pathname ? archiveStatus.ids : null
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const request = useRef(0)
   const cancel = useCallback(() => { request.current += 1 }, [])
   const reload = useCallback(async () => {
     const current = ++request.current
-    if (!canEdit) { setItems([]); setLoading(false); setError(null); return }
+    if (!canEdit) { setArchiveStatus(null); setItems([]); setLoading(false); setError(null); return }
     try {
-      const [archives, dismissed] = await Promise.all([loadBidArchives(), isAdmin && currentUserId ? loadReviewDismissals(currentUserId) : Promise.resolve(new Set<string>())])
+      const archiveRequest = loadBidArchives().then(archives => {
+        if (request.current === current) setArchiveStatus(archives.available ? { path: pathname, ids: archives.ids } : null)
+        return archives
+      }, error => {
+        if (request.current === current) setArchiveStatus(null)
+        throw error
+      })
+      const [archives, dismissed] = await Promise.all([archiveRequest, isAdmin && currentUserId ? loadReviewDismissals(currentUserId) : Promise.resolve(new Set<string>())])
+      if (request.current !== current) return
       const { data, error: loadError } = await supabase!.from('bid_reviews').select('*, bid:bids(id,job_number,name,status,completed_at,assignment:bid_estimator_assignments(estimator_id)), submitter:profiles!bid_reviews_submitted_by_fkey(first_name,last_name,email), revision:revisions(rev_number,contract_amount)').order('submitted_at')
       if (request.current !== current) return
       setLoading(false)
       setError(loadError ? 'Review notifications are unavailable. Please retry.' : null)
       if (!loadError) setItems(((data ?? []) as unknown as ReviewQueueItem[]).filter(item => !archives.ids.has(item.bid_id) && !dismissed.has(reviewAlertKey(item))))
     } catch { if (request.current === current) { setLoading(false); setError('Review notifications are unavailable. Please retry.') } }
-  }, [canEdit, isAdmin, currentUserId])
+  }, [canEdit, isAdmin, currentUserId, pathname])
   useEffect(() => {
     void reload()
     const refresh = () => { if (document.visibilityState === 'visible') void reload() }
@@ -38,8 +48,7 @@ export function BidReviewNotificationsProvider({ children }: { children: ReactNo
     window.addEventListener('bid-review-updated', refresh)
     return () => { cancel(); clearInterval(timer); window.removeEventListener('focus', refresh); window.removeEventListener('bid-review-updated', refresh) }
   }, [reload, cancel])
-  useEffect(() => { void reload() }, [pathname, reload])
-  return <ReviewNotifications.Provider value={{ items, loading, error, reload: () => void reload() }}>{children}</ReviewNotifications.Provider>
+  return <ReviewNotifications.Provider value={{ items, archivedIds, loading, error, reload: () => void reload() }}>{children}</ReviewNotifications.Provider>
 }
 export function ReviewNotificationBadge() {
   const { isAdmin, canEdit, session } = useAuth()
