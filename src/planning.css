@@ -1,0 +1,239 @@
+/* Planning views stay separate from all document and print styles. */
+@media screen {
+  .zaid-app .analysis-tabs { margin: -8px 0 20px; }
+  .plan-page {
+    --good: #207459; --alert: #995709; --bad: #b33127;
+    min-width: 0; display: grid; gap: 20px; grid-template-columns: minmax(0,1fr);
+    font-variant-numeric: tabular-nums; container: planning / inline-size;
+  }
+  .dark .plan-page { --good: #7ad7b3; --alert: #eac378; --bad: #ff988d; }
+  .plan-page .plan-positive { color: var(--good); }
+  .plan-page .plan-negative { color: var(--bad); }
+  .plan-page small, .plan-form small { font-size: 12px; color: var(--z-muted); display: block; font-weight: 400; }
+  .plan-title, .capacity-toolbar, .profit-scope, .plan-scenario {
+    display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px 20px;
+  }
+  .zaid-app .plan-title h2 { font-size:21px; font-weight:600; line-height:1.25; letter-spacing:-.45px; margin:0 0 4px; }
+  .zaid-app .plan-page h3 { font-size:16px; line-height:1.4; font-weight:600; margin:0; }
+  .plan-title p, .plan-note, .plan-help p, .plan-form p, .capacity-issues p, .plan-scenario p, .profit-scope p { color:var(--z-muted); font-size:13px; margin:0; }
+  .plan-actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+  .plan-page .plan-link, .plan-form .plan-link { font-size:13px; font-weight:600; color:var(--z-accent); text-decoration:underline; text-underline-offset:3px; text-align:left; }
+  .plan-switch { display:inline-flex; flex-wrap:nowrap; align-items:center; border:1px solid var(--z-control); overflow:hidden; border-radius:6px; }
+  .plan-switch button { font-size:13px; font-weight:600; padding:8px 16px; min-height:38px; background:var(--z-paper); color:var(--z-ink); }
+  .plan-switch button + button { border-left:1px solid var(--z-line); }
+  .plan-switch button:hover, .capacity-arrow:hover, .capacity-edit:hover { background:var(--z-soft); }
+  .plan-switch button[aria-pressed="true"] { color:var(--z-on-accent); background:var(--z-accent); }
+  .zaid-app .plan-page button:focus-visible { outline-offset:-3px; }
+  .plan-panel { min-width:0; overflow:hidden; border:1px solid var(--z-line); border-radius:8px; background:var(--z-paper); }
+  .plan-headrow, .zaid-app .plan-page .plan-headrow { background:var(--z-canvas); color:var(--z-muted); font-size:12px; font-weight:600; padding-block:12px; }
+  .plan-tag {
+    display:inline-flex; min-height:24px; align-items:center; padding:2px 9px; font-size:12px; white-space:nowrap; font-weight:600;
+    border-radius:5px; border:1px solid color-mix(in srgb,currentColor 32%,transparent);
+    background:color-mix(in srgb,currentColor 8%,transparent);
+  }
+  .plan-tag.good { color:var(--good); }
+  .plan-tag.maybe { color:var(--alert); }
+  .plan-tag.bad { color:var(--bad); }
+  .plan-tag.neutral { color:var(--z-muted); }
+  .plan-help summary { cursor:pointer; color:var(--z-accent); font-size:13px; font-weight:600; }
+  .plan-help p { margin:8px 0 0; max-width:90ch; }
+  .plan-empty { padding:26px 20px; font-size:14px; color:var(--z-muted); }
+  .profit-filters, .plan-fields { display:flex; align-items:end; gap:12px; flex-wrap:wrap; }
+  .profit-filters { padding:16px 20px; border-bottom:1px solid var(--z-line); }
+  .profit-filters label, .plan-form label { display:grid; gap:5px; flex:1 1 152px; font-size:12px; font-weight:600; min-width:0; }
+  .profit-filters label:first-child { flex-grow:1.4; }
+  .profit-filters .plan-link { min-height:40px; }
+  .profit-extra { background:var(--z-canvas); }
+  .zaid-app :is(.profit-filters,.plan-form,.capacity-filter) :is(input,select) {
+    border:1px solid var(--z-control); background-color:var(--z-canvas); width:100%; min-width:0;
+    border-radius:5px; min-height:42px; padding:8px 11px; font-size:14px; font-weight:400;
+  }
+  .zaid-app :is(.profit-filters,.plan-form,.capacity-filter) select { padding-right:32px; }
+  .plan-form { padding:22px; display:grid; grid-template-columns:minmax(0,1fr); gap:18px; }
+  .plan-form .plan-actions { justify-content:flex-end; }
+  .plan-form .plan-link { margin-right:auto; }
+  .plan-form strong { display:block; margin-bottom:4px; }
+  .plan-form button:disabled, .plan-actions button:disabled { opacity:.5; cursor:default; }
+  .plan-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); padding:20px 0; margin:0; }
+  .plan-metrics div { padding:0 20px; min-width:0; }
+  .plan-metrics div + div { border-left:1px solid var(--z-line); }
+  .plan-metrics dt { font-size:13px; color:var(--z-muted); }
+  .plan-metrics dd { font-size:clamp(20px,2.25cqw,27px); line-height:1.3; font-weight:600; margin:4px 0; letter-spacing:-.4px; overflow-wrap:anywhere; }
+  .profit-scope { padding:12px 20px; border-top:1px solid var(--z-line); }
+  .profit-scope p { flex:1 1 320px; }
+  .profit-scope label { display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer; }
+  .profit-scope input { width:17px; height:17px; accent-color:var(--z-accent); }
+  .profit-list, .profit-item { border-top:1px solid var(--z-line); }
+  .profit-job-row, .profit-group {
+    display:grid; grid-template-columns:minmax(0,2.5fr) 1fr 1.1fr .9fr 1fr 1fr 106px; align-items:center;
+    text-align:right; gap:12px; width:100%; padding:15px 20px; font-size:13px; line-height:1.45;
+  }
+  .profit-group { grid-template-columns:minmax(0,2fr) 1fr 1.1fr 1fr 1fr .8fr 1fr; }
+  .profit-group::-webkit-details-marker { display:none; }
+  .profit-job-row > span:first-child, .profit-group > span:first-child { text-align:left; }
+  .profit-project, .capacity-date, .capacity-name { display:flex; gap:10px; align-items:center; min-width:0; overflow-wrap:anywhere; }
+  .profit-project strong, .capacity-date strong, .capacity-name strong { font-size:14px; font-weight:600; }
+  .profit-project small, .capacity-date small, .capacity-name small { margin-top:3px; }
+  .profit-project svg, .capacity-date svg { flex:none; color:var(--z-muted); }
+  .zaid-app .profit-group-details[open] > summary svg { transform:rotate(90deg); }
+  .profit-group-details[open] > summary, .profit-item button[aria-expanded=true], .capacity-week button[aria-expanded=true] { background:var(--z-soft); }
+  .profit-group-details > .profit-list { margin:0 16px 12px; border:1px solid var(--z-line); }
+  .profit-group, .profit-job-row, .capacity-row { color:var(--z-ink); }
+  .profit-group:not(.plan-headrow), button.profit-job-row, button.capacity-row { cursor:pointer; }
+  .profit-group:not(.plan-headrow):hover, button.profit-job-row:hover, button.capacity-row:hover { background:var(--z-hover); }
+  .profit-job-detail { padding:20px; display:grid; grid-template-columns:1.25fr 1fr; align-items:start; gap:24px; background:var(--z-canvas); }
+  .profit-job-detail > div { min-width:0; }
+  .profit-job-detail h3 { padding-bottom:10px; }
+  .zaid-app .profit-costs { font-size:13px; width:100%; border-collapse:collapse; }
+  .zaid-app .profit-costs :is(th,td) { padding:8px 2px; font-size:13px; line-height:1.45; font-weight:400; text-align:right; border-bottom:1px solid var(--z-line); }
+  .zaid-app .profit-costs th:first-child { text-align:left; }
+  .zaid-app .profit-costs thead th { font-size:12px; color:var(--z-muted); }
+  .zaid-app .profit-costs .profit-total > * { font-weight:600; }
+  .profit-facts div { display:flex; align-items:baseline; justify-content:space-between; gap:10px; padding:7px 0; border-bottom:1px solid var(--z-line); font-size:13px; }
+  .profit-facts dd { font-weight:600; }
+  .profit-issues { font-size:13px; padding-left:18px; list-style:disc; }
+  .profit-issues li::marker { color:var(--alert); }
+  .profit-job-detail :is(.plan-actions,.profit-issues,.plan-help,.profit-labor) { margin-top:16px; }
+  .profit-job-detail .plan-note { margin-top:10px; font-size:12px; }
+
+  .crew-fields { display:grid; gap:12px; grid-template-columns:1fr 1fr 1.6fr; align-items:end; }
+  .crew-settings legend { font-size:13px; font-weight:600; margin-bottom:8px; }
+  .crew-weekdays { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; }
+  .crew-weekdays button {
+    font-size:13px; font-weight:600; min-height:42px; color:var(--z-muted);
+    background:var(--z-canvas); border:1px solid var(--z-control); border-radius:5px;
+  }
+  .crew-weekdays button[aria-pressed=true] { color:var(--z-on-accent); background:var(--z-accent); border-color:var(--z-accent); }
+  .crew-weekdays button:hover { border-color:var(--z-ink); }
+  .crew-preview {
+    padding:14px; display:flex; gap:8px 18px; align-items:center; flex-wrap:wrap; font-size:14px;
+    background:var(--z-soft); border:1px solid var(--z-line); border-radius:6px;
+  }
+  .crew-preview strong { margin:0 auto 0 0; }
+  .crew-preview b { margin-left:4px; font-weight:600; }
+  .crew-preview p { color:var(--bad); }
+  .capacity-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(280px,25%); gap:20px; align-items:start; }
+  .capacity-toolbar { padding:12px 18px; gap:8px; border-bottom:1px solid var(--z-line); }
+  .capacity-toolbar strong { font-size:16px; font-weight:600; }
+  .capacity-toolbar .plan-actions { gap:4px; }
+  .capacity-toolbar .index-secondary { min-height:36px; padding:7px 12px; }
+  .capacity-arrow, .capacity-edit { min-width:34px; min-height:36px; display:grid; place-items:center; border-radius:5px; }
+  .capacity-edit { color:var(--z-accent); margin:0 10px 0 0; }
+  .capacity-arrow svg { width:18px; height:18px; }
+  .capacity-line { display:flex; align-items:center; }
+  .capacity-week { border-top:1px solid var(--z-line); }
+  .this-week { background:color-mix(in srgb,var(--z-accent) 7%,var(--z-paper)); box-shadow:inset 3px 0 var(--z-accent); }
+  .this-week .capacity-date small { color:var(--z-accent); font-weight:600; }
+  .capacity-row { display:grid; align-items:center; gap:clamp(14px,2cqw,36px); grid-template-columns:minmax(165px,1.2fr) repeat(2,minmax(145px,1.6fr)) minmax(100px,.85fr); padding:16px 8px 16px 18px; text-align:left; flex:1; min-width:0; }
+  .capacity-row.plan-headrow { padding-right:52px; }
+  .capacity-row > :last-child { justify-self:end; text-align:right; }
+  .capacity-status small { font-size:11px; margin-top:3px; }
+  .capacity-meter { display:grid; gap:7px; font-size:13px; }
+  .capacity-meter-text { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:2px 8px; }
+  .capacity-meter strong { font-size:15px; font-weight:600; }
+  .capacity-track { display:block; background:color-mix(in srgb,var(--z-control) 26%,transparent); height:6px; border-radius:5px; overflow:hidden; }
+  .capacity-track > span { display:block; height:100%; background:var(--good); border-radius:5px; }
+  .capacity-meter:is([data-level="Nearly full"],[data-level="Full"]) .capacity-track > span { background:var(--alert); }
+  .capacity-meter[data-level="Overbooked"] .capacity-track > span { background:var(--bad); }
+  .capacity-meter[data-level="Overbooked"] small { color:var(--bad); }
+  .capacity-mobile { display:none; }
+  .capacity-help { padding:14px 18px; border-top:1px solid var(--z-line); }
+  .capacity-breakdown { background:var(--z-canvas); padding:16px 18px; display:grid; gap:12px; }
+  .capacity-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; }
+  .capacity-days div { display:flex; flex-direction:column; background:var(--z-paper); border:1px solid var(--z-line); padding:9px 7px; border-radius:4px; font-size:12px; }
+  .capacity-days .high { border-color:var(--alert); }
+  .capacity-days .high strong { color:var(--alert); }
+  .capacity-split { display:grid; grid-template-columns:minmax(0,1.5fr) repeat(2,1fr) auto; font-size:13px; align-items:center; gap:10px; padding-top:12px; border-top:1px solid var(--z-line); }
+  .capacity-name i { display:block; width:10px; height:10px; flex:none; border-radius:50%; border:1px solid color-mix(in srgb, var(--z-ink) 30%, transparent); }
+  .capacity-issues { padding:18px 0 0; }
+  .capacity-issues > :is(h3,p,.capacity-filter) { display:block; padding:0 18px; }
+  .capacity-issues h3 > span { margin-left:5px; padding:2px 7px; font-size:12px; color:var(--z-ink); background:var(--z-hover); border-radius:5px; }
+  .capacity-issues > p { margin-top:6px; margin-bottom:12px; }
+  .capacity-issues .capacity-filter { margin-bottom:14px; }
+  .capacity-issues .capacity-issue-list { max-height:590px; overflow:auto; padding:0 18px; scrollbar-width:thin; }
+  .capacity-issue { padding:14px 0; border-top:1px solid var(--z-line); }
+  .capacity-issue p { margin-top:4px; font-size:12px; }
+  .capacity-issue .plan-actions { margin-top:8px; gap:8px 14px; }
+  .capacity-issue button, .capacity-issue a { font-size:12px; }
+  .plan-scenario { padding:14px 18px; border:1px solid var(--z-control); border-radius:6px; background:var(--z-soft); }
+  @container planning (max-width: 1080px) {
+    .capacity-layout { grid-template-columns:minmax(0,1fr); }
+    .capacity-issue-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:20px; }
+  }
+  @container planning (max-width: 940px) {
+    .profit-list .plan-headrow { display:none; }
+    .profit-item > :is(.profit-job-row,.profit-group) {
+      display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); text-align:left; padding:16px; gap:12px;
+    }
+    .profit-item > .profit-group { grid-template-columns:repeat(6,minmax(0,1fr)); }
+    .profit-project { grid-column:1 / -1; }
+    .profit-state { grid-row:1; grid-column:5; justify-self:end; }
+    .profit-job-row .profit-project { grid-column:1 / 5; }
+    .profit-list [data-label] { overflow-wrap:anywhere; }
+    .profit-list [data-label]::before { display:block; content:attr(data-label); color:var(--z-muted); font-size:12px; margin-bottom:4px; }
+    .profit-job-detail { grid-template-columns:minmax(0,1fr); }
+  }
+  @container planning (max-width: 760px) {
+    .plan-title h2 { font-size:19px; }
+    .plan-metrics { grid-template-columns:1fr 1fr; gap:14px 0; }
+    .plan-metrics div { padding:0 14px; }
+    .plan-metrics div:nth-child(3) { border-left:0; }
+    .profit-filters,.profit-scope { padding:14px; }
+    .capacity-row.plan-headrow { display:none; }
+    .capacity-mobile { display:inline; }
+    .capacity-line { position:relative; }
+    .capacity-row { padding:14px; gap:12px 22px; grid-template-columns:1fr 1fr; }
+    .capacity-row > .capacity-status { grid-column:2; grid-row:1; padding-right:36px; }
+    .capacity-edit { position:absolute; right:4px; top:14px; margin:0; }
+    .capacity-date { gap:6px; }
+    .capacity-breakdown { padding:12px; }
+    .capacity-days { grid-template-columns:repeat(4,minmax(0,1fr)); }
+    .capacity-split { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .capacity-split .capacity-name { grid-column:1 / -1; }
+    .capacity-toolbar { padding:10px; }
+    .capacity-toolbar strong { font-size:14px; }
+    .profit-item > .profit-group { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  }
+  @container planning (max-width: 560px) {
+    .plan-switch { width:100%; }
+    .plan-switch button { flex:1; padding:8px; }
+    .profit-filters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+    .profit-filters:not(.profit-extra) label:first-child,.profit-filters .plan-link { grid-column:1 / -1; }
+    .profit-filters:not(.profit-extra) .index-secondary { grid-column:1 / -1; }
+    .profit-filters .plan-link { min-height:24px; }
+    .profit-item > .profit-job-row { grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+    .profit-job-row .profit-project { grid-column:1 / -1; }
+    .profit-state { grid-row:3; grid-column:3; align-self:end; justify-self:start; }
+    .profit-job-detail { padding:12px; }
+    .profit-group-details > .profit-list { margin:0 4px 10px; }
+    .zaid-app .profit-costs :is(th,td) { font-size:11px; word-break:normal; overflow-wrap:anywhere; }
+    .profit-state .plan-tag { font-size:11px; padding:2px 5px; white-space:normal; }
+    .capacity-row { gap:12px; }
+    .capacity-meter-text { flex-direction:column; }
+    .capacity-issue-list { grid-template-columns:1fr; }
+    .capacity-toolbar { flex-direction:column; align-items:stretch; }
+    .capacity-toolbar .plan-actions { justify-content:center; }
+    .capacity-toolbar .index-secondary { width:100%; }
+    .capacity-days { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .capacity-meter { font-size:12px; }
+    .capacity-date strong { font-size:13px; }
+    .capacity-status .plan-tag { font-size:11px; }
+    .plan-metrics dd { font-size:18px; }
+    .capacity-page .plan-title .plan-actions { width:100%; }
+    .capacity-page .plan-title button { flex:1 1 135px; white-space:nowrap; }
+  }
+  @media (max-width:500px) {
+    .crew-fields { grid-template-columns:1fr 1fr; }
+    .crew-fields label:last-child { grid-column:1 / -1; }
+    .crew-weekdays { gap:4px; }
+    .crew-weekdays button { font-size:12px; min-height:44px; }
+    .crew-preview strong, .crew-settings .plan-link { width:100%; }
+    .crew-settings .plan-actions :is(.index-primary, .index-secondary) { flex:1; }
+  }
+  @media (max-width:640px) {
+    .zaid-app .plan-form { padding:16px; }
+    .plan-form .plan-link { min-height:36px; }
+    .zaid-app :is(.profit-filters,.plan-form,.capacity-filter) :is(input,select) { font-size:16px; }
+    .capacity-issue .plan-link { padding:8px 0; font-size:13px; }
+  }
+}

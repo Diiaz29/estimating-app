@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
+import CapacityPlanner from '../components/CapacityPlanner'
+import '../planning.css'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import type { Bid } from '../lib/types'
@@ -20,6 +22,8 @@ const dayLabel = (day: string) => parseDay(day).toLocaleDateString(undefined, { 
 export default function Schedule() {
   const { canSchedule: canManageSchedules, isOffice, session } = useAuth()
   const canSchedule = canManageSchedules || isOffice
+  const [search, setSearch] = useSearchParams()
+  const capacity = canSchedule && search.get('view') === 'capacity'
   const [jobs, setJobs] = useState<Bid[]>([])
   const [events, setEvents] = useState<CalendarEvent[]>([])
   const [loading, setLoading] = useState(true)
@@ -167,7 +171,25 @@ export default function Schedule() {
 
   if (loadError) return <LoadError subject="team calendar" error={loadError} retry={() => setReload(n => n + 1)} />
   if (loading) return <p>Loading calendar…</p>
-  return <div className="team-calendar">
+  const tabs = canSchedule && <nav className="index-tabs analysis-tabs print:hidden" aria-label="Schedule">
+    <button aria-pressed={!capacity} onClick={() => setSearch({})}>Calendar</button>
+    <button aria-pressed={capacity} onClick={() => setSearch({ view: 'capacity' })}>Capacity</button>
+  </nav>
+  if (capacity && session) return <>{tabs}<CapacityPlanner key={session.user.id} userId={session.user.id} jobs={jobs} events={events} colorFor={colorFor}
+    onCalendar={(job, day) => {
+      resetFilters()
+      setSelectedJobs([job.id])
+      setSelectedDay(day)
+      const target = parseDay(day)
+      setMonth(new Date(target.getFullYear(), target.getMonth(), 1))
+      if (jobsWithoutDates.some(row => row.id === job.id)) {
+        setDateJob(job.id)
+        setJobDateError(null)
+        setAddingJobDates(true)
+      }
+      setSearch({})
+    }} /></>
+  return <>{tabs}<div className="team-calendar">
     <div className="team-calendar-toolbar">
       <div className="team-calendar-month"><button className="index-secondary" aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}><UiIcon name="left" /></button><h2>{month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h2><button className="index-secondary" aria-label="Next month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}><UiIcon name="right" /></button><button className="index-secondary" onClick={() => setMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1))}>Today</button></div>
       <div className="team-calendar-views" aria-label="Calendar view"><button className="index-secondary" aria-pressed={view === 'calendar'} onClick={() => setView('calendar')}>Month</button><button className="index-secondary" aria-pressed={view === 'list'} onClick={() => setView('list')}>List</button></div>
@@ -235,5 +257,5 @@ export default function Schedule() {
       </form>
     </Modal>}
     {removing && <ConfirmDialog title="Remove event?" message={`Remove “${removing.title}” and all its days from the calendar? This does not change the job or its detailed schedule.`} confirmLabel={busy ? 'Removing…' : 'Remove event'} onCancel={() => { if (!busy) setRemoving(null) }} onConfirm={() => void persist(removing, true)} />}
-  </div>
+  </div></>
 }
