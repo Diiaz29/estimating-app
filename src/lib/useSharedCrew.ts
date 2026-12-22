@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { CrewHours } from './capacity'
 import type { CrewSettings } from './crewAvailability'
 import { errorMessage } from './loadResults'
 import { loadSharedCrew, saveSharedCrew, type SharedCrew } from './sharedCrew'
+import { loadWeeklyHours, saveWeeklyHours, withSavedWeek, type WeeklyHours } from './weeklyHours'
 
-export function useSharedCrew() {
+export function useSharedCrew(start: string, count: number) {
+  const [weeks, setWeeks] = useState<WeeklyHours | null>(null)
   const [crew, setCrew] = useState<SharedCrew | null>(null)
   const [error, setError] = useState('')
   const channel = useRef<BroadcastChannel | null>(null)
@@ -15,14 +18,21 @@ export function useSharedCrew() {
   const refresh = useCallback(async () => {
     const id = nextRequest()
     try {
-      const latest = await loadSharedCrew()
+      const [latest, hours] = await Promise.all([loadSharedCrew(), loadWeeklyHours(start, count)])
       if (id !== request.current) return
       setCrew(current => current && current.version >= latest.version ? current : latest)
+      setWeeks(current => {
+        if (!current || current.start !== start) return hours
+        // Keep the same plan when a background refresh found no changes.
+        const keys = Object.keys(hours.versions)
+        return keys.length === Object.keys(current.versions).length &&
+          keys.every(day => current.versions[day] === hours.versions[day]) ? current : hours
+      })
       setError('')
     } catch (err) {
       if (id === request.current) setError(errorMessage(err))
     }
-  }, [nextRequest])
+  }, [start, count, nextRequest])
 
   useEffect(() => {
     const check = () => { if (!document.hidden) void refresh() }
@@ -50,6 +60,11 @@ export function useSharedCrew() {
     }
   }, [refresh, nextRequest])
 
+  function notifyPlanners() {
+    // A missed notification must not turn a confirmed save into an error.
+    try { channel.current?.postMessage('refresh') } catch { /* Other tabs will refresh. */ }
+  }
+
   async function save(settings: CrewSettings, version: number) {
     const saved = await saveSharedCrew(settings, version)
     if (!saved) {
@@ -58,10 +73,19 @@ export function useSharedCrew() {
     }
     nextRequest()
     setCrew(current => current && current.version > saved.version ? current : saved)
-    setError('')
-    // A missed notification must not turn a confirmed save into an error.
-    try { channel.current?.postMessage('refresh') } catch { /* Other tabs will refresh. */ }
+    notifyPlanners()
   }
 
-  return { crew, error, refresh, save }
+  async function saveWeek(day: string, hours: Partial<CrewHours>, version: number) {
+    const saved = await saveWeeklyHours(day, hours, version)
+    if (!saved) {
+      await refresh()
+      throw new Error('Weekly hours changed. Check the latest hours before saving again.')
+    }
+    nextRequest()
+    setWeeks(current => current && current.start === start ? withSavedWeek(current, saved) : current)
+    notifyPlanners()
+  }
+
+  return { crew, weeks, error, refresh, save, saveWeek }
 }
