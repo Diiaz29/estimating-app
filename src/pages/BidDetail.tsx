@@ -1,3 +1,4 @@
+import { BidFollowUps } from '../components/FollowUps'
 import UiIcon from '../components/UiIcon'
 import CopyAddress from '../components/CopyAddress'
 import { useSaveQueue, useUnsavedWarning } from '../lib/useSaveQueue'
@@ -332,9 +333,12 @@ export default function BidDetail() {
         <PlansSection bidId={bid.id} kind="document" />
       </div>}
 
+      {canEdit && <BidFollowUps key={bid.id} bid={bid} defaultDays={followupDefault}
+        blocked={dirty || busy || archiveBusy} archived={archiveState.archived} />}
+
       {bid.status === 'sent' && (
         <div className="flex flex-wrap items-end gap-4">
-          <Field label="Follow up after (days)">
+          <Field label={canEdit ? "Default follow-up interval (days)" : "Follow up after (days)"}>
             <input
               type="number"
               min="1"
@@ -344,7 +348,7 @@ export default function BidDetail() {
               className="input w-32"
             />
           </Field>
-          {(() => {
+          {!canEdit && (() => {
             const f = followUpAt(bid, followupDefault)
             if (!f) return null
             const due = f.getTime() <= Date.now()

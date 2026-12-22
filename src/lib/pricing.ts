@@ -96,6 +96,8 @@ export function crewHeads(bid: Pick<Bid, 'labor_heads' | 'install_heads'>): Crew
 export interface Warning {
   kind: 'no-cost' | 'stale' | 'unassigned-slot' | 'no-assembly'
   message: string
+  /** Set when grouped into bid totals. A price can be used on many lines. */
+  location?: { areaId: string; areaName: string; sheetRef: string | null; changeOrderId: string | null; lineId: string; item: string; position: number }
   /** stale warnings point at the library row so the UI can offer "still good" */
   ref?: { table: 'materials' | 'finishes'; id: string }
 }
@@ -333,10 +335,16 @@ export function priceBid(
   for (const area of areas) {
     let areaPrice = 0
     const areaWarnings: Warning[] = []
-    for (const line of linesByArea.get(area.id) ?? []) {
+    for (const [index, line] of (linesByArea.get(area.id) ?? []).entries()) {
       const p = priceLine(line, area, ctx)
       areaPrice += p.linePrice
-      areaWarnings.push(...p.warnings)
+      for (const warning of p.warnings) {
+        const item = line.assembly_id ? ctx.assemblies.get(line.assembly_id)?.name : line.name
+        areaWarnings.push({ ...warning, location: {
+          areaId: area.id, areaName: area.name, sheetRef: area.sheet_ref, changeOrderId: area.change_order_id ?? null,
+          lineId: line.id, position: index + 1, item: item?.trim() || 'Unnamed item',
+        } })
+      }
       if (!area.is_alternate) {
         installHours += p.installHours
         lfTotal += p.lfEquivalent

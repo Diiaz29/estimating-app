@@ -1,3 +1,6 @@
+import { FollowUpDialog, HistoryError, LastContact, Reminder } from '../components/FollowUps'
+import { followUpSummary, sortReminders } from '../lib/proposalFollowUps'
+import { useProposalFollowUps } from '../lib/useProposalFollowUps'
 import { useWonJobContracts } from '../lib/useWonJobContracts'
 import { jobSummary } from '../lib/jobReporting'
 import ContractSummary from '../components/ContractSummary'
@@ -8,7 +11,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import type { Bid, Customer } from '../lib/types'
-import { ACTIVE_STATUSES, STATUSES, fmtDueDate, fmtFollowUp, fmtMoney, followUpAt, isOverdue } from '../lib/format'
+import { ACTIVE_STATUSES, STATUSES, fmtDueDate, fmtMoney, isOverdue } from '../lib/format'
 import StatusBadge from '../components/StatusBadge'
 import NewBidForm from '../components/NewBidForm'
 import { DashboardReviewNotifications } from '../components/BidReviewNotifications'
@@ -24,6 +27,8 @@ export default function Dashboard() {
   const navigate = useNavigate()
   const [archivedIds, setArchivedIds] = useState(new Set<string>())
   const [bids, setBids] = useState<Bid[] | null>(null)
+  const [contactBid, setContactBid] = useState<Bid | null>(null)
+  const feed = useProposalFollowUps(canEdit ? (bids ?? []).filter(b => b.status === 'sent' && !archivedIds.has(b.id)).map(b => b.id) : [])
   const [followupDays, setFollowupDays] = useState(7)
   const [gcLinks, setGcLinks] = useState<GcLink[]>([])
   const [customers, setCustomers] = useState<Customer[]>([])
@@ -75,14 +80,7 @@ export default function Dashboard() {
       return new Date(a.due_at).getTime() - new Date(b.due_at).getTime()
     })
     .slice(0, 8)
-  const sentList = active
-    .filter((b) => b.status === 'sent')
-    .sort((a, b) => {
-      const fa = followUpAt(a, followupDays)?.getTime() ?? 0
-      const fb = followUpAt(b, followupDays)?.getTime() ?? 0
-      return fa - fb
-    })
-    .slice(0, 8)
+  const sentList = sortReminders(active.filter(b => b.status === 'sent'), feed.history, followupDays)
 
   const jobs = bids
     .filter((b) => b.status === 'won' && !b.completed_at)
@@ -241,11 +239,13 @@ export default function Dashboard() {
       {/* Sent — waiting on an answer */}
       {sentList.length > 0 && (
         <section className="zaid-followups">
-          <SectionTitle>Sent — follow up</SectionTitle>
+          <div className="follow-up-title"><SectionTitle>Sent — follow up</SectionTitle>
+            {sentList.length > 8 && <Link to="/bids?status=sent">All {sentList.length} sent bids <UiIcon name="right" /></Link>}
+          </div>
+          {feed.error && <HistoryError retry={feed.retry} />}
           <div className="overflow-hidden rounded-lg border-2 border-slate-800 bg-white">
-            {sentList.map((b, i) => {
-              const followUp = followUpAt(b, followupDays)
-              const followUpDue = followUp !== null && followUp.getTime() <= Date.now()
+            {sentList.slice(0, 8).map((b, i) => {
+              const { next, last } = followUpSummary(b, feed.history.get(b.id) ?? [], followupDays)
               return (
                 <div
                   key={b.id}
@@ -265,23 +265,24 @@ export default function Dashboard() {
                       {fmtMoney(b.bid_value)}
                     </span>
                   )}
-                  <span
-                    className={`order-4 ml-auto whitespace-nowrap text-xs sm:ml-0 ${
-                      followUpDue ? 'font-semibold text-amber-600' : 'text-slate-500'
-                    }`}
-                  >
-                    {followUp
-                      ? followUpDue
-                        ? <><UiIcon name="phone" /> follow up</>
-                        : `follow up ${fmtFollowUp(followUp)}`
-                      : '—'}
-                  </span>
+                  {!feed.error && !feed.loading && <>
+                    <LastContact last={last} />
+                    <div className="dashboard-reminder">
+                      <Reminder next={next} />
+                      {canEdit && <button type="button" className="index-secondary" aria-label={'Log follow-up for ' + b.name} onClick={() => setContactBid(b)}>Log follow-up</button>}
+                    </div>
+                  </>}
                 </div>
               )
             })}
           </div>
         </section>
       )}
+
+      {contactBid && <FollowUpDialog mode="log" bid={contactBid}
+        next={followUpSummary(contactBid, feed.history.get(contactBid.id) ?? [], followupDays).next}
+        onClose={() => setContactBid(null)}
+        onSaved={({ entry }) => { feed.add(entry); setContactBid(null) }} />}
 
       {/* Win rate */}
       <section className="zaid-track-record">

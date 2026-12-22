@@ -1,8 +1,11 @@
+import { HistoryError, LastContact, Reminder } from './FollowUps'
+import { followUpSummary, sortReminders } from '../lib/proposalFollowUps'
+import { useProposalFollowUps } from '../lib/useProposalFollowUps'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import type { Bid, BidStatus } from '../lib/types'
-import { fmtDueDate, fmtFollowUp, fmtMoney, followUpAt, isOverdue } from '../lib/format'
+import { fmtDueDate, fmtMoney, isOverdue } from '../lib/format'
 import StatusBadge from './StatusBadge'
 import ProjectEstimatePreview from './ProjectEstimatePreview'
 import UiIcon from './UiIcon'
@@ -40,7 +43,7 @@ export default function ProjectIndex({ bids, contractor, valueFor, isWorkingValu
   }
 }) {
   const navigate = useNavigate()
-  const { isOffice, isAdmin, seesMoney, canEdit } = useAuth()
+  const { isOffice, isAdmin, seesMoney, canEdit, canManageBids } = useAuth()
   const [filter, setFilter] = useState('bids')
   const [query, setQuery] = useState('')
   const [jobNumber, setJobNumber] = useState('')
@@ -68,7 +71,8 @@ export default function ProjectIndex({ bids, contractor, valueFor, isWorkingValu
   const selected = visible.find(b => b.id === selectedId) ?? visible[0]
   function sortBy(key: 'name' | 'number' | 'contractor' | 'due' | 'status') { setSort(current => ({ key, descending: current?.key === key ? !current.descending : false })) }
   const sent = bids.filter(b => b.status === 'sent')
-  const filteredSent = sent.filter(matchesDetails)
+  const feed = useProposalFollowUps(canManageBids && !jobControls && !archiveControls?.showArchived ? sent.map(b => b.id) : [])
+  const filteredSent = sortReminders(sent.filter(matchesDetails), feed.history, followupDays)
   return (
     <section className="project-index">
       <div className="project-heading">
@@ -118,7 +122,20 @@ export default function ProjectIndex({ bids, contractor, valueFor, isWorkingValu
             : !visible.length && <div className="index-empty"><h2>{archiveControls?.showArchived && !hasDetailFilters ? 'No archived bids' : jobControls ? hasDetailFilters ? 'No matching jobs' : jobControls.showCompleted ? 'Nothing completed yet' : 'No active jobs' : 'No matching projects'}</h2><p>{archiveControls?.showArchived && !hasDetailFilters ? 'To set a bid aside, open its Details page and choose Archive bid.' : jobControls && !hasDetailFilters ? jobControls.showCompleted ? 'Completed jobs will appear here. You can reopen them later.' : 'When a bid is marked Won, it moves here.' : 'Try another project name, number, or contractor.'}</p>{(!archiveControls?.showArchived || hasDetailFilters) && (!jobControls || hasDetailFilters) && <button onClick={() => { clearDetailFilters(); setFilter('all'); onStatusFilter?.(null) }}>{jobControls ? 'Clear filters' : onStatusFilter ? 'Show all bids' : 'Show all projects'}</button>}</div>}
           </div>
           <div className="index-list-foot">{visible.length} {visible.length === 1 ? jobControls ? 'job' : 'project' : jobControls ? 'jobs' : 'projects'}</div>
-          {!archiveControls?.showArchived && !!filteredSent.length && <section className="index-followups"><div className="index-section-line"><h2>Follow up</h2><span>Proposals awaiting a reply</span></div>{filteredSent.map(b => <div className="index-follow-row" key={b.id}><div><strong>{b.name}</strong><p>{contractor(b.id)}{seesMoney && valueFor(b) != null ? ` · ${fmtMoney(valueFor(b)!)}` : ''}</p><p className="index-follow-date">{(() => { const date = followUpAt(b, followupDays); return date ? `${date.getTime() <= Date.now() ? 'Follow up due' : 'Follow up'} ${fmtFollowUp(date)}` : 'Follow-up date not set' })()}</p></div><Link className="index-secondary" to={`/bids/${b.id}`}>Open bid</Link></div>)}</section>}
+          {!archiveControls?.showArchived && !!filteredSent.length && <section className="index-followups">
+            <div className="index-section-line"><h2>Follow up</h2><span>Proposals awaiting a reply</span></div>
+            {feed.error && <HistoryError retry={feed.retry} />}
+            {filteredSent.map(b => {
+              const { next, last } = followUpSummary(b, feed.history.get(b.id) ?? [], followupDays)
+              return <div className="index-follow-row" key={b.id}>
+                <div><strong>{b.name}</strong>
+                  <p>{contractor(b.id)}{seesMoney && valueFor(b) != null ? ` · ${fmtMoney(valueFor(b)!)}` : ''}</p>
+                  {!feed.loading && !feed.error && <><LastContact last={last} /><Reminder next={next} /></>}
+                </div>
+                <Link className="index-secondary" to={`/bids/${b.id}#follow-ups`}>Open bid</Link>
+              </div>
+            })}
+          </section>}
         </div>
         {selected && showPreview && <aside className="index-preview" aria-label="Selected project">
           <StatusBadge status={selected.status} />{archiveControls?.showArchived && <p className="index-preview-note">Archived · not counted as a lost bid unless its status is Lost.</p>}

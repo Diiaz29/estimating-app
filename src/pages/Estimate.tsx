@@ -1,6 +1,7 @@
 import ProductionScopeNotice from '../components/ProductionScopeNotice'
 import { useProductionScope } from '../lib/useProductionScope'
-import { assemblyCategory, assemblyProductNumber, matchesAssembly } from '../lib/assemblySearch'
+import AssemblyPicker from '../components/AssemblyPicker'
+import { assemblyLines, type AssemblyPick } from '../lib/assemblyPicker'
 import { proposalFinishes } from '../lib/proposalFinishes'
 import UiIcon from '../components/UiIcon'
 import SaveFeedback from '../components/SaveFeedback'
@@ -22,7 +23,8 @@ import { loadBidAward } from '../lib/loadBidAward'
 import { loadRestoreBackups, restoreEstimateVersion, restoreMessage, type RestoreBackup } from '../lib/estimateRestore'
 import ConfirmDialog from '../components/ConfirmDialog'
 import ViewOnlyBanner from '../components/ViewOnlyBanner'
-import { StillGoodButton, confirmPrice } from '../components/LibraryBits'
+import PricingWarnings from '../components/PricingWarnings'
+import { groupPricingWarnings, type WarningLocation } from '../lib/pricingWarnings'
 import BidReviewPanel from '../components/BidReviewPanel'
 import { useBidReview } from '../lib/useBidReview'
 import { canReviewEstimate, type ReviewAction } from '../lib/bidReview'
@@ -101,6 +103,27 @@ export default function Estimate() {
   useEffect(() => {
     if (estimateSection === 'changes' && selectedCoId) coEditorRef.current?.scrollIntoView({ block: 'start' })
   }, [estimateSection, selectedCoId, changeOrders.length])
+  const [warningTarget, setWarningTarget] = useState<WarningLocation | null>(null)
+  function jumpToWarning(target: WarningLocation) {
+    if (target.changeOrderId) {
+      setSelectedCoId(target.changeOrderId)
+      setEstimateSection('changes')
+    } else {
+      setSelectedAreaId(target.areaId)
+      setEstimateSection('takeoff')
+    }
+    setWarningTarget({ ...target })
+  }
+  useEffect(() => {
+    if (!warningTarget) return
+    const row = document.getElementById(`estimate-line-${warningTarget.lineId}`)
+    if (!row) return
+    row.dataset.warningJump = 'true'
+    row.focus({ preventScroll: true })
+    row.scrollIntoView({ block: 'center', inline: 'nearest' })
+    const timer = window.setTimeout(() => delete row.dataset.warningJump, 3500)
+    return () => { window.clearTimeout(timer); delete row.dataset.warningJump }
+  }, [warningTarget])
 
   async function loadAll() {
     setAwardLoading(true)
@@ -267,6 +290,18 @@ export default function Estimate() {
       setLines(prev => prev.filter(l => l.area_id !== area.id))
     })
   }
+  function addAssemblies(area: Area, picks: AssemblyPick[]) {
+    if (!canEdit || !picks.length || actionBusy || snapshotting) return
+    if (area.change_order_id && !changeOrders.some(co => co.id === area.change_order_id && co.status === 'draft')) return
+    const batch = assemblyLines(area.id, linesByArea.get(area.id) ?? [], picks)
+    setLines(prev => [...prev, ...batch])
+    // Keep subsequent line edits behind this single insert. If the server saved
+    // but the response was lost, retry leaves both rows and later edits intact.
+    saves.queue.enqueue('Add assemblies', async () => {
+      await checkedWrite(supabase!.from('line_items').upsert(batch, { onConflict: 'id', ignoreDuplicates: true }))
+    })
+  }
+
   async function addLine(area: Area, partial: Partial<LineItem>) {
     if (saves.queue.getSnapshot().pending > 0) { setError('Save or retry pending edits before this action.'); return }
     setActionBusy(n => n + 1)
@@ -738,8 +773,7 @@ export default function Estimate() {
     setBid(b => b ? { ...b, adders } : b)
     saves.queue.enqueue('Added costs', async () => { await checkedWrite(supabase!.from('bids').update({ adders }).eq('id', bid!.id).select('id').single()) })
   }
-  // one line per distinct message; stale ones remember which library row to re-stamp
-  const uniqueWarnings = [...new Map(pricing.warnings.map((w) => [w.message, w])).values()]
+  const warningGroups = groupPricingWarnings(pricing.warnings)
 
   // client-facing options exclude draft change-order areas — those get their own CO doc
   const clientOptionsTotal = areas
@@ -794,6 +828,7 @@ export default function Estimate() {
           onPatch={(f) => void patchArea(area, f)}
           onRemove={() => setRemovingArea(area)}
           onDuplicate={() => void duplicateArea(area)}
+          onAddAssemblies={!canEdit || readOnly || snapshotting || review.busy ? undefined : picks => addAssemblies(area, picks)}
           onAddLine={(partial) => void addLine(area, partial)}
           onPatchLine={(l, f) => void patchLine(l, f)}
           onRemoveLine={(l) => void removeLine(l)}
@@ -829,43 +864,12 @@ export default function Estimate() {
       {actionBusy > 0 && <p role="status">Saving your action…</p>}
       {restoreSuccess && <div role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 flex items-center gap-3"><p className="flex-1">{restoreSuccess}</p><button className="index-secondary" onClick={() => setRestoreSuccess(null)}>Dismiss</button></div>}
       {error && <div className="save-feedback save-failed" role="alert"><div><strong>This action could not be completed.</strong><p>The workspace is still available. Check the action before trying it again.</p><details><summary>Error details</summary>{error}</details></div><button className="index-secondary" onClick={() => setError(null)}>Dismiss message</button></div>}
-      {canEdit && canReviewEstimate(bid) && <BidReviewPanel assignedEstimatorId={review.context?.assigned_estimator_id} estimators={review.context?.estimators} history={review.context?.history} bidId={bid.id} review={review.context?.review ?? null} admin={isAdmin} editor={canEdit} busy={review.busy || snapshotting} blocked={saves.pending > 0 || actionBusy > 0} available={!!review.context} error={review.error} onAction={reviewAction} onRetry={() => void review.reload()} />}
+      {canEdit && canReviewEstimate(bid) && <BidReviewPanel missingPrices={warningGroups.missing.length} assignedEstimatorId={review.context?.assigned_estimator_id} estimators={review.context?.estimators} history={review.context?.history} bidId={bid.id} review={review.context?.review ?? null} admin={isAdmin} editor={canEdit} busy={review.busy || snapshotting} blocked={saves.pending > 0 || actionBusy > 0} available={!!review.context} error={review.error} onAction={reviewAction} onRetry={() => void review.reload()} />}
+
       {bid.status === 'won' && (scopeLoading ? <p role="status">Loading production scope…</p> : scopeError ? <p role="alert">Could not load awarded production scope: {scopeError}. Refresh to retry.</p> : jobScope && <ProductionScopeNotice scope={jobScope} bidId={bid.id} awarded />)}
-      {uniqueWarnings.length > 0 && (
-        <details className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
-          <summary className="cursor-pointer font-semibold">
-            <UiIcon name="warning" /> {uniqueWarnings.length} pricing warning{uniqueWarnings.length > 1 ? 's' : ''} — numbers may be incomplete
-          </summary>
-          {canEdit && uniqueWarnings.filter((w) => w.kind === 'stale' && w.ref).length > 1 && (
-            <button
-              type="button"
-              onClick={() => {
-                const refs = [...new Map(uniqueWarnings.filter((w) => w.kind === 'stale' && w.ref).map((w) => [`${w.ref!.table}:${w.ref!.id}`, w.ref!])).values()]
-                void Promise.all(refs.map((r) => confirmPrice(r.table, r.id))).then((errs) => {
-                  const e = errs.find(Boolean)
-                  if (e) setError(e)
-                  else void loadAll().catch(e => setError(e instanceof Error ? e.message : 'Could not refresh the estimate.'))
-                })
-              }}
-              className="mt-2 rounded border border-emerald-300 bg-emerald-50 px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-emerald-800 hover:bg-emerald-100"
-            >
-              <UiIcon name="check" /> all of these prices are still good
-            </button>
-          )}
-          <ul className="mt-2 list-disc pl-5 space-y-0.5">
-            {uniqueWarnings.map((w) => (
-              <li key={w.message} className="flex flex-wrap items-center gap-2">
-                <span>{w.message}</span>
-                {canEdit && w.kind === 'stale' && w.ref && (
-                  <StillGoodButton
-                    onClick={() => void confirmPrice(w.ref!.table, w.ref!.id).then((e) => { if (e) setError(e); else void loadAll().catch(e => setError(e instanceof Error ? e.message : 'Could not refresh the estimate.')) })}
-                  />
-                )}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+      <PricingWarnings groups={warningGroups} canEdit={canEdit} coNumbers={coNumberByAreaId}
+        disabled={saves.pending > 0 || actionBusy > 0 || snapshotting || !!saves.error}
+        onJump={jumpToWarning} onRefresh={loadAll} onError={setError} />
 
       <div className={isAdmin ? "estimate-section-toolbar" : undefined}>
       <nav className="estimate-section-tabs index-tabs" aria-label="Estimate sections">
@@ -1677,7 +1681,7 @@ function MaterialSwaps({
 // ---------------- Area card ----------------
 
 function AreaCard({
-  area, lines, assemblies, ctx, areaTotal, optionAllIn, coNumber, onPatch, onRemove, onDuplicate, onAddLine, onPatchLine, onRemoveLine,
+  area, lines, assemblies, ctx, areaTotal, optionAllIn, coNumber, onPatch, onRemove, onDuplicate, onAddLine, onAddAssemblies, onPatchLine, onRemoveLine,
   onSetAreaOverride, allMaterials, onSetAreaFinish, allFinishes,
 }: {
   area: Area
@@ -1691,6 +1695,7 @@ function AreaCard({
   onRemove: () => void
   onDuplicate: () => void
   onAddLine: (partial: Partial<LineItem>) => void
+  onAddAssemblies?: (picks: AssemblyPick[]) => void
   onPatchLine: (line: LineItem, fields: Partial<LineItem>) => void
   onRemoveLine: (line: LineItem) => void
   onSetAreaOverride: (fromId: string, toId: string | null) => void
@@ -1701,7 +1706,6 @@ function AreaCard({
   const [name, setName] = useState(area.name)
   const [sheetRef, setSheetRef] = useState(area.sheet_ref ?? '')
   const [pickerOpen, setPickerOpen] = useState(false)
-  const [assemblySearch, setAssemblySearch] = useState('')
   const [hardwareOpen, setHardwareOpen] = useState(false)
   const [finishesOpen, setFinishesOpen] = useState(false)
   const [notesOpen, setNotesOpen] = useState(false)
@@ -1745,17 +1749,6 @@ function AreaCard({
   useEffect(() => setSheetRef(area.sheet_ref ?? ''), [area.sheet_ref])
   useEffect(() => setInclusions(area.inclusions ?? ''), [area.inclusions])
   useEffect(() => setExclusions(area.exclusions ?? ''), [area.exclusions])
-
-  const grouped = useMemo(() => {
-    const map = new Map<string, Assembly[]>()
-    for (const a of assemblies) {
-      if (!a.active || !matchesAssembly(a, assemblySearch)) continue
-      const category = assemblyCategory(a)
-      if (!map.has(category)) map.set(category, [])
-      map.get(category)!.push(a)
-    }
-    return [...map.entries()]
-  }, [assemblies, assemblySearch])
 
   const isCo = coNumber != null
   return (
@@ -1987,9 +1980,9 @@ function AreaCard({
       )}
 
       <div className="flex flex-wrap gap-2 border-t border-slate-100 px-4 py-2">
-        {!pickerOpen ? (
-          <>
-            <button onClick={() => setPickerOpen(true)} className="rounded-md border border-slate-300 px-2.5 py-2 text-xs font-medium sm:py-1 text-slate-600 hover:bg-slate-100">
+        {pickerOpen && onAddAssemblies && <AssemblyPicker room={[area.name, area.sheet_ref].filter(Boolean).join(' · ')} assemblies={assemblies}
+          onAdd={onAddAssemblies} onClose={() => setPickerOpen(false)} />}
+            <button disabled={!onAddAssemblies} onClick={() => setPickerOpen(true)} className="rounded-md border border-slate-300 px-2.5 py-2 text-xs font-medium sm:py-1 text-slate-600 hover:bg-slate-100">
               + Cabinet / countertop
             </button>
             {roomSlots.length > 0 && (
@@ -2040,41 +2033,6 @@ function AreaCard({
             >
               + Sub quote
             </button>
-          </>
-        ) : (
-          <>
-            <input type="search" autoFocus aria-label="Search assemblies" placeholder="Product number or name"
-              className="input mt-0 min-w-0 max-w-xs" value={assemblySearch} onChange={e => setAssemblySearch(e.target.value)} />
-            <select
-              aria-label="Assembly"
-              defaultValue=""
-              onChange={(e) => {
-                if (e.target.value) onAddLine({ kind: 'assembly', assembly_id: e.target.value, quantity: 1 })
-                setAssemblySearch('')
-                setPickerOpen(false)
-              }}
-              className="input mt-0 min-w-0 max-w-md flex-1"
-            >
-              <option value="">{grouped.length ? 'Pick from the library…' : 'No matching assemblies'}</option>
-              {grouped.map(([cat, items]) => (
-                <optgroup key={cat} label={cat}>
-                  {items.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {[assemblyProductNumber(a), a.name].filter(Boolean).join(' · ')} ({a.pricing_unit})
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-            {/* phones never fire blur on an untouched select, so give an explicit way out */}
-            <button
-              onClick={() => { setAssemblySearch(''); setPickerOpen(false) }}
-              className="px-2 py-2 text-sm text-slate-400 hover:text-slate-700"
-            >
-              cancel
-            </button>
-          </>
-        )}
       </div>
     </section>
   )
@@ -2157,7 +2115,7 @@ function LineRow({
     line.kind === 'assembly' ? (isFeet ? 'FT' : assembly?.pricing_unit ?? 'EA') : line.kind === 'sub' ? 'quote' : 'EA'
 
   return (
-    <tr className="border-t border-slate-100">
+    <tr id={`estimate-line-${line.id}`} tabIndex={-1} className="border-t border-slate-100">
       <td className="px-3 py-1.5 sm:px-4">
         {line.kind === 'assembly' ? (
           <span>
