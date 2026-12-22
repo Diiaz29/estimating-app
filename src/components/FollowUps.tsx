@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { parseDay, toDay } from '../lib/schedule'
+import { useReviewNotifications } from '../lib/reviewNotificationsContext'
 import { fmtDueDate, fmtFollowUp, followUpAt } from '../lib/format'
 import { followUpHistory, wasSent, activityLabel, followUpKinds, followUpSummary, reminderLabel, type FollowUp, type FollowUpKind } from '../lib/proposalFollowUps'
 import { recordFollowUp, useProposalFollowUps } from '../lib/useProposalFollowUps'
@@ -132,7 +133,7 @@ export function MarkProposalSent({ bid, revision, defaultDays, onSent }: {
   bid: Bid; revision: Revision; defaultDays: number; onSent: (sentAt: string) => void
 }) {
   const feed = useProposalFollowUps([bid.id])
-  const [proposedDate, setProposedDate] = useState<Date | null>(null)
+  const { archivedIds } = useReviewNotifications()
   const { sent, next } = followUpSummary(bid, feed.history.get(bid.id) ?? [], defaultDays)
   if (feed.error) return <HistoryError retry={feed.retry} />
   if (feed.loading) return null
@@ -141,12 +142,22 @@ export function MarkProposalSent({ bid, revision, defaultDays, onSent }: {
       <UiIcon name="check" /> Sent{next && ' · Follow up ' + fmtFollowUp(next)}
     </Link>
   }
+  // Archiving keeps the signed revision. Only offer sending once we know the bid is active.
+  if (!archivedIds || archivedIds.has(bid.id)) return null
+  return <SendAction bid={bid} revision={revision} defaultDays={defaultDays}
+    onSaved={({ entry, sent_at }) => { feed.add(entry); onSent(sent_at!) }} />
+}
+
+function SendAction({ bid, revision, defaultDays, onSaved }: {
+  bid: Bid; revision: Revision; defaultDays: number; onSaved: (result: Result) => void
+}) {
+  const [proposedDate, setProposedDate] = useState<Date | null>(null)
   return <>
     <button className="index-primary" type="button" onClick={() => {
       setProposedDate(followUpAt({ ...bid, status: 'sent', sent_at: new Date().toISOString() }, defaultDays))
     }}>Mark as sent</button>
     {proposedDate && <FollowUpDialog bid={bid} revision={revision} mode="sent"
       next={proposedDate} onClose={() => setProposedDate(null)}
-      onSaved={({ entry, sent_at }) => { feed.add(entry); onSent(sent_at!); setProposedDate(null) }} />}
+      onSaved={result => { onSaved(result); setProposedDate(null) }} />}
   </>
 }
