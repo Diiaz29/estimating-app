@@ -5,7 +5,7 @@ import { useProjectRevenue } from '../lib/useProjectRevenue'
 import { canReviewEstimate } from '../lib/bidReview'
 import { proposalFinishes } from '../lib/proposalFinishes'
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { readRevisions } from '../lib/protectedCosts'
 import type {
@@ -13,13 +13,17 @@ import type {
   BidMaterialOverride, Contact, LineItem, Material, Profile, Setting,
 } from '../lib/types'
 import { buildContext, priceBid, priceLine, resolveMaterialId } from '../lib/pricing'
-import { fmtDueDate, fmtMoney, partyLabels } from '../lib/format'
-import { LOGO_URL } from '../lib/branding'
-import VendorSignature from '../components/VendorSignature'
+import { fmtDueDate, fmtMoney } from '../lib/format'
+import { PROPOSAL_STEPS, priceGoodUntil, proposalStep } from '../lib/proposalDocument'
+import { wasSent } from '../lib/proposalFollowUps'
+import { checkedWrite } from '../lib/saveQueue'
 import { useAuth } from '../lib/auth'
 import BidReviewPanel from '../components/BidReviewPanel'
 import ConfirmDialog from '../components/ConfirmDialog'
+import ProposalDocument, { type ProposalData } from '../components/ProposalDocument'
+import UiIcon from '../components/UiIcon'
 import { fetchReviewContext, useBidReview } from '../lib/useBidReview'
+import '../proposal.css'
 
 interface SnapshotRevision {
   created_by?: string | null
@@ -68,58 +72,6 @@ interface SnapshotRevision {
   }
 }
 
-/** Everything the printed document needs, from either live pricing or a locked snapshot. */
-interface ProposalData {
-  refLabel: string
-  sourceLabel: string
-  isLocked: boolean
-  presentedOn: string
-  areas: {
-    name: string
-    sheet_ref: string | null
-    multiplier: number
-    is_alternate: boolean
-    total: number
-    includes: string
-    inclusions: string | null
-    exclusions: string | null
-    hardware: string[]
-    finishes: { slot: string; name: string }[]
-    breakdown: {
-      label: string
-      qtyLabel: string
-      price: number
-      materials: { name: string; qty: number; unit: string | null; price: number }[]
-      laborHours: number
-      laborPrice: number
-    }[]
-  }[]
-  finishes: { slot: string; name: string }[]
-  addersDetail: { label: string; price: number; enabled: boolean }[]
-  base: number
-  install: number
-  delivery: number
-  alternates: number
-  adjustment: number
-  adjustmentNote: string | null
-  contract: number
-  tax: number
-  taxExempt: boolean
-  inclusions: string | null
-  exclusions: string | null
-  drawingsDate: string | null
-  installIncluded: boolean
-  deliveryIncluded: boolean
-}
-
-/** Wording follows the bid's install/delivery toggles. */
-function scopeWording(install: boolean, delivery: boolean): string {
-  if (install && delivery) return 'millwork furnished, delivered & installed'
-  if (!install && delivery) return 'millwork furnished & delivered — installation by others'
-  if (install && !delivery) return 'millwork furnished & installed — delivery by others'
-  return 'millwork furnished only — customer pickup at our shop, installation by others'
-}
-
 const INSTALLISH = new Set(['install', 'per_diem', 'lodging'])
 const isInstallish = (a: { key?: string; label: string }) =>
   a.key ? INSTALLISH.has(a.key) : /^(Install|Per diem|Lodging)/.test(a.label)
@@ -144,7 +96,6 @@ export default function Proposal() {
   const [contacts, setContacts] = useState<Contact[]>([])
   const [revisions, setRevisions] = useState<SnapshotRevision[]>([])
   const [source, setSource] = useState<string | null>(null) // revision id or 'live'
-  const [logoOk, setLogoOk] = useState(true) // logo carries the name, so text name hides when it loads
   const [terms, setTerms] = useState<Record<string, string>>({})
   // who signs: author of the locked revision, or the signed-in user for live numbers
   const { session, canManageBids, canEdit, isAdmin, seesMoney } = useAuth()
@@ -153,6 +104,10 @@ export default function Proposal() {
   const [signed, setSigned] = useState(false) // signature goes on only when the creator clicks Sign
   const [revisionToApprove, setRevisionToApprove] = useState<SnapshotRevision | null>(null)
   const [reviewPrintError, setReviewPrintError] = useState<string | null>(null)
+  const [confirmDraft, setConfirmDraft] = useState(false)
+  const [savedCopy, setSavedCopy] = useState<string | null>(null) // the version last sent to print here
+  const [detailError, setDetailError] = useState(false)
+  const [params, setParams] = useSearchParams()
   useEffect(() => { setSigned(false) }, [source])
   const [showDetail, setShowDetail] = useState(false) // bids.detail_breakdown
   useEffect(() => {
@@ -203,10 +158,9 @@ export default function Proposal() {
       setSource(current => current ?? revRows.find(r => r.rev_number !== null)?.id ?? 'live')
       const gcRows = (gcRes.data ?? []) as BidCustomer[]
       setGcs(gcRows)
-      const primary = gcRows.find((g) => g.won_through) ?? gcRows[0]
-      if (primary) {
+      if (gcRows.length) {
         const { data } = await supabase!
-          .from('contacts').select('*').eq('customer_id', primary.customer_id).order('created_at').limit(1)
+          .from('contacts').select('*').in('customer_id', gcRows.map(g => g.customer_id)).order('created_at')
         setContacts((data ?? []) as Contact[])
       }
     })()
@@ -273,10 +227,10 @@ export default function Proposal() {
       const delivery = d.adders.filter((a) => a.enabled && isDelivery(a)).reduce((s, a) => s + a.price, 0)
       return {
         refLabel: rev.rev_number === null ? `${bid.job_number} — Internal review` : `${bid.job_number} R${rev.rev_number}`,
-        sourceLabel: rev.rev_number === null ? 'Internal review copy — sign to create the client version' : `Locked snapshot R${rev.rev_number} — ${fmtDueDate(rev.created_at)}`,
+        sourceLabel: rev.rev_number === null ? 'Internal review copy. Signing it creates the customer version.' : `Locked ${fmtDueDate(rev.created_at)}`,
         isLocked: true,
         // the proposal is dated when the price was locked, not when it's printed
-        presentedOn: new Date(rev.created_at).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }),
+        presentedAt: new Date(rev.created_at),
         // draft change orders never print on the proposal — they get their own CO doc
         areas: d.areas.filter((a) => !(a.is_alternate && a.change_order)).map((a) => ({
           name: a.name,
@@ -338,9 +292,9 @@ export default function Proposal() {
     const kLive = hidden !== 0 && pricing.cabinetTotal > 0 ? (pricing.cabinetTotal + hidden) / pricing.cabinetTotal : 1
     return {
       refLabel: bid.job_number,
-      sourceLabel: 'Live numbers — snapshot before sending!',
+      sourceLabel: 'These prices can still change.',
       isLocked: false,
-      presentedOn: new Date().toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }),
+      presentedAt: new Date(),
       // draft change orders never print on the proposal — they get their own CO doc
       areas: areas.filter((a) => !(a.is_alternate && a.change_order_id)).map((area) => {
         const areaLines = linesByArea.get(area.id) ?? []
@@ -454,6 +408,8 @@ export default function Proposal() {
     : signers.find((p) => p.id === session?.user.id))
 
   async function printProposal() {
+    setConfirmDraft(false)
+    setReviewPrintError(null)
     if (lockedRev?.rev_number === null) {
       setReviewPrintError('Sign the approved proposal to create its client version before printing.'); return
     }
@@ -464,6 +420,18 @@ export default function Proposal() {
       } catch (e) { setReviewPrintError(e instanceof Error ? e.message : 'Could not verify the proposal review status.'); return }
     }
     window.print()
+    setSavedCopy(source)
+  }
+
+  // Saving this on a bid in review counts as an estimate change and clears its
+  // approval and signature, so there it only applies to the copy on screen.
+  const keepsReview = !!reviewRecord && reviewRecord.stage !== 'changes_requested'
+  async function changeDetail(on: boolean) {
+    setShowDetail(on)
+    setDetailError(false)
+    if (keepsReview || (canEdit && !review.context)) return
+    try { await checkedWrite(supabase!.from('bids').update({ detail_breakdown: on }).eq('id', id!).select('id').single()) }
+    catch { setDetailError(true) }
   }
 
   // Company identity lives in Settings → Company (text_settings table)
@@ -475,24 +443,61 @@ export default function Proposal() {
     web: terms.company_web ?? '',
   }
 
-  // Saved-PDF filename comes from the page title: "ESTIMATE 26-002 R1 - JOB NAME"
+  // Each contractor on the bid gets their own copy. Won work goes to the one it was won through.
+  const chosen = gcs.find(g => g.customer_id === params.get('to')) ?? gcs.find(g => g.won_through) ?? gcs[0]
+  const client = chosen?.customer
+  const contact = contacts.find(c => c.customer_id === chosen?.customer_id)
+
+  // Saved-PDF filename comes from the page title: "ESTIMATE 26-002 R1 - JOB NAME",
+  // plus the contractor when there is more than one copy to tell apart.
+  const fileName = bid && data && ['ESTIMATE ' + data.refLabel + (data.isLocked ? '' : ' DRAFT'), bid.name.toUpperCase(), ...(gcs.length > 1 && client ? [client.company.toUpperCase()] : [])].join(' - ')
   useEffect(() => {
-    if (bid && data) document.title = `ESTIMATE ${data.refLabel} - ${bid.name.toUpperCase()}`
+    if (fileName) document.title = fileName
     return () => {
       document.title = COMPANY.name || 'Estimating'
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bid, data])
+  }, [fileName])
 
   if (error)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
   if (!bid || !data) return <Loading />
 
-  const primary = gcs.find((g) => g.won_through) ?? gcs[0]
-  const gc = primary?.customer
-  const contact = contacts[0]
-  const party = partyLabels(gc?.type)
-  const namePlaceholder = `[${party.short.toUpperCase()} NAME]`
+  const internal = lockedRev?.rev_number === null
+  const finished = !!lockedRev && !internal
+  const bidding = ['received', 'working', 'sent'].includes(bid.status) && !bid.completed_at
+  const inReview = canEdit && (requiresBidReview || !!reviewRecord)
+  const stage = reviewRecord?.stage ?? null
+  const sent = reviewedSignature && lockedRev?.rev_number != null
+    ? wasSent(bid, { number: lockedRev.rev_number, signedAt: reviewedSignature.signed_at }) : bid.status === 'sent'
+  const step = proposalStep({ stage, sent, saved: savedCopy === source })
+  const showSteps = inReview && bidding && !!review.context
+  // One main button at a time: saving leads only when it is the step, or there are no steps.
+  const saveLeads = finished && (!inReview || (step === 2 && matchesReview) || (!reviewRecord && step === PROPOSAL_STEPS.length))
+
+  const saveButton = !internal && <button type="button" className={saveLeads ? 'index-primary' : 'index-secondary'}
+    onClick={() => finished ? void printProposal() : setConfirmDraft(true)}>{finished ? 'Save PDF or print' : 'Print a draft'}</button>
+  const actions = <>
+    {reviewRecord && !matchesReview && reviewRecord.revision_id && <button type="button" className="index-primary" onClick={() => setSource(reviewRecord.revision_id)}>Show the version in review</button>}
+    {canSignReviewed && signer?.signature_data && <button type="button" className="index-primary" disabled={review.busy} onClick={() => void review.transition('sign').catch(() => {})}>Sign approved proposal</button>}
+    {canSignLegacy && signer?.signature_data && <button type="button" className="index-secondary" onClick={() => setSigned(!signed)}>{signed ? 'Remove my signature' : 'Add my signature'}</button>}
+    {!reviewRecord && inReview && review.context && step === 0 && <Link className={!bidding || (canApproveExisting && review.context.approve_existing_revision) ? 'index-secondary' : 'index-primary'} to={`/bids/${bid.id}/estimate`}>Open estimate to submit</Link>}
+    {canApproveExisting && review.context?.approve_existing_revision && <button type="button" className={!reviewRecord && step === 0 ? 'index-primary' : 'index-secondary'} disabled={review.busy || !!review.error}
+      onClick={() => setRevisionToApprove(lockedRev!)}>Approve R{lockedRev!.rev_number} for signature</button>}
+    {saveButton}
+    {canEdit && !review.busy && !review.error && reviewedSignature && lockedRev?.rev_number != null && bid.id === id && bidding &&
+      <MarkProposalSent key={lockedRev.id} bid={bid} primary={step === 3} revision={{ id: lockedRev.id, number: lockedRev.rev_number, signedAt: reviewedSignature.signed_at }}
+        defaultDays={Number(settings.find(s => s.key === 'followup_days')?.value ?? 7)}
+        onSent={sentAt => {
+          setBid(current => current?.id === bid.id ? { ...current, status: 'sent', sent_at: sentAt } : current)
+          setProjectStatus(bid.id, 'sent')
+        }} />}
+  </>
+  const [status, help] = !inReview ? [finished ? `R${lockedRev!.rev_number} is ready to save or print` : 'No locked version yet', finished ? 'Its prices are locked.' : 'These prices can still change.']
+    : !review.context ? ['Checking the review status', '']
+      : step === PROPOSAL_STEPS.length ? ['This proposal was sent', 'If the price changes, submit the estimate for review again.']
+        : bid.status === 'won' ? ['This job has no approved proposal', 'If you need a signed copy, submit the estimate for review.']
+        : ['Submit the estimate for review', 'An admin approves and signs it before it goes to the customer.']
 
   return (
     <div className="zaid-page zaid-proposal proposal-page">
@@ -500,457 +505,55 @@ export default function Proposal() {
         message={`Approve the saved R${revisionToApprove.rev_number} for ${fmtMoney(Number(revisionToApprove.contract_amount))}, exactly as displayed. This replaces the current review selection and clears its signature status. Signing is a separate step and will keep R${revisionToApprove.rev_number}; no new revision will be created.`}
         confirmLabel="Approve for signature" onCancel={() => setRevisionToApprove(null)}
         onConfirm={() => { const revisionId = revisionToApprove.id; setRevisionToApprove(null); void review.transition('approve_existing', revisionId).catch(() => {}) }} />}
-      {reviewPrintError && <p className="print:hidden" role="alert">{reviewPrintError} <button className="index-secondary" onClick={() => window.location.reload()}>Reload proposal</button></p>}
-      {canEdit && (requiresBidReview || reviewRecord) && <div className="print:hidden"><BidReviewPanel assignedEstimatorId={review.context?.assigned_estimator_id} estimators={review.context?.estimators} history={review.context?.history} bidId={bid.id} review={reviewRecord ?? null} admin={isAdmin} editor={false} busy={review.busy} blocked={!!reviewRecord && !matchesReview} available={!!review.context} error={review.error} onAction={async (action, note, estimatorId) => { await review.transition(action, undefined, note, estimatorId) }} onRetry={() => void review.reload()} />{!reviewRecord && review.context && <p><Link to={`/bids/${bid.id}/estimate`} className="underline">Submit the estimate for review</Link> before signing this proposal.</p>}{reviewRecord && !matchesReview && reviewRecord.revision_id && <button className="index-secondary" onClick={() => setSource(reviewRecord.revision_id)}>Show the submitted revision</button>}{isAdmin && matchesReview && reviewRecord?.stage === 'approved' && !signer?.signature_data && <p>Add your signature on the <Link to="/team" className="underline">Team page</Link> before signing this proposal.</p>}</div>}
-      {bid.status === 'won' && seesMoney && <div className="rounded-lg border border-slate-300 bg-white p-3 mb-3 text-sm print:hidden">
-        <strong>Current job contract: {currentRevenueLoading ? 'Loading…' : fmtMoney(currentRevenue?.amount)}</strong>
-        <p className="text-xs text-slate-500">{currentRevenueLoading ? '' : currentRevenue?.note} This proposal still shows its own saved revision or working estimate; approved COs have separate documents.</p>
-        <Link to={`/bids/${bid.id}#awarded-contract`} className="underline">Awarded contract details</Link>
-      </div>}
-      {/* Screen-only toolbar */}
-      <div className="mb-4 flex flex-wrap items-center gap-3 print:hidden">
-        <label className="flex items-center gap-2 text-sm text-slate-600">
-          Pricing from:
-          <select
-            value={source ?? 'live'}
-            onChange={(e) => setSource(e.target.value)}
-            className="input mt-0 w-auto py-1.5"
-          >
-            {revisions.filter(r => r.rev_number !== null || r.id === reviewRecord?.revision_id).map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.rev_number === null ? 'Internal review' : `R${r.rev_number}`} — {fmtMoney(Number(r.contract_amount))} (locked)
-              </option>
-            ))}
-            <option value="live">Live numbers (right now)</option>
-          </select>
-        </label>
-        <span className={`rounded-full border px-3 py-1 font-mono text-[11px] uppercase tracking-wider ${data.isLocked ? 'border-emerald-400 bg-emerald-50 text-emerald-800' : 'border-amber-400 bg-amber-50 text-amber-800'}`}>
-          {data.sourceLabel}
-        </span>
-        {canApproveExisting && <button className="index-primary" disabled={review.busy || !review.context?.approve_existing_revision || !!review.error}
-          onClick={() => setRevisionToApprove(lockedRev!)}>Approve R{lockedRev!.rev_number} for signature</button>}
-        {canApproveExisting && review.context && !review.context.approve_existing_revision && <span role="status">Approving existing revisions will be available after the database update is published.</span>}
-        {canManageBids && (
-          <label
-            className="flex cursor-pointer items-center gap-1.5 text-sm text-slate-600"
-            title="Print each cabinet's materials and labor at the charged price, plus every added cost"
-          >
-            <input
-              type="checkbox"
-              checked={showDetail}
-              onChange={(e) => {
-                const v = e.target.checked
-                setShowDetail(v)
-                void supabase!.from('bids').update({ detail_breakdown: v }).eq('id', bid.id)
-              }}
-              className="h-4 w-4 accent-slate-900"
-            />
-            Detailed breakdown
+      {confirmDraft && <ConfirmDialog title="Print a draft?" confirmLabel="Print draft"
+        message="These prices are not locked and can still change, so don't send this copy to a customer. Every page is marked DRAFT."
+        onCancel={() => setConfirmDraft(false)} onConfirm={() => void printProposal()} />}
+
+      <section className="proposal-bar print:hidden" aria-label="Proposal steps">
+        {showSteps && <ol className="proposal-steps">{PROPOSAL_STEPS.map((name, i) => <li key={name} className={i < step ? 'is-done' : i === step ? 'is-current' : undefined} aria-current={i === step ? 'step' : undefined}>
+          <span>{i < step ? <><UiIcon name="check" /><span className="sr-only">Done: </span></> : i + 1}</span>{name}
+        </li>)}</ol>}
+        {inReview && reviewRecord
+          ? <BidReviewPanel assignedEstimatorId={review.context?.assigned_estimator_id} estimators={review.context?.estimators} history={review.context?.history} bidId={bid.id} review={reviewRecord} admin={isAdmin} editor={false} busy={review.busy} blocked={!matchesReview} available={!!review.context} error={review.error}
+            onAction={async (action, note, estimatorId) => { await review.transition(action, undefined, note, estimatorId) }} onRetry={() => void review.reload()}>{actions}</BidReviewPanel>
+          : <div className="bid-review-panel">
+            <div className="review-panel-summary"><strong>{status}</strong>{help && <p>{help}</p>}</div>
+            <div className="review-panel-actions">{actions}</div>
+            {review.error && <p role="alert">{review.error} <button type="button" className="index-secondary" onClick={() => void review.reload()}>Reload review status</button></p>}
+          </div>}
+        {canSignReviewed && !signer?.signature_data && <p className="proposal-note">Add your signature on the <Link to="/team">Team page</Link> before signing this proposal.</p>}
+        {reviewPrintError && <p className="proposal-note" role="alert">{reviewPrintError} <button type="button" className="index-secondary" onClick={() => window.location.reload()}>Reload proposal</button></p>}
+        <div className="proposal-options">
+          <label>Version
+            <select value={source ?? 'live'} onChange={(e) => setSource(e.target.value)} className="input">
+              {revisions.filter(r => r.rev_number !== null || r.id === reviewRecord?.revision_id).map((r) => (
+                <option key={r.id} value={r.id}>{r.rev_number === null ? 'Internal review' : `R${r.rev_number}`}, {fmtMoney(Number(r.contract_amount))} (locked)</option>
+              ))}
+              <option value="live">Current estimate (not locked)</option>
+            </select>
+            <small>{data.sourceLabel}</small>
           </label>
-        )}
-        {signer?.signature_data && (reviewedSignature || canSignReviewed || canSignLegacy) && (
-          signatureVisible ? (
-            <span className="ml-auto flex items-center gap-2 text-sm">
-              <span className="rounded-full border border-emerald-400 bg-emerald-50 px-3 py-1 font-mono text-[11px] uppercase tracking-wider text-emerald-800">Signed</span>
-              {!reviewRecord && <button onClick={() => setSigned(false)} className="text-xs text-slate-500 underline decoration-dotted hover:text-slate-900">remove</button>}
-            </span>
-          ) : (
-            <button
-              disabled={review.busy}
-              onClick={() => { if (canSignReviewed) void review.transition('sign').catch(() => {}); else if (canSignLegacy) setSigned(true) }}
-              title="Put your signature in the vendor box"
-              className="ml-auto rounded-md bg-slate-900 px-4 py-1.5 text-sm font-semibold text-white hover:bg-slate-700"
-            >
-              {reviewRecord ? 'Sign approved proposal' : 'Sign'}
-            </button>
-          )
-        )}
-        {canEdit && !review.busy && !review.error && reviewedSignature && lockedRev?.rev_number != null
-          && bid.id === id && ['received', 'working', 'sent'].includes(bid.status) && !bid.completed_at &&
-          <MarkProposalSent key={lockedRev.id} bid={bid} revision={{ id: lockedRev.id, number: lockedRev.rev_number, signedAt: reviewedSignature.signed_at }}
-            defaultDays={Number(settings.find(s => s.key === 'followup_days')?.value ?? 7)}
-            onSent={sentAt => {
-              setBid(current => current?.id === bid.id ? { ...current, status: 'sent', sent_at: sentAt } : current)
-              setProjectStatus(bid.id, 'sent')
-            }} />}
-        <button
-          onClick={() => void printProposal()}
-          className={`rounded-md bg-slate-900 px-4 py-1.5 text-sm font-semibold text-white hover:bg-slate-700 ${signer?.signature_data ? '' : 'ml-auto'}`}
-        >
-          Print / Save PDF
-        </button>
-      </div>
-
-      <div className="light-doc mx-auto max-w-[7.7in] bg-white p-8 text-[13px] leading-snug text-slate-900 shadow-lg print:max-w-none print:p-0 print:shadow-none">
-        {/* ---------- Letterhead ---------- */}
-        <header className="flex items-start justify-between border-b-4 border-slate-900 pb-3">
-          <div className="flex items-center gap-4">
-            {logoOk && LOGO_URL ? (
-              <img
-                src={LOGO_URL}
-                alt={COMPANY.name}
-                className="h-24 w-auto max-w-[20rem] object-contain"
-                onError={() => setLogoOk(false)}
-              />
-            ) : (
-              <div className="text-2xl font-bold tracking-tight">{COMPANY.name}</div>
-            )}
-            <div className="text-[11px] leading-relaxed text-slate-500">
-              {COMPANY.address}
-              <br />
-              {COMPANY.phone} · {COMPANY.email}
-              <br />
-              {COMPANY.web}
-            </div>
-          </div>
-          <div className="text-right">
-            <div className="font-mono text-[11px] uppercase tracking-widest text-slate-500">Millwork Estimate</div>
-            <div className="font-mono text-sm font-semibold">{data.refLabel}</div>
-          </div>
-        </header>
-
-        {/* ---------- Parties table ---------- */}
-        <table className="mt-4 w-full border-2 border-slate-900 text-[12px]">
-          <tbody>
-            <tr className="divide-x-2 divide-slate-900 border-b-2 border-slate-900 bg-slate-100 font-mono text-[10px] uppercase tracking-wider">
-              <td className="px-2 py-1">Client</td>
-              <td className="px-2 py-1">Prepared by</td>
-              <td className="px-2 py-1">Project</td>
-              <td className="px-2 py-1">Terms (full terms in Work Authorization)</td>
-            </tr>
-            <tr className="divide-x-2 divide-slate-900 align-top">
-              <td className="w-1/4 px-2 py-1.5">
-                <div className="font-semibold">{gc?.company ?? '—'}</div>
-                {contact && <div>Contact: {contact.name}</div>}
-                {contact?.email && <div className="break-all">{contact.email}</div>}
-                {(contact?.phone || gc?.phone) && <div>{contact?.phone ?? gc?.phone}</div>}
-              </td>
-              <td className="w-1/4 px-2 py-1.5">
-                <div className="font-semibold">{COMPANY.name}</div>
-                <div>{COMPANY.phone}</div>
-                <div className="break-all">{COMPANY.email}</div>
-              </td>
-              <td className="w-1/4 px-2 py-1.5">
-                <div className="font-semibold">{bid.name}</div>
-                {bid.address && <div>{bid.address}</div>}
-              </td>
-              <td className="w-1/4 px-2 py-1.5">
-                <ol className="list-decimal pl-4">
-                  {(terms.proposal_terms_summary ?? '').split('\n').map((t) => t.trim()).filter(Boolean).map((t, i) => (
-                    <li key={i}>{t}</li>
-                  ))}
-                </ol>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-
-        <div className="mt-2 flex flex-wrap justify-between gap-x-6 text-[12px]">
-          <span>
-            <b>Presented on:</b> {data.presentedOn}
-            {data.drawingsDate && (
-              <>
-                {' · '}
-                <b>Proposal based on:</b> architect's drawing set dated{' '}
-                {new Date(data.drawingsDate + 'T12:00').toLocaleDateString(undefined, { month: '2-digit', day: '2-digit', year: 'numeric' })}
-              </>
-            )}
-          </span>
-          <span className="font-semibold">{data.isLocked ? data.refLabel.replace(bid.job_number, 'Revision').trim() : 'Draft (live)'}</span>
+          {gcs.length > 1 && <label>Addressed to
+            <select value={chosen?.customer_id} className="input" onChange={e => setParams(p => { p.set('to', e.target.value); return p }, { replace: true })}>
+              {gcs.map(g => <option key={g.customer_id} value={g.customer_id}>{g.customer?.company}</option>)}
+            </select>
+            <small>Save one copy for each contractor.</small>
+          </label>}
+          {canManageBids && <label className="proposal-check">
+            <input type="checkbox" checked={showDetail} onChange={e => void changeDetail(e.target.checked)} />
+            <span>Show the price breakdown<small>Lists each item's materials and labor at the charged price, plus added costs.{keepsReview && ' Applies to this copy only, so the review is not affected.'}</small></span>
+          </label>}
         </div>
+        {detailError && <p className="proposal-note" role="alert">The breakdown setting shows here but could not be saved. Try again.</p>}
+        {!client && <p className="proposal-note" role="status">No contractor is on this {bid.status === 'won' ? 'job' : 'bid'} yet. <Link to={`/bids/${bid.id}`}>Add one on Details</Link> so the proposal has a name on it.</p>}
+        {bid.status === 'won' && seesMoney && <p className="proposal-note">Current job contract: <strong>{currentRevenueLoading ? 'Loading…' : fmtMoney(currentRevenue?.amount)}</strong>. {currentRevenueLoading ? '' : currentRevenue?.note} This page shows its own saved version. <Link to={`/bids/${bid.id}#awarded-contract`}>Awarded contract details</Link></p>}
+      </section>
 
-        {/* ---------- Price summary ---------- */}
-        <table className="mt-3 w-full border-2 border-slate-900 text-[12px]">
-          <tbody>
-            {data.alternates > 0 && (
-              <SummaryRow label="Options (priced separately below)" value={fmtMoney(data.alternates)} />
-            )}
-            {data.adjustment !== 0 && (
-              <SummaryRow
-                label={data.adjustmentNote ?? (data.adjustment < 0 ? 'Discount' : 'Adjustment')}
-                value={fmtMoney(data.adjustment)}
-              />
-            )}
-            <tr className="bg-slate-100 font-semibold">
-              <td className="px-2 py-1.5">
-                ESTIMATED TOTAL — {scopeWording(data.installIncluded, data.deliveryIncluded)} — NOT INCLUDING TAXES
-              </td>
-              <td className="px-2 py-1.5 text-right tabular-nums">{fmtMoney(data.contract)}</td>
-            </tr>
-            <tr className="border-t border-slate-300 text-[11px] text-slate-600">
-              <td className="px-2 py-1">
-                {data.taxExempt
-                  ? 'Tax exempt — certificate on file.'
-                  : 'Sales tax to be collected if not provided with a Texas resale or tax-exempt certificate'}
-              </td>
-              <td className="px-2 py-1 text-right tabular-nums">{data.taxExempt ? '—' : fmtMoney(data.tax)}</td>
-            </tr>
-            <tr className="border-t-2 border-slate-900 bg-slate-100 font-semibold">
-              <td className="px-2 py-1.5">TOTAL INCLUDING TAX</td>
-              <td className="px-2 py-1.5 text-right tabular-nums">{fmtMoney(data.contract + (data.taxExempt ? 0 : data.tax))}</td>
-            </tr>
-          </tbody>
-        </table>
-
-        {showDetail && data.addersDetail.some((a) => a.enabled) && (
-          <div className="mt-2 border border-slate-400 text-[11px]">
-            <div className="border-b border-slate-400 bg-slate-100 px-2 py-1 font-semibold">
-              Added costs — included in the total above
-            </div>
-            {data.addersDetail.filter((a) => a.enabled).map((a) => (
-              <div key={a.label} className="flex justify-between gap-4 border-t border-slate-200 px-2 py-0.5 first:border-t-0">
-                <span>{a.label}</span>
-                <span className="tabular-nums">{fmtMoney(a.price)}</span>
-              </div>
-            ))}
-            {data.addersDetail.some((a) => !a.enabled) && (
-              <div className="border-t border-slate-300 px-2 py-0.5 text-slate-500">
-                Not included: {data.addersDetail.filter((a) => !a.enabled).map((a) => a.label).join('; ')}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ---------- Item blocks ---------- */}
-        <div className="mt-4 space-y-3">
-          {data.areas.map((area, i) => (
-            <div key={i} className="break-inside-avoid border-2 border-slate-900">
-              <div className="flex items-center gap-2 border-b border-slate-400 bg-slate-100 px-2 py-1 text-[12px] font-semibold">
-                Item {i + 1} | {area.name} | {area.multiplier} Unit{area.multiplier > 1 ? 's' : ''}
-                {area.is_alternate && <span className="font-normal text-violet-700">(OPTION)</span>}
-                <span className="ml-auto font-normal">
-                  Drawing Ref: <b>{area.sheet_ref ?? '—'}</b>
-                </span>
-              </div>
-              <div className="px-2 py-1.5 text-[12px]">
-                <div>
-                  <b>Includes:</b> {area.includes}
-                </div>
-                {showDetail && area.breakdown.length > 0 && (
-                  <div className="mt-1.5 border border-slate-400 text-[11px]">
-                    {area.breakdown.map((l, j) => (
-                      <div key={j} className={j > 0 ? 'border-t border-slate-400' : ''}>
-                        <div className="flex justify-between gap-4 bg-slate-50 px-2 py-0.5 font-semibold">
-                          <span>{l.label} — {l.qtyLabel}</span>
-                          <span className="tabular-nums">{fmtMoney(l.price)}</span>
-                        </div>
-                        {[...l.materials].sort((x, y) => x.name.localeCompare(y.name)).map((m, k) => (
-                          <div key={k} className="flex justify-between gap-4 px-4 py-px text-slate-600">
-                            <span>{m.name} — {m.qty}{m.unit ? ` ${m.unit}` : ''}</span>
-                            <span className="tabular-nums">{fmtMoney(m.price)}</span>
-                          </div>
-                        ))}
-                        {l.laborPrice > 0 && (
-                          <div className="flex justify-between gap-4 px-4 py-px text-slate-600">
-                            <span>Shop labor & fabrication — {l.laborHours} hrs</span>
-                            <span className="tabular-nums">{fmtMoney(l.laborPrice)}</span>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {area.inclusions && (
-                  <div className="mt-0.5">
-                    <b>Also includes:</b> <span className="whitespace-pre-wrap">{area.inclusions}</span>
-                  </div>
-                )}
-                {area.finishes.length > 0 && (
-                  <div className="mt-0.5">
-                    <b>Finishes:</b> {area.finishes.map((f) => `${f.slot}: ${f.name}`).join('; ')}
-                  </div>
-                )}
-                {area.hardware.length > 0 && (
-                  <div className="mt-0.5">
-                    <b>Hardware:</b> {area.hardware.join('; ')}
-                  </div>
-                )}
-                {(area.exclusions || data.exclusions) && (
-                  <div className="mt-0.5">
-                    <b>Exclusions:</b>{' '}
-                    <span className="whitespace-pre-wrap">
-                      {[area.exclusions, data.exclusions].filter(Boolean).join('; ')}
-                    </span>
-                  </div>
-                )}
-                {area.is_alternate && (
-                  <div className="mt-0.5">
-                    <b>Option price (all costs included):</b> {fmtMoney(area.total)}
-                  </div>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* ---------- Inclusions ---------- */}
-        {data.inclusions && (
-          <div className="mt-4 break-inside-avoid text-[12px]">
-            <div className="font-mono text-[10px] uppercase tracking-widest text-slate-500">Inclusions</div>
-            <p className="whitespace-pre-wrap">{data.inclusions}</p>
-          </div>
-        )}
-
-        {/* ---------- Work Authorization (one printed page) ---------- */}
-        <div className="mt-8 break-before-page text-[11px] leading-snug">
-          <header className="flex items-center gap-3 border-b-4 border-slate-900 pb-1.5">
-            {logoOk && LOGO_URL && (
-              <img src={LOGO_URL} alt="" className="h-24 w-auto max-w-[20rem] object-contain" onError={() => setLogoOk(false)} />
-            )}
-            <div>
-              <div className="text-lg font-bold tracking-tight">WORK AUTHORIZATION AGREEMENT</div>
-              <div className="mt-0.5 text-[10px] text-slate-500">
-                {logoOk && LOGO_URL ? '' : `${COMPANY.name} · `}{COMPANY.address} · {COMPANY.phone} · {COMPANY.email}
-              </div>
-            </div>
-          </header>
-
-          <table className="mt-2 w-full">
-            <tbody>
-              <WaRow k="Date" v={data.presentedOn} />
-              <WaRow k="Agreement No." v={data.refLabel} />
-              <WaRow k="Issued To" v={gc?.company ?? namePlaceholder} />
-              <WaRow k={`${party.short} Address`} v={gc?.address ?? '—'} />
-              <WaRow k={`${party.short} Contact`} v={contact ? [contact.name, contact.email, contact.phone].filter(Boolean).join(' / ') : '—'} />
-              <WaRow k="Project" v={bid.name} />
-              <WaRow k="Project Address" v={bid.address ?? '—'} />
-              <WaRow k="Estimate Ref" v={`${COMPANY.name} Est. # ${data.refLabel}, ${data.presentedOn}`} />
-            </tbody>
-          </table>
-
-          <SectionTitle small>Scope of Work</SectionTitle>
-          <p>
-            Vendor shall furnish all labor, materials, equipment, fabrication, delivery, and
-            installation as described in the referenced {COMPANY.name} estimate (incorporated by
-            reference){data.inclusions ? ' and as further described here:' : '.'}
-          </p>
-          {data.inclusions && <p className="mt-0.5 whitespace-pre-wrap">{data.inclusions}</p>}
-          {data.exclusions && (
-            <p className="mt-0.5">
-              <b>Exclusions:</b> <span className="whitespace-pre-wrap">{data.exclusions}</span>
-            </p>
-          )}
-
-          <SectionTitle small>Contract Amount</SectionTitle>
-          {(() => {
-            const options = data.areas.filter((a) => a.is_alternate)
-            const taxRate = data.taxExempt || data.contract <= 0 ? 0 : data.tax / data.contract
-            const withTax = (amount: number) => amount * (1 + taxRate)
-            return (
-              <>
-                <table className="w-full border-2 border-slate-900">
-                  <tbody>
-                    <tr className="border-b border-slate-300">
-                      <td className="px-2 py-1 font-semibold">
-                        Contract Amount (Lump Sum{options.length > 0 ? ' — base bid' : ''})
-                      </td>
-                      <td className="px-2 py-1 text-right font-semibold tabular-nums">{fmtMoney(data.contract)}</td>
-                    </tr>
-                    <tr className="border-b border-slate-300">
-                      <td className="px-2 py-0.5">Tax</td>
-                      <td className="px-2 py-0.5 text-right tabular-nums">{data.taxExempt ? 'exempt' : fmtMoney(data.tax)}</td>
-                    </tr>
-                    <tr className={`bg-slate-100 font-semibold ${options.length > 0 ? 'border-b-2 border-slate-900' : ''}`}>
-                      <td className="px-2 py-1">Total including tax{options.length > 0 ? ' — base bid' : ''}</td>
-                      <td className="px-2 py-1 text-right tabular-nums">{fmtMoney(data.contract + (data.taxExempt ? 0 : data.tax))}</td>
-                    </tr>
-                    {options.map((o, i) => (
-                      <tr key={i} className="border-b border-slate-300 last:border-b-0">
-                        <td className="px-2 py-1">
-                          <span className="mr-1.5 inline-block h-3.5 w-3.5 translate-y-0.5 border-2 border-slate-900" />
-                          <span className="mr-1 inline-block w-12 translate-y-[3px] border-b-2 border-slate-900" />
-                          <span className="mr-2 font-mono text-[8px] uppercase tracking-wider text-slate-500">initial</span>
-                          <b>Option — {o.name}:</b> add {fmtMoney(o.total)}
-                          {!data.taxExempt && ' + tax'}
-                        </td>
-                        <td className="px-2 py-1 text-right tabular-nums whitespace-nowrap">
-                          total w/ option: <b>{fmtMoney(withTax(data.contract + o.total))}</b>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {options.length > 0 && (
-                  <p className="mt-0.5 text-[10px] text-slate-600">
-                    Check and initial the option(s) accepted — the checked total becomes the Contract
-                    Amount{options.length > 1 ? '. If more than one option is accepted, their add prices combine' : ''}.
-                  </p>
-                )}
-              </>
-            )
-          })()}
-
-          {(terms.wa_payment_terms ?? '').trim() !== '' && (
-            <>
-              <SectionTitle small>Payment Terms</SectionTitle>
-              <ul className="list-disc pl-5 space-y-px">
-                {terms.wa_payment_terms.split('\n').map((l) => l.trim()).filter(Boolean).map((l, i) => (
-                  <li key={i}>{l}</li>
-                ))}
-              </ul>
-            </>
-          )}
-
-          {(terms.wa_conditions ?? '').trim() !== '' && (
-            <>
-              <SectionTitle small>Conditions</SectionTitle>
-              <ul className="list-disc pl-5 space-y-px">
-                {terms.wa_conditions.split('\n').map((l) => l.trim()).filter(Boolean).map((l, i) => (
-                  <li key={i}>{l}</li>
-                ))}
-              </ul>
-            </>
-          )}
-
-          <SectionTitle small>Acceptance</SectionTitle>
-          <p>By signing below, both parties accept the terms set forth in this Work Authorization Agreement.</p>
-          <div className="mt-3 grid grid-cols-2 gap-8 break-inside-avoid">
-            <VendorSignature
-              companyName={COMPANY.name}
-              signatureSrc={signatureVisible ? signer?.signature_data : null}
-              signerName={signatureVisible ? signer?.signer_name : null}
-              signerTitle={signatureVisible ? signer?.signer_title : null}
-              date={reviewedSignature?.signed_at ? new Date(reviewedSignature.signed_at).toLocaleDateString() : data.presentedOn}
-            />
-            <div>
-              <div className="font-semibold">{party.signer} — {gc?.company ?? namePlaceholder}</div>
-              <div className="mt-8 border-t-2 border-slate-900 pt-0.5 text-[9px] uppercase tracking-wider text-slate-500">
-                Signature / Printed Name / Title / Date
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+      <ProposalDocument data={data} company={COMPANY} projectName={bid.name} projectAddress={bid.address} client={client} contact={contact}
+        termsSummary={terms.proposal_terms_summary} paymentTerms={terms.wa_payment_terms} conditions={terms.wa_conditions}
+        goodUntil={priceGoodUntil([terms.proposal_terms_summary, terms.wa_conditions], data.presentedAt)}
+        mark={internal ? 'INTERNAL REVIEW' : data.isLocked ? null : 'DRAFT'} showDetail={showDetail}
+        signature={signatureVisible && signer ? { src: signer.signature_data, name: signer.signer_name, title: signer.signer_title, signedAt: reviewedSignature?.signed_at ?? null } : null} />
     </div>
-  )
-}
-
-function SummaryRow({ label, value }: { label: string; value: string }) {
-  return (
-    <tr className="border-b border-slate-300 last:border-b-0">
-      <td className="px-2 py-1">{label}</td>
-      <td className="px-2 py-1 text-right tabular-nums">{value}</td>
-    </tr>
-  )
-}
-
-function WaRow({ k, v }: { k: string; v: string }) {
-  return (
-    <tr className="border-b border-slate-200">
-      <td className="w-28 py-0.5 pr-2 font-mono text-[8.5px] uppercase tracking-wider text-slate-500">{k}</td>
-      <td className="py-0.5">{v}</td>
-    </tr>
-  )
-}
-
-function SectionTitle({ children, small }: { children: React.ReactNode; small?: boolean }) {
-  return (
-    <h3
-      className={`border-b border-slate-900 font-mono font-semibold uppercase tracking-widest ${
-        small ? 'mb-0.5 mt-2 pb-px text-[9px]' : 'mb-1 mt-4 pb-0.5 text-[11px]'
-      }`}
-    >
-      {children}
-    </h3>
   )
 }

@@ -1,11 +1,13 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import Modal from './Modal'
 import { Link } from 'react-router-dom'
 import type { BidReview, BidReviewNote, ReviewAction, ReviewEstimator } from '../lib/bidReview'
 import { canReviewAction, reviewStageLabel } from '../lib/bidReview'
 
-export default function BidReviewPanel({ bidId, review, history = [], assignedEstimatorId, estimators = [], admin, editor, busy, blocked, error, available, onAction, onRetry, missingPrices = 0 }: {
+export default function BidReviewPanel({ bidId, review, history = [], assignedEstimatorId, estimators = [], admin, editor, busy, blocked, error, available, onAction, onRetry, missingPrices = 0, children }: {
   missingPrices?: number
+  /** the page's own steps after the review; replaces the link to the proposal */
+  children?: ReactNode
   bidId: string; review: BidReview | null; admin: boolean; editor: boolean; busy: boolean; blocked: boolean
   history?: BidReviewNote[]
   assignedEstimatorId?: string | null; estimators?: ReviewEstimator[]
@@ -35,8 +37,9 @@ export default function BidReviewPanel({ bidId, review, history = [], assignedEs
         </Modal>}
       </>}
       {canReviewAction('approve', review?.stage ?? null, admin, editor) && <button className="index-primary" disabled={busy || blocked} onClick={() => void run('approve')}>Approve for signature</button>}
-      {admin && review?.stage === 'approved' && <Link className="index-primary" to={`/bids/${bidId}/proposal`}>Open proposal to sign</Link>}
+      {children === undefined && admin && review?.stage === 'approved' && <Link className="index-primary" to={`/bids/${bidId}/proposal`}>Open proposal to sign</Link>}
       {canReviewAction('return', review?.stage ?? null, admin, editor) && <button className="index-secondary" disabled={busy || blocked} onClick={() => { if (!returning) setRecipient(estimators.some(p => p.id === assignedEstimatorId) ? (assignedEstimatorId ?? '') : ''); setReturning(!returning) }}>Return for changes</button>}
+      {children}
     </div>
     {noteCount > 0 && <details key={bidId} className="review-note-history">
       <summary>Review notes <span className="review-count">{noteCount}</span></summary>

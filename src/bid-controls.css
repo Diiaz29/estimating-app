@@ -70,7 +70,6 @@
     line-height:22px;
   }
   .zaid-app .zaid-bid-layout .estimate-summary-lines > div > span:first-child { font-size:13px; }
-  .zaid-app .zaid-bid-layout .zaid-proposal > .flex:first-child { gap:16px; }
   .zaid-app .zaid-bid-layout .zaid-plans > label { max-width:400px; }
   .zaid-app .zaid-bid-layout :is(.zaid-jobschedule,.zaid-plans,.zaid-actuals) { max-width:none; }
   .zaid-app .zaid-bid-layout :is(.zaid-jobschedule,.zaid-plans,.zaid-actuals) h1 {
