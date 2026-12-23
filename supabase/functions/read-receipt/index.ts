@@ -109,8 +109,8 @@ Deno.serve(async (req) => {
   const client = new Anthropic({ apiKey })
   try {
     const response = await client.messages.create({
-      model: 'claude-opus-5',
-      max_tokens: 1024,
+      model: 'claude-opus-5-6',
+      max_tokens: 16000, // thinking counts toward this too
       output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
       system:
         'You read purchase receipts for a millwork shop\'s bookkeeping. Pull out the purchase date, the grand total that was actually charged (after tax, after any discounts — not a subtotal and not "amount tendered" for cash), the merchant name, and the last four digits of the card that was used. Use null for anything you cannot see clearly. Dates are US style (month/day/year) unless the receipt clearly says otherwise.',
@@ -123,6 +123,8 @@ Deno.serve(async (req) => {
     })
 
     if (response.stop_reason === 'refusal') return json(200, { ok: false, reason: 'Could not read this file' })
+    // Opus 5.6 can stop when its output never matched SCHEMA; that text can't be trusted
+    if (response.stop_reason === 'schema_enforcement_failed') return json(200, { ok: false, reason: 'Could not read this file — try again' })
     const text = response.content.find((b) => b.type === 'text')?.text ?? ''
     const parsed = JSON.parse(text) as {
       date: string | null
