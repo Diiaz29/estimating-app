@@ -35,6 +35,7 @@ import JobSchedule from './pages/JobSchedule'
 import Reports from './pages/Reports'
 import LibrariesLayout from './components/LibrariesLayout'
 import BidLayout from './components/BidLayout'
+import AdminPage from './components/AdminPage'
 import Materials from './pages/libraries/Materials'
 import Finishes from './pages/libraries/Finishes'
 import Assemblies from './pages/libraries/Assemblies'
@@ -78,7 +79,7 @@ function Gate() {
           <Route path="estimate" element={<Estimate />} />
           <Route path="revisions/:revId" element={<RevisionView />} />
           <Route path="order" element={<OrderSheet />} />
-          <Route path="math" element={<MathView />} />
+          <Route path="math" element={<AdminPage><MathView /></AdminPage>} />
           <Route path="proposal" element={<Proposal />} />
           <Route path="actuals" element={<Actuals />} />
           <Route path="budget" element={<Budget />} />

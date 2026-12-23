@@ -855,13 +855,15 @@ export default function Estimate() {
           {bid.name} — estimate
         </h1>
         {!canEdit && <ViewOnlyBanner />}
-        <Link
-          to={`/bids/${bid.id}/math`}
-          className="index-secondary estimate-math-link shrink-0 whitespace-nowrap"
-          title="See every calculation behind these numbers"
-        >
-          Show the math
-        </Link>
+        {isAdmin && (
+          <Link
+            to={`/bids/${bid.id}/math`}
+            className="index-secondary estimate-math-link shrink-0 whitespace-nowrap"
+            title="See every calculation behind these numbers"
+          >
+            Show the math
+          </Link>
+        )}
       </div>
 
       <SaveFeedback state={saves} retry={saves.queue.retry} explanation="Submit saved changes for review. Signing the approved proposal creates the numbered client revision." />
