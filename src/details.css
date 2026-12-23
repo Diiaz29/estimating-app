@@ -1,0 +1,53 @@
+/* Bid and job Details page: one titled card per subject. Screen only. */
+@media screen {
+  .zaid-app .detail-card { min-width:0; margin:0; padding:20px 24px 24px; border:1px solid var(--z-line); border-radius:8px; background:var(--z-paper); scroll-margin-top:80px; }
+  .zaid-app .zaid-biddetail .detail-card h2 { margin:0; font-size:18px; font-weight:600; line-height:36px; }
+  .detail-head { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:36px; }
+  .detail-note { max-width:65ch; margin:0; color:var(--z-muted); font-size:14px; }
+  .zaid-app .zaid-bid-layout .zaid-biddetail > section + section { margin-top:20px; }
+  .zaid-app .detail-card > p.detail-note { margin:0; }
+  .detail-note a { color:var(--z-ink); text-decoration:underline; }
+  .detail-card > :is(.detail-fields,.detail-address,.detail-check,.detail-add) { margin-top:12px; }
+  .detail-pair { display:grid; gap:20px; }
+  .detail-fields { display:grid; gap:16px 20px; align-items:start; }
+  .zaid-app .detail-card > .detail-fields.is-project { margin-top:0; }
+  .detail-field { display:block; min-width:0; color:var(--z-muted); font-size:14px; }
+  .detail-field > small, .detail-hint { display:block; margin:4px 0 0; color:var(--z-muted); font-size:13px; line-height:1.5; }
+  .detail-address { display:flex; align-items:flex-end; gap:10px; margin-bottom:16px; }
+  .detail-address > .detail-field { flex:1; }
+  .zaid-app .detail-address .copy-address-control { margin:0; }
+  .detail-address [role=status]:empty { display:none; }
+  .detail-check { display:inline-flex; align-items:center; gap:10px; min-height:44px; font-size:14px; cursor:pointer; }
+  .zaid-app .detail-check input { flex:none; width:18px; height:18px; min-height:0; margin:0; accent-color:var(--z-accent); }
+
+  .detail-contractors ul { margin:8px 0 12px; padding:0; list-style:none; }
+  .detail-contractors li { display:flex; flex-wrap:wrap; align-items:center; gap:0 14px; min-height:48px; border-bottom:1px solid var(--z-line); font-size:14px; }
+  .detail-contractors li > a { flex:1 1 140px; min-width:0; padding:8px 0; color:var(--z-ink); font-weight:500; overflow-wrap:anywhere; }
+  .detail-contractors li > a:hover { text-decoration:underline; }
+  .detail-won { display:inline-flex; align-items:center; gap:5px; color:#047857; font-weight:600; }
+  .dark .detail-won { color:#6ee7b7; }
+  .detail-won svg { width:15px; height:15px; }
+  .zaid-app .detail-quiet { min-height:36px; padding:0 4px; border:0; background:none; color:var(--z-muted); font-size:14px; text-decoration:underline; text-underline-offset:3px; }
+  .zaid-app .detail-quiet:hover:not(:disabled) { color:var(--z-ink); }
+  .detail-add { display:flex; flex-wrap:wrap; align-items:flex-end; gap:10px; margin-bottom:12px; }
+  .detail-add > .detail-field { flex:1 1 200px; }
+
+  .detail-footer { padding-top:16px; border-top:1px solid var(--z-line); }
+  .detail-footer > div { display:flex; flex-wrap:wrap; gap:12px; }
+  .zaid-app .detail-delete { margin-left:auto; color:#b91c1c; }
+  .dark .zaid-app .detail-delete, .zaid-app.dark .detail-delete { color:#fca5a5; }
+
+  @media(min-width:640px) {
+    .detail-fields.is-two { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .detail-fields.is-three { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .detail-fields.is-project { grid-template-columns:minmax(0,2fr) minmax(0,1fr); }
+    .detail-field.is-wide { grid-column:1 / -1; }
+  }
+  @media(min-width:1000px) { .detail-pair { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  @media(max-width:640px) {
+    .zaid-app .detail-card { padding:16px; }
+    .detail-contractors li:has(> .detail-won, > button + button) > a { flex-basis:100%; }
+    .detail-address { flex-direction:column; align-items:stretch; }
+    .zaid-app .zaid-bid-layout .zaid-biddetail :is(.detail-card,.detail-footer) :is(.input,button) { min-height:44px; }
+  }
+}

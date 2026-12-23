@@ -19,11 +19,13 @@ import type { BidAward } from '../lib/awardedContract'
 import AwardedContractSection from '../components/AwardedContractSection'
 import PlansSection from '../components/PlansSection'
 import BidEstimatorAssignment from '../components/BidEstimatorAssignment'
+import BidContractors from '../components/BidContractors'
 import { loadBidArchives, setBidArchived } from '../lib/bidArchives'
 import { duplicateBid } from '../lib/duplicateBid'
 import { notifyProjectChanged } from '../lib/projectEvents'
 import { projectTabs } from '../lib/navigation'
 import { useProjectNavigation } from '../components/ProjectNavigation'
+import '../details.css'
 
 export default function BidDetail() {
   const { id } = useParams<{ id: string }>()
@@ -261,15 +263,13 @@ export default function BidDetail() {
   return (
     <div className="zaid-page zaid-biddetail space-y-5">
       {error && <div className="save-feedback save-failed" role="alert"><div><strong>This action did not complete.</strong><p>Your edits are still here. {dirty ? 'Use Retry save to save them.' : 'Check the action before trying again.'}</p><details><summary>Error details</summary>{error}</details></div>{dirty && <button className="index-secondary" disabled={busy} onClick={() => void save()}>Retry save</button>}<button className="index-secondary" onClick={() => setError(null)}>Dismiss message</button></div>}
-      {saves.pending > 0 || saves.saved ? <SaveFeedback state={saves} retry={saves.queue.retry} explanation="" savedMessage="Contractor selections saved." /> : null}
       {!canEdit && <ViewOnlyBanner />}
 
-      <div className="grid gap-4 sm:grid-cols-3" id="project-status">
-        <div className="sm:col-span-2">
+      <section className="detail-card" id="project-status" aria-label="Project">
+        <div className="detail-fields is-project">
           <Field label="Project name">
             <input value={bid.name} readOnly={!canEdit} onChange={(e) => patch({ name: e.target.value })} className="input" />
           </Field>
-        </div>
         <Field label="Status">
           <select
             className="input"
@@ -291,7 +291,19 @@ export default function BidDetail() {
             {STATUSES.map(s => <option key={s.value} value={s.value} disabled={s.value === 'won' && (!contractorsReady || archiveState.archived)}>{s.label}</option>)}
           </select>
         </Field>
-      </div>
+        {bid.status === 'lost' && (
+          <Field label="Why did we lose it?" wide>
+            <input
+              value={bid.lost_reason ?? ''}
+              readOnly={!canEdit}
+              onChange={(e) => patch({ lost_reason: e.target.value })}
+              placeholder="price / schedule / went with incumbent…"
+              className="input"
+            />
+          </Field>
+        )}
+        </div>
+      </section>
 
       {archiveState.archived && bid.status !== 'won' && <p className="text-sm">Restore this archived bid before marking it won.</p>}
       {winner !== null && <Modal title="Mark bid as won" onClose={closeConversion}>
@@ -330,211 +342,101 @@ export default function BidDetail() {
       {canEdit && <BidFollowUps key={bid.id} bid={bid} defaultDays={followupDefault}
         blocked={dirty || busy || archiveBusy} archived={archiveState.archived} />}
 
-      {bid.status === 'sent' && (
-        <div className="flex flex-wrap items-end gap-4">
-          <Field label={canEdit ? "Default follow-up interval (days)" : "Follow up after (days)"}>
-            <input
-              type="number"
-              min="1"
-              value={bid.followup_days ?? ''}
-              placeholder={String(followupDefault)}
-              onChange={(e) => patch({ followup_days: e.target.value ? Number(e.target.value) : null })}
-              className="input w-32"
-            />
-          </Field>
-          {!canEdit && (() => {
-            const f = followUpAt(bid, followupDefault)
-            if (!f) return null
-            const due = f.getTime() <= Date.now()
-            return (
-              <span className={`pb-2 text-sm ${due ? 'font-semibold text-amber-600' : 'text-slate-500'}`}>
-                {due ? '☎︎ Follow up now' : `Follow up ${fmtFollowUp(f)}`}
-              </span>
-            )
-          })()}
-        </div>
-      )}
+      <div className="detail-pair">
+        <BidContractors
+          customers={allCustomers}
+          links={gcs}
+          isJob={bid.status === 'won'}
+          ready={contractorsReady}
+          canEdit={canEdit}
+          busy={saves.pending > 0}
+          onToggle={toggleGC}
+          onWonThrough={setWonThrough}
+        >
+          {(saves.pending > 0 || saves.saved) && <SaveFeedback state={saves} retry={saves.queue.retry} explanation="" savedMessage="Contractors saved." />}
+        </BidContractors>
 
-      {bid.status === 'lost' && (
-        <Field label="Why did we lose it?">
-          <input
-            value={bid.lost_reason ?? ''}
-            onChange={(e) => patch({ lost_reason: e.target.value })}
-            placeholder="price / schedule / went with incumbent…"
-            className="input"
-          />
-        </Field>
-      )}
-
-      {/* GC chips */}
-      <div>
-        <div className="mb-1 font-mono text-[11px] uppercase tracking-widest text-slate-500">
-          Bidding to{' '}
-          {bid.status === 'won' && gcs.length > 1
-            ? '(tap the star to mark who we won through)'
-            : bid.status === 'won' && gcs.length === 1
-              ? '(star = won through)'
-              : ''}
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {allCustomers.length === 0 && (
-            <span className="text-xs text-slate-500">
-              Add contractors on the <Link to="/contractors" className="underline">Contractors</Link> page first.
-            </span>
-          )}
-          {allCustomers.map((c) => {
-            const link = gcs.find((g) => g.customer_id === c.id)
-            return (
-              <span key={c.id} className="inline-flex items-center">
-                <button
-                  aria-pressed={!!link}
-                  disabled={saves.pending > 0}
-                  onClick={() => void toggleGC(c.id)}
-                  className={`rounded-l-full border px-3 py-1 text-xs font-medium ${
-                    link
-                      ? 'border-slate-900 bg-slate-900 text-white'
-                      : 'border-slate-300 bg-white text-slate-600 hover:border-slate-500'
-                  } ${link && bid.status === 'won' ? '' : 'rounded-r-full'}`}
-                >
-                  {c.company}
-                </button>
-                {link && bid.status === 'won' && (
-                  <button
-                    disabled={saves.pending > 0}
-                    onClick={() => void setWonThrough(c.id)}
-                    title="Won through this GC"
-                    aria-pressed={link.won_through}
-                    className={`rounded-r-full border border-l-0 px-2 py-1 text-xs ${
-                      link.won_through
-                        ? 'border-amber-500 bg-amber-400 text-slate-900'
-                        : 'border-slate-900 bg-slate-700 text-slate-300 hover:bg-slate-600'
-                    }`}
-                  >
-                    <UiIcon name="star" />
-                  </button>
-                )}
-              </span>
-            )
-          })}
-        </div>
+        <section className="detail-card" aria-labelledby="detail-bid">
+          <h2 id="detail-bid">Bid info</h2>
+          <div className="detail-fields is-two">
+            <Field label="Bid due">
+              <input
+                type="date"
+                value={dueDate}
+                readOnly={!canEdit}
+                onChange={(e) => patch({ due_at: e.target.value ? combineDue(e.target.value, dueTime || '14:00') : null })}
+                className="input"
+              />
+            </Field>
+            <Field label="Time due">
+              <input
+                type="time"
+                value={dueTime}
+                readOnly={!canEdit}
+                disabled={!dueDate}
+                onChange={(e) => { if (dueDate && e.target.value) patch({ due_at: combineDue(dueDate, e.target.value) }) }}
+                className="input"
+              />
+            </Field>
+            <Field label="Rough value ($)" hint="Your early guess, before the estimate is done.">
+              <NumberInput value={bid.bid_value} readOnly={!canEdit} onChange={bid_value => patch({ bid_value })} />
+            </Field>
+            {bid.status === 'sent' && <Field label="Follow up every (days)" hint={canEdit ? undefined : followUpText(bid, followupDefault)}>
+              <NumberInput min={1} value={bid.followup_days} placeholder={String(followupDefault)} readOnly={!canEdit} onChange={followup_days => patch({ followup_days })} />
+            </Field>}
+            <BidEstimatorAssignment bidId={bid.id} />
+          </div>
+        </section>
       </div>
 
-      {/* Details grid */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-        <BidEstimatorAssignment bidId={bid.id} />
-        <Field label="Due date">
-          <input
-            type="date"
-            value={dueDate}
-            onChange={(e) => patch({ due_at: combineDue(e.target.value, dueTime || '14:00') })}
-            className="input"
-          />
-        </Field>
-        <Field label="Due time">
-          <input
-            type="time"
-            value={dueTime}
-            onChange={(e) => patch({ due_at: dueDate ? combineDue(dueDate, e.target.value) : bid.due_at })}
-            className="input"
-          />
-        </Field>
-        <Field label="Est. value ($)">
-          <input
-            type="number"
-            min="0"
-            value={bid.bid_value ?? ''}
-            onChange={(e) => patch({ bid_value: e.target.value ? Number(e.target.value) : null })}
-            className="input"
-          />
-        </Field>
-        <div className="col-span-2">
+      <section className="detail-card" aria-labelledby="detail-site">
+        <h2 id="detail-site">Job site and crew</h2>
+        <p className="detail-note">Distance, crew size and tax are used to price the job.</p>
+        <div className="detail-address">
           <Field label="Job address">
-            <input
-              value={bid.address ?? ''}
-              onChange={(e) => patch({ address: e.target.value || null })}
-              className="input"
-            />
+            <input value={bid.address ?? ''} readOnly={!canEdit} onChange={(e) => patch({ address: e.target.value || null })} className="input" />
           </Field>
           <CopyAddress address={bid.address} />
         </div>
-        <Field label="Distance (mi)">
-          <input
-            type="number"
-            min="0"
-            value={bid.distance_miles ?? ''}
-            onChange={(e) => patch({ distance_miles: e.target.value ? Number(e.target.value) : null })}
-            className="input"
-          />
-        </Field>
-        <Field label="Shop heads">
-          <input
-            type="number"
-            min="0"
-            value={bid.labor_heads ?? ''}
-            onChange={(e) => patch({ labor_heads: e.target.value ? Number(e.target.value) : null })}
-            className="input"
-          />
-        </Field>
-        <Field label="Install heads">
-          <input
-            type="number"
-            min="0"
-            value={bid.install_heads ?? ''}
-            onChange={(e) => patch({ install_heads: e.target.value ? Number(e.target.value) : null })}
-            className="input"
-          />
-        </Field>
-        <Field label="Tax exempt">
-          <div className="mt-1">
-            <button
-              aria-pressed={bid.tax_exempt}
-              onClick={() => patch({ tax_exempt: !bid.tax_exempt })}
-              className={`rounded-md border px-3 py-2 text-sm font-medium w-full ${
-                bid.tax_exempt
-                  ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
-                  : 'border-slate-300 bg-white text-slate-500'
-              }`}
-            >
-              {bid.tax_exempt ? 'Yes — exempt' : 'No'}
-            </button>
-          </div>
-        </Field>
-      </div>
+        <div className="detail-fields is-three">
+          <Field label="Distance (miles)">
+            <NumberInput value={bid.distance_miles} readOnly={!canEdit} onChange={distance_miles => patch({ distance_miles })} />
+          </Field>
+          <Field label="People in the shop">
+            <NumberInput value={bid.labor_heads} readOnly={!canEdit} onChange={labor_heads => patch({ labor_heads })} />
+          </Field>
+          <Field label="People installing">
+            <NumberInput value={bid.install_heads} readOnly={!canEdit} onChange={install_heads => patch({ install_heads })} />
+          </Field>
+        </div>
+        <label className="detail-check">
+          <input type="checkbox" checked={bid.tax_exempt} disabled={!canEdit} onChange={(e) => patch({ tax_exempt: e.target.checked })} />
+          This job is tax exempt
+        </label>
+      </section>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Inclusions">
-          <textarea
-            rows={4}
-            value={bid.inclusions ?? ''}
-            onChange={(e) => patch({ inclusions: e.target.value || null })}
-            className="input"
-          />
-        </Field>
-        <Field label="Exclusions">
-          <textarea
-            rows={4}
-            value={bid.exclusions ?? ''}
-            onChange={(e) => patch({ exclusions: e.target.value || null })}
-            className="input"
-          />
-        </Field>
-      </div>
-      <Field label="Notes">
-        <textarea
-          rows={3}
-          value={bid.notes ?? ''}
-          onChange={(e) => patch({ notes: e.target.value || null })}
-          className="input"
-        />
-      </Field>
+      <section className="detail-card" aria-labelledby="detail-scope">
+        <h2 id="detail-scope">Scope and notes</h2>
+        <div className="detail-fields is-two">
+          <Field label="Inclusions" hint="Printed on the proposal.">
+            <textarea rows={4} value={bid.inclusions ?? ''} readOnly={!canEdit} onChange={(e) => patch({ inclusions: e.target.value || null })} className="input" />
+          </Field>
+          <Field label="Exclusions" hint="Printed on the proposal.">
+            <textarea rows={4} value={bid.exclusions ?? ''} readOnly={!canEdit} onChange={(e) => patch({ exclusions: e.target.value || null })} className="input" />
+          </Field>
+          <Field label="Notes" hint="Not printed on the proposal." wide>
+            <textarea rows={3} value={bid.notes ?? ''} readOnly={!canEdit} onChange={(e) => patch({ notes: e.target.value || null })} className="input" />
+          </Field>
+        </div>
+      </section>
 
-      {bid.status !== "won" && <PlansSection bidId={bid.id} kind="document" />}
+      {bid.status !== 'won' && <div className="award-card"><PlansSection bidId={bid.id} kind="document" /></div>}
 
       {early.length > 0 && <p className="project-early">Need these before the job is won?{early.map(page => <span key={page.to}>{' '}<Link to={page.to}>{page.label}</Link></span>)}</p>}
 
       {canEdit && (
-        <div className="border-t border-slate-200 pt-4">
-          <div className="flex flex-wrap items-center gap-4">
+        <div className="detail-footer">
+          <div>
             <button
               onClick={() => setConfirmDuplicate(true)}
               disabled={duplicating}
@@ -549,8 +451,8 @@ export default function BidDetail() {
               title={!archiveState.available ? 'Available after publishing this update' : dirty || busy || saves.pending > 0 ? 'Save your changes before archiving or restoring this bid' : undefined}
               onClick={() => { setArchiveError(null); setConfirmArchive(true) }}
             >{archiveState.archived ? 'Restore bid' : 'Archive bid'}</button>}
-            {isAdmin && <button onClick={() => setConfirmDelete(true)} className="index-secondary" style={{ color: '#ef4444' }}>
-              Delete Bid
+            {isAdmin && <button onClick={() => setConfirmDelete(true)} className="index-secondary detail-delete">
+              Delete bid
             </button>}
           </div>
           {archiveState.archived && <p className="mt-2 text-sm">Archived. Restore this bid to return it to your regular bid list.</p>}
@@ -593,13 +495,25 @@ export default function BidDetail() {
   )
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, hint, wide, children }: { label: string; hint?: string; wide?: boolean; children: React.ReactNode }) {
   return (
-    <label className="block">
-      <span className="font-mono text-[11px] uppercase tracking-widest text-slate-500">{label}</span>
+    <label className={wide ? 'detail-field is-wide' : 'detail-field'}>
+      <span>{label}</span>
       {children}
+      {hint && <small>{hint}</small>}
     </label>
   )
+}
+
+function NumberInput({ value, onChange, min = 0, ...rest }: {
+  value: number | null; onChange: (value: number | null) => void; min?: number; readOnly?: boolean; placeholder?: string
+}) {
+  return <input type="number" min={min} value={value ?? ''} onChange={e => onChange(e.target.value ? Number(e.target.value) : null)} className="input" {...rest} />
+}
+
+function followUpText(bid: Bid, defaultDays: number): string | undefined {
+  const at = followUpAt(bid, defaultDays)
+  return at ? at.getTime() <= Date.now() ? 'Follow up now' : `Follow up ${fmtFollowUp(at)}` : undefined
 }
 
 function toLocalDate(iso: string): string {
