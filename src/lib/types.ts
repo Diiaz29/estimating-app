@@ -213,8 +213,11 @@ export interface ChangeOrderAddedCosts {
   shopHours?: number
   installHours?: number
   itemSubtotal: number
-  installLaborCost: number
-  adders: { key: keyof BidAdders; label: string; price: number; cost: number; enabled: boolean }[]
+  // Costs are absent for anyone who can't read them, and on the saved bid.
+  installLaborCost?: number
+  adders: { key: keyof BidAdders; label: string; price: number; cost?: number; enabled: boolean }[]
+  /** labor cost left for the database to add on save */
+  costs_pending?: true
 }
 
 export interface Revision {

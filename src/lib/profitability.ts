@@ -2,6 +2,7 @@ import { effectiveHours, summarizeTime } from './actualsHours'
 import { awardedTotal, cents, contractBeforeChange, type BidAward } from './awardedContract'
 import { expenseLabels, figure, savedEstimate, type ExpenseKey, type ProfitRevision } from './profitabilitySnapshot'
 import { revenueProfit } from './projectRevenue'
+import { readRevisions } from './protectedCosts'
 import { toDay } from './schedule'
 import { supabase } from './supabase'
 import type { TimeCategory } from './timeCategories'
@@ -151,9 +152,12 @@ async function readLedger<T>(table: string, fields: string, ids: string[], order
   const rows: T[] = []
   let expected: number | undefined
   do {
-    let query = supabase!.from(table).select(fields, { count: 'exact' }).in('bid_id', ids)
-    if (table === 'revisions') query = query.not('rev_number', 'is', null)
-    const { data, error, count } = await query.order(order).range(rows.length, rows.length + 499)
+    const read = (source: string) => {
+      const query = supabase!.from(source).select(fields, { count: 'exact' }).in('bid_id', ids)
+      return (table === 'revisions' ? query.not('rev_number', 'is', null) : query)
+        .order(order).range(rows.length, rows.length + 499)
+    }
+    const { data, error, count } = await (table === 'revisions' ? readRevisions(read) : read(table))
     if (error) throw new Error(error.message)
     if (count == null || data == null || (expected != null && count !== expected) ||
         (!data.length && rows.length < count) || rows.length + data.length > count) {

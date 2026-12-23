@@ -69,6 +69,13 @@ Roles: `admin`, `estimator`, `pm`, `viewer` (`src/lib/auth.tsx` exposes `isAdmin
 `canSchedule`). RLS enforces the same tiers server-side — UI gating is not the security boundary.
 Admins have a "view as" role preview (UI only). Cost/margin figures are admin-visible.
 
+**Costs and profit are locked in the database**, not just hidden (`20261223040000_lock_profit_data.sql`):
+read revisions through the `revision_records` view (via `readRevisions`), never `select('*')` on
+`revisions`. `cost_shop_rate`, `cost_labor_share` and `overhead_*` settings and `change_order_costs` return no
+rows for anyone but admin/office, so an estimator's browser prices without them and database triggers complete the
+cost side on save. If you change how `priceBid` computes cost, change those triggers too and run
+`scripts/test-profit-lock.mjs`, which checks that both sides agree.
+
 ## Conventions
 
 - TypeScript strict is on; keep it clean (no new `any`, handle nulls). `tsc -b` must pass.

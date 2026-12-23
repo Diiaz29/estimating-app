@@ -568,8 +568,8 @@ describe('independent change order added costs', () => {
     expect(after.addersTotal).toBeCloseTo(before.addersTotal + changeOrderAddedCostsTotal(details), 6)
     expect(after.baseAdders.find(a => a.key === 'install')!.enabled).toBe(false)
     expect(after.adders.find(a => a.key === 'install')!.enabled).toBe(true)
-    expect(after.installLaborCost).toBeCloseTo(details.installLaborCost)
-    expect(after.costBreakdown.install).toBeCloseTo(details.adders.find(a => a.key === 'install')!.cost)
+    expect(after.installLaborCost).toBeCloseTo(details.installLaborCost!)
+    expect(after.costBreakdown.install).toBeCloseTo(details.adders.find(a => a.key === 'install')!.cost!)
     expect(priceBid(approvedBid, areaRows, lines, ctx).contractAmount).toBeCloseTo(before.contractAmount)
   })
 

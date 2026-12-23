@@ -18,6 +18,7 @@ import type {
 import { buildContext, priceBid, priceLine, priceChangeOrder, priceChangeOrderDetails, changeOrderAdderSelection, changeOrderAddedCostsTotal, baseAdderSelection, resolveMaterialId } from '../lib/pricing'
 import { fmtCost, fmtDueDate, fmtMoney } from '../lib/format'
 import { projectRevenue, revenueProfit } from '../lib/projectRevenue'
+import { approvalToSave, loadChangeOrderCosts, readRevisions, revisionCostBasis } from '../lib/protectedCosts'
 import { contractBeforeChange, cents, type BidAward } from '../lib/awardedContract'
 import { loadBidAward } from '../lib/loadBidAward'
 import { loadRestoreBackups, restoreEstimateVersion, restoreMessage, type RestoreBackup } from '../lib/estimateRestore'
@@ -137,7 +138,7 @@ export default function Estimate() {
       supabase!.from('finishes').select('*').eq('active', true).order('type').order('name'),
       supabase!.from('settings').select('*'),
       supabase!.from('bid_material_overrides').select('*').eq('bid_id', id!),
-      supabase!.from('revisions').select('id, bid_id, rev_number, note, contract_amount, tax, true_cost, profit, margin_pct, created_by, created_at').eq('bid_id', id!).not('rev_number', 'is', null).order('rev_number', { ascending: false }),
+      readRevisions(table => supabase!.from(table).select('id, bid_id, rev_number, note, contract_amount, tax, true_cost, profit, margin_pct, created_by, created_at').eq('bid_id', id!).not('rev_number', 'is', null).order('rev_number', { ascending: false })),
       supabase!.from('change_orders').select('*').eq('bid_id', id!).order('co_number'),
     ])
     for (const response of [bidRes, areaRes, bfRes, asmRes, bomRes, matRes, finRes, setRes, ovrRes, revRes, coRes]) if (response.error) throw new Error(response.error.message)
@@ -167,7 +168,8 @@ export default function Estimate() {
       loadedOverrides = (aoRes.data ?? []) as AreaMaterialOverride[]
       loadedFinishes = (afoRes.data ?? []) as AreaFinishOverride[]
     }
-    setBid(bidRes.data as Bid)
+    const loadedBid = await loadChangeOrderCosts(bidRes.data as Bid)
+    setBid(loadedBid)
     setAreas(areaRows)
     setLines(loadedLines)
     setAreaOverridesState(loadedOverrides)
@@ -540,6 +542,7 @@ export default function Estimate() {
         finishes: roomFinishes,
       }
     })
+    const costBasis = revisionCostBasis(ctx.settings, pricing, bid!, areas)
     const { data: savedRevision, error } = await supabase!.from('revisions').insert({
       bid_id: bid!.id,
       rev_number: internalReview ? null : revNumber,
@@ -580,16 +583,17 @@ export default function Estimate() {
           alternatesAllInTotal: clientOptionsTotal,
         },
         settings: Object.fromEntries(settings.map((s) => [s.key, Number(s.value)])),
+        ...(costBasis && { cost_basis: costBasis }),
       },
     }).select('id').single()
     setSnapshotting(false)
     if (error) throw new Error(error.message)
     else {
-      const { data, error: refreshError } = await supabase!
-        .from('revisions')
+      const { data, error: refreshError } = await readRevisions(table => supabase!
+        .from(table)
         .select('id, bid_id, rev_number, note, contract_amount, tax, true_cost, profit, margin_pct, created_by, created_at')
         .eq('bid_id', bid!.id)
-        .not('rev_number', 'is', null).order('rev_number', { ascending: false })
+        .not('rev_number', 'is', null).order('rev_number', { ascending: false }))
       if (refreshError) throw new Error(refreshError.message)
       setRevisions((data ?? []) as Revision[])
       return savedRevision!.id as string
@@ -697,7 +701,7 @@ export default function Estimate() {
     // The pricing engine won't include these rows until their areas are approved.
     const adders = {
       ...bid!.adders,
-      change_orders: { ...bid!.adders.change_orders, [co.id]: { enabled: changeOrderAdderSelection(bid!, co.id), approved: details } },
+      change_orders: { ...bid!.adders.change_orders, [co.id]: { enabled: changeOrderAdderSelection(bid!, co.id), approved: approvalToSave(details, ctx.settings) } },
     }
     await checkedWrite(supabase!.from('bids').update({ adders }).eq('id', bid!.id))
     await checkedWrite(supabase!

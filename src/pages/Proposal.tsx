@@ -7,6 +7,7 @@ import UiIcon from '../components/UiIcon'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { readRevisions } from '../lib/protectedCosts'
 import type {
   Area, AreaFinishOverride, AreaMaterialOverride, Assembly, AssemblyMaterial, Bid, BidCustomer, BidFinish,
   BidMaterialOverride, Contact, LineItem, Material, Profile, Setting,
@@ -172,7 +173,7 @@ export default function Proposal() {
           supabase!.from('bid_material_overrides').select('*').eq('bid_id', id!),
           supabase!.from('settings').select('*'),
           supabase!.from('bid_customers').select('*, customer:customers(*)').eq('bid_id', id!),
-          supabase!.from('revisions').select('id, rev_number, contract_amount, tax, created_at, created_by, snapshot').eq('bid_id', id!).order('rev_number', { ascending: false }),
+          readRevisions(table => supabase!.from(table).select('id, rev_number, contract_amount, tax, created_at, created_by, snapshot').eq('bid_id', id!).order('rev_number', { ascending: false })),
           supabase!.from('text_settings').select('key, value'),
         ])
       if (bidRes.error) return setError(bidRes.error.message)
@@ -217,9 +218,9 @@ export default function Proposal() {
   useEffect(() => {
     if (!reviewedRevisionId) return
     let cancelled = false
-    supabase!.from('revisions')
+    void readRevisions(table => supabase!.from(table)
       .select('id, rev_number, contract_amount, tax, created_at, created_by, snapshot')
-      .eq('bid_id', id!).eq('id', reviewedRevisionId).single()
+      .eq('bid_id', id!).eq('id', reviewedRevisionId).single())
       .then(({ data, error }) => {
         if (cancelled) return
         if (error || !data) { setReviewPrintError('Could not load the reviewed proposal. Reload before printing.'); return }

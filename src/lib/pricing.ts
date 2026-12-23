@@ -440,7 +440,7 @@ export function priceBid(
       // Base-only threshold labels would be misleading for aggregated charges.
       label: `${base.key === 'delivery' ? 'Delivery' : base.key === 'per_diem' ? 'Per diem' : base.key === 'lodging' ? 'Lodging' : base.label} (incl. approved COs)`,
       price: (base.enabled ? base.price : 0) + approved.reduce((sum, a) => sum + a.price, 0),
-      cost: (base.enabled ? base.cost : 0) + approved.reduce((sum, a) => sum + a.cost, 0),
+      cost: (base.enabled ? base.cost : 0) + approved.reduce((sum, a) => sum + (a.cost ?? 0), 0),
     }
   })
   const includedCost = (key: keyof BidAdders) => {
@@ -448,7 +448,7 @@ export function priceBid(
     return row?.enabled ? row.cost : 0
   }
   const installLaborCost = (enabled.install ? adderInstallHours * (s.cost_shop_rate ?? 0) : 0)
-    + [...approvedCoAdders.values()].reduce((sum, co) => sum + co.installLaborCost, 0)
+    + [...approvedCoAdders.values()].reduce((sum, co) => sum + (co.installLaborCost ?? 0), 0)
   const installDays = Math.ceil(installHours / heads / workday)
 
   const addersTotal = adders.reduce((sum, a) => sum + (a.enabled ? a.price : 0), 0)
