@@ -107,8 +107,6 @@
   .zaid-app table:not(.light-doc *) td { padding-top: 13px; padding-bottom: 13px; }
   .zaid-app :is(button, a).rounded-md:not(.light-doc *) { border-radius: 5px; }
   .zaid-app button[class*='bg-slate-9']:not(.rounded-full, .rounded-l-full, .rounded-r-full, .light-doc *) { min-height: 38px; padding-inline: 16px; }
-  .zaid-app .zaid-biddetail button:is(.rounded-l-full, .rounded-r-full) { display:inline-flex; align-items:center; justify-content:center; min-height:28px; }
-  .zaid-app .zaid-biddetail button.rounded-r-full:not(.rounded-l-full)[aria-pressed='true'] { color:#171b1e; }
   .zaid-app :is(.rounded-lg, .rounded-xl):not(.light-doc, .light-doc *) { border-radius: 12px; }
 
   /* A two-line, bounded header gives every role's navigation enough room. */

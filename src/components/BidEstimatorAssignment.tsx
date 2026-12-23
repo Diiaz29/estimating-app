@@ -51,13 +51,13 @@ export function EstimatorAssignmentField({ people, assigned, admin, loading, bus
   onAssign: (value: string) => void; onRetry: () => void
 }) {
   return <div>
-    <label className="block"><span className="text-xs font-medium text-slate-500">Assigned estimator</span>
+    <label className="detail-field"><span>Assigned estimator</span>
       <select className="input" value={assigned} disabled={!admin || loading || busy || !!error} onChange={e => onAssign(e.target.value)}>
         <option value="">{loading ? 'Loading…' : 'Unassigned'}</option>
         {people.filter(p => p.role === 'estimator' || p.role === 'admin' || p.id === assigned).map(p => <option key={p.id} value={p.id} disabled={p.role !== 'estimator' && p.role !== 'admin'}>{profileName(p)}</option>)}
       </select>
     </label>
-    <p className="mt-1 text-xs text-slate-500" role="status">{busy ? 'Saving assignment…' : saved ? 'Assignment saved.' : admin ? 'Receives returned-review notes. Assignment saves immediately.' : 'Receives returned-review notes. Ask an admin to change the assignment.'}</p>
+    <p className="detail-hint" role="status">{busy ? 'Saving assignment…' : saved ? 'Assignment saved.' : admin ? 'Gets the notes when a review is sent back. Saves right away.' : 'Gets the notes when a review is sent back. Ask an admin to change it.'}</p>
     {error && <p className="mt-1 text-sm text-red-600" role="alert">{error} <button type="button" className="index-secondary" disabled={busy || loading} onClick={onRetry}>Retry</button></p>}
   </div>
 }

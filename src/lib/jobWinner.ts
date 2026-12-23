@@ -1,4 +1,4 @@
-import type { BidCustomer } from './types'
+import type { BidCustomer, Customer } from './types'
 
 export function suggestedWinner(links: BidCustomer[]) {
   const winners = links.filter(link => link.won_through)
@@ -12,4 +12,15 @@ export function winnerRows(bidId: string, links: BidCustomer[], winner: string) 
   const ids = new Set(links.map(link => link.customer_id))
   ids.add(winner)
   return Array.from(ids, customer_id => ({ bid_id: bidId, customer_id, won_through: customer_id === winner }))
+}
+
+/** The contractors on a project, winner first, and the ones that can still be added. */
+export function splitContractors(customers: Customer[], links: BidCustomer[]) {
+  const linked = links.map(link => ({
+    id: link.customer_id,
+    company: link.customer?.company ?? customers.find(c => c.id === link.customer_id)?.company ?? 'Unnamed contractor',
+    wonThrough: link.won_through,
+  })).sort((a, b) => Number(b.wonThrough) - Number(a.wonThrough) || a.company.localeCompare(b.company))
+  const taken = new Set(links.map(link => link.customer_id))
+  return { linked, available: customers.filter(c => !taken.has(c.id)) }
 }

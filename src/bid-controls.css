@@ -61,12 +61,6 @@
   }
   .zaid-app .zaid-bid-layout .grid:is(.gap-2,.gap-3,.gap-4):not(.light-doc *) { gap:16px; }
   .zaid-app .zaid-bid-layout .zaid-page > section + section { margin-top:28px; }
-  .zaid-app .zaid-biddetail > .grid { gap:20px 24px; }
-  .zaid-app .zaid-biddetail label.block > button { width:100%; }
-  .zaid-app .zaid-biddetail > div:has(> .flex > .inline-flex) > div:first-child {
-    font-size:13px;
-    margin-bottom:8px;
-  }
   .zaid-app .zaid-bid-layout .estimate-section-content > section > h2:first-child { padding:16px 20px; }
   .zaid-app .zaid-bid-layout .estimate-section-content > section > .flex { gap:16px; padding:12px 20px; }
   .zaid-app .zaid-bid-layout .estimate-section-content > section > .flex input:not([type='checkbox'],[type='radio']) {
@@ -106,6 +100,5 @@
     .zaid-app .zaid-bid-layout .bid-receipt-form { grid-template-columns:repeat(2,minmax(0,1fr)); }
     .zaid-app .zaid-bid-layout .bid-receipt-form > label:nth-child(3) { grid-column:1 / -1; }
     .zaid-app .zaid-bid-layout .bid-receipt-form > label:last-child { justify-self:stretch; }
-    .zaid-app .zaid-biddetail > .grid { gap:16px; }
   }
 }
