@@ -1,8 +1,10 @@
 import { useState, type ReactNode } from 'react'
 import { LOGO_URL } from '../lib/branding'
 import { fmtMoney, partyLabels } from '../lib/format'
+import { longDate } from '../lib/longDate'
 import { agreementScope, finishLines, scopeWording } from '../lib/proposalDocument'
 import type { Contact, Customer } from '../lib/types'
+import { Letterhead, Line, Section, SummaryRow, type PaperCompany } from './CustomerPaper'
 import VendorSignature from './VendorSignature'
 
 /** Everything the printed document needs, from either live pricing or a locked snapshot. */
@@ -49,14 +51,13 @@ export interface ProposalData {
   deliveryIncluded: boolean
 }
 
-const longDate = (date: Date) => date.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })
 const textLines = (text?: string) => (text ?? '').split('\n').map(line => line.trim()).filter(Boolean)
 const sentenceCase = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 /** The paper a customer gets: the estimate, then the agreement they sign. */
 export default function ProposalDocument({ data, company, projectName, projectAddress, client, contact, termsSummary, paymentTerms, conditions, goodUntil, mark, showDetail, signature }: {
   data: ProposalData
-  company: { name: string; address: string; phone: string; email: string; web: string }
+  company: PaperCompany
   projectName: string
   projectAddress: string | null
   client?: Customer
@@ -89,20 +90,7 @@ export default function ProposalDocument({ data, company, projectName, projectAd
     <div className="light-doc proposal-doc mx-auto max-w-[7.7in] bg-white p-8 text-[13px] leading-normal text-slate-900 shadow-lg print:max-w-none print:p-0 print:shadow-none">
       {mark && <div className={`proposal-watermark ${mark === 'DRAFT' ? '' : 'is-long'}`} aria-hidden="true">{mark}</div>}
       {warning}
-      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 border-b-2 border-slate-900 pb-4">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-          {hasLogo ? logo('h-20') : <div className="text-2xl font-bold tracking-tight">{company.name}</div>}
-          <div className="text-[12px] text-slate-600">
-            {company.address && <div>{company.address}</div>}
-            <div>{[company.phone, company.email].filter(Boolean).join(' · ')}</div>
-            {company.web && <div>{company.web}</div>}
-          </div>
-        </div>
-        <div className="sm:text-right print:text-right">
-          <div className="text-[13px] text-slate-600">Millwork Estimate</div>
-          <div className="text-[16px] font-semibold tabular-nums">{data.refLabel}</div>
-        </div>
-      </header>
+      <Letterhead company={company} title="Millwork Estimate" reference={data.refLabel} logoOk={logoOk} onLogoError={() => setLogoOk(false)} />
 
       <div className="mt-4 grid gap-6 sm:grid-cols-[minmax(0,1fr)_17.5rem] print:grid-cols-[minmax(0,1fr)_17.5rem]">
         <div className="min-w-0">
@@ -263,21 +251,10 @@ export default function ProposalDocument({ data, company, projectName, projectAd
   )
 }
 
-function SummaryRow({ label, value, strong }: { label: ReactNode; value: string; strong?: boolean }) {
-  return <tr className={`border-t border-slate-300 first:border-t-0 ${strong ? 'font-semibold' : ''}`}>
-    <td className="py-1.5 pr-4">{label}</td>
-    <td className="py-1.5 text-right align-top tabular-nums">{value}</td>
-  </tr>
-}
-
 function DetailRow({ label, value, strong, indent }: { label: string; value: string; strong?: boolean; indent?: boolean }) {
   return <div className={`flex justify-between gap-4 border-t border-slate-200 py-0.5 ${strong ? 'font-semibold' : ''} ${indent ? 'pl-4 text-slate-600' : ''}`}>
     <span>{label}</span><span className="tabular-nums">{value}</span>
   </div>
-}
-
-function Line({ label, text }: { label: string; text: string | null }) {
-  return text ? <p className="mt-0.5"><b>{label}:</b> <span className="whitespace-pre-wrap">{text}</span></p> : null
 }
 
 function Block({ title, children }: { title: string; children: ReactNode }) {
@@ -289,10 +266,6 @@ function WaRow({ k, v, wide }: { k: string; v?: string | null; wide?: boolean })
     <dt className="w-24 flex-none text-slate-600">{k}</dt>
     <dd className="min-w-0 break-words">{v}</dd>
   </div> : null
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return <section className="mt-2.5"><h3 className="mb-0.5 text-[13px] font-semibold">{title}</h3>{children}</section>
 }
 
 function Bullets({ lines }: { lines: string[] }) {

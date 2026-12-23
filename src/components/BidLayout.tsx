@@ -18,8 +18,8 @@ export default function BidLayout() {
   // the plan room wants every pixel
   const planRoom = pathname.endsWith('/plans/room')
 
-  // The proposal sets the whole title itself, because it becomes the PDF's file name.
-  const name = pathname.endsWith('/proposal') ? undefined : summary?.bid.name
+  // Customer documents set the whole title themselves, because it becomes the PDF's file name.
+  const name = /\/(proposal|co\/[^/]+)$/.test(pathname) ? undefined : summary?.bid.name
   useEffect(() => {
     if (!name) return
     const before = document.title

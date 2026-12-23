@@ -12,9 +12,15 @@ import { buildContext, priceChangeOrderDetails, changeOrderAddedCostsTotal, reso
 import { contractBeforeChange, cents, type BidAward } from '../lib/awardedContract'
 import { loadBidAward } from '../lib/loadBidAward'
 import { fmtMoney, partyLabels } from '../lib/format'
-import { LOGO_URL } from '../lib/branding'
+import { CHANGE_ORDER_STEPS, changeOrderStep, changeWording, contractBeforeLabel } from '../lib/changeOrderDocument'
+import { finishLines, scopeWording } from '../lib/proposalDocument'
+import { longDate } from '../lib/longDate'
+import { checkedWrite } from '../lib/saveQueue'
+import { Letterhead, Line, Section, SummaryRow } from '../components/CustomerPaper'
+import ConfirmDialog from '../components/ConfirmDialog'
 import VendorSignature from '../components/VendorSignature'
 import { proposalFinishes } from '../lib/proposalFinishes'
+import '../proposal.css'
 
 /** Printable change order: original contract, the change, new contract, signatures.
  *  Draft COs price live; approved COs print their locked numbers. */
@@ -46,6 +52,9 @@ export default function ChangeOrderDoc() {
   const [descDraft, setDescDraft] = useState('')
   const [logoOk, setLogoOk] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [saveError, setSaveError] = useState(false)
+  const [savedCopy, setSavedCopy] = useState(false) // sent to print from this page
+  const [confirmEmpty, setConfirmEmpty] = useState(false)
 
   useEffect(() => {
     setContractLoaded(false)
@@ -65,12 +74,11 @@ export default function ChangeOrderDoc() {
           supabase!.from('text_settings').select('key, value').eq('group_name', 'Company'),
         ])
       const [accepted, coList] = await Promise.all([loadBidAward(id!), supabase!.from('change_orders').select('*').eq('bid_id', id!)])
-      if (coList.error) throw new Error(coList.error.message)
+      // A failed read would price the change without it, so nothing prints unless everything loaded.
+      const failed = [bidRes, coRes, areaRes, asmRes, bomRes, matRes, bfRes, ovrRes, setRes, gcRes, coTextRes, coList].find(r => r.error)
+      if (failed?.error) throw new Error(failed.error.message)
       setAward(accepted)
       setChanges((coList.data ?? []) as ChangeOrder[])
-      setContractLoaded(true)
-      if (bidRes.error) return setError(bidRes.error.message)
-      if (coRes.error) return setError(coRes.error.message)
       setBid(bidRes.data as Bid)
       const coRow = coRes.data as ChangeOrder
       setCo(coRow)
@@ -83,6 +91,8 @@ export default function ChangeOrderDoc() {
           supabase!.from('area_material_overrides').select('*').in('area_id', areaRows.map((a) => a.id)),
           supabase!.from('area_finish_overrides').select('*, finish:finishes(*)').in('area_id', areaRows.map((a) => a.id)),
         ])
+        const lineFailed = [lineRes, aoRes, afoRes].find(r => r.error)
+        if (lineFailed?.error) throw new Error(lineFailed.error.message)
         setLines((lineRes.data ?? []) as LineItem[])
         setAreaOverrides((aoRes.data ?? []) as AreaMaterialOverride[])
         setAreaFinishOverrides((afoRes.data ?? []) as AreaFinishOverride[])
@@ -95,6 +105,7 @@ export default function ChangeOrderDoc() {
       setSettings((setRes.data ?? []) as Setting[])
       setGcs((gcRes.data ?? []) as BidCustomer[])
       setCompany(Object.fromEntries(((coTextRes.data ?? []) as { key: string; value: string }[]).map((t) => [t.key, t.value])))
+      setContractLoaded(true)
     })().catch(e => setError(e instanceof Error ? e.message : String(e)))
   }, [id, coId])
 
@@ -123,7 +134,8 @@ export default function ChangeOrderDoc() {
 
   useEffect(() => {
     if (bid && co) document.title = `CHANGE ORDER ${co.co_number} ${bid.job_number} - ${bid.name.toUpperCase()}`
-  }, [bid, co])
+    return () => { document.title = company.company_name || 'Estimating' }
+  }, [bid, co, company.company_name])
 
   if (error)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
@@ -147,11 +159,10 @@ export default function ChangeOrderDoc() {
   if (prior == null) return <div className="rounded-lg border border-amber-400 bg-white p-5 space-y-3"><h1 className="text-lg font-semibold">Accepted contract required</h1><p>Record the accepted proposal and options in Job Details before printing a change order. The app will not use the live estimate as your original contract.</p><Link className="index-primary" to={`/bids/${bid.id}#awarded-contract`}>Go to awarded contract</Link><Link className="index-secondary ml-2" to={`/bids/${bid.id}/estimate?co=${co.id}`}>Back to change order</Link></div>
   const newContract = cents(prior + amount)
 
-  const gc = (gcs.find((g) => g.won_through) ?? gcs[0])?.customer
-  const party = partyLabels(gc?.type)
-  const namePlaceholder = `[${party.short.toUpperCase()} NAME]`
-  const docDate = approved && co.approved_at ? new Date(co.approved_at) : new Date()
-  const dateLabel = docDate.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })
+  const client = (gcs.find((g) => g.won_through) ?? gcs[0])?.customer
+  const party = partyLabels(client?.type)
+  const clientName = client?.company ?? `[${party.short.toUpperCase()} NAME]`
+  const docDate = longDate(approved && co.approved_at ? new Date(co.approved_at) : new Date())
 
   const scopeAreas = coAreas.map(area => {
     const areaLines = linesByArea.get(area.id) ?? []
@@ -178,210 +189,154 @@ export default function ChangeOrderDoc() {
 
   // Match the estimate's included-scope wording without disclosing the
   // dollar allocation. Legacy approved COs have no saved selection.
-  const installIncluded = coCosts?.adders.some(a => a.key === 'install' && a.enabled)
-  const deliveryIncluded = coCosts?.adders.some(a => a.key === 'delivery' && a.enabled)
-  const scopeWording = !coCosts || !scopeAreas.some(a => a.includes) ? null
-    : installIncluded && deliveryIncluded ? 'millwork furnished, delivered & installed'
-    : deliveryIncluded ? 'millwork furnished & delivered — installation by others'
-    : installIncluded ? 'millwork furnished & installed — delivery by others'
-    : 'millwork furnished only — customer pickup at our shop, installation by others'
+  const included = (key: string) => !!coCosts?.adders.some(a => a.key === key && a.enabled)
+  const scope = coCosts && scopeAreas.some(a => a.includes) ? scopeWording(included('install'), included('delivery')) : null
+  const priced = amount !== 0 || scopeAreas.length > 0
+  const step = changeOrderStep({ approved, priced, saved: savedCopy })
+  const estimatePath = `/bids/${bid.id}/estimate?co=${co.id}`
+  const editing = canEdit && !approved
+  const description = editing ? descDraft.trim() : co.description
+  const reference = `${bid.job_number} CO ${co.co_number}`
 
-  async function saveDescription() {
-    const description = descDraft.trim() || null
-    setCo((c) => (c ? { ...c, description } : c))
-    await supabase!.from('change_orders').update({ description }).eq('id', co!.id)
+  async function saveDescription(): Promise<boolean> {
+    const next = descDraft.trim() || null
+    if (!editing || next === (co!.description ?? null)) return true
+    try {
+      await checkedWrite(supabase!.from('change_orders').update({ description: next }).eq('id', co!.id).select('id').single())
+      setCo((c) => (c ? { ...c, description: next } : c))
+      setSaveError(false)
+      return true
+    } catch {
+      setSaveError(true)
+      return false
+    }
   }
 
+  async function print() {
+    setConfirmEmpty(false)
+    if (!(await saveDescription())) return // the paper and the record must say the same thing
+    window.print()
+    setSavedCopy(true)
+  }
+
+  const [status, help] = approved
+    ? ['Approved and in the contract', 'The price is locked. Reopen it on the estimate if it has to change.']
+    : step === 0 ? ['Nothing is priced yet', 'Add the work to this change order, then come back to save the PDF.']
+      : [step === 1 ? 'Ready to send to the customer' : 'Waiting for the customer to sign', 'Approve the change once the customer has signed it. The price can still move until then, so save a new PDF if you edit the estimate.']
+
   return (
-    <div className="zaid-page zaid-changeorderdoc max-w-3xl space-y-4 pb-10 print:max-w-none print:pb-0">
-      <div className="flex flex-wrap items-center gap-3 print:hidden">
-        <Link to={`/bids/${bid.id}/estimate?co=${co.id}`} className="text-sm text-slate-500 hover:text-slate-900">
-          <UiIcon name="left" /> {approved ? 'View change order estimate' : 'Edit change order estimate'}
-        </Link>
-        {!approved && (
-          <span className="rounded-full border border-amber-400 bg-amber-50 px-3 py-1 font-mono text-[11px] uppercase tracking-wider text-amber-800">
-            Draft — numbers are live until approved
-          </span>
-        )}
-        {signer?.signature_data && (
-          signed ? (
-            <span className="ml-auto flex items-center gap-2 text-sm">
-              <span className="rounded-full border border-emerald-400 bg-emerald-50 px-3 py-1 font-mono text-[11px] uppercase tracking-wider text-emerald-800">Signed</span>
-              <button onClick={() => setSigned(false)} className="text-xs text-slate-500 underline decoration-dotted hover:text-slate-900">remove</button>
-            </span>
-          ) : (
-            <button
-              onClick={() => setSigned(true)}
-              title="Put your signature in the vendor box"
-              className="ml-auto rounded-md bg-slate-900 px-4 py-1.5 text-sm font-semibold text-white hover:bg-slate-700"
-            >
-              Sign
-            </button>
-          )
-        )}
-        <button
-          onClick={() => window.print()}
-          className={`rounded-md bg-slate-900 px-4 py-1.5 text-sm font-semibold text-white hover:bg-slate-700 ${signer?.signature_data ? '' : 'ml-auto'}`}
-        >
-          Print / save PDF
-        </button>
-      </div>
+    <div className="zaid-page zaid-changeorderdoc proposal-page">
+      {confirmEmpty && <ConfirmDialog title="Print an empty change order?" confirmLabel="Print anyway"
+        message="No work or price has been added, so the customer would see a change of $0.00."
+        onCancel={() => setConfirmEmpty(false)} onConfirm={() => void print()} />}
 
-      {canEdit && !approved && (
-        <label className="block print:hidden">
-          <span className="font-mono text-[11px] uppercase tracking-widest text-slate-500">
-            Description — prints on the document
-          </span>
-          <textarea
-            rows={2}
-            value={descDraft}
-            onChange={(e) => setDescDraft(e.target.value)}
-            onBlur={() => void saveDescription()}
-            placeholder="Why the change: field condition, owner request, drawing revision…"
-            className="input"
-          />
-        </label>
-      )}
-
-      <div className="light-doc mx-auto max-w-[7.7in] bg-white p-8 text-[13px] leading-snug text-slate-900 shadow-lg print:max-w-none print:p-0 print:shadow-none">
-        {/* Match the customer-facing millwork estimate letterhead. */}
-        <header className="flex items-start justify-between gap-3 border-b-4 border-slate-900 pb-3">
-          <div className="flex items-center gap-4">
-            {logoOk && LOGO_URL ? (
-              <img src={LOGO_URL} alt={company.company_name ?? ''} className="h-24 w-auto max-w-[20rem] object-contain" onError={() => setLogoOk(false)} />
-            ) : (
-              <div className="text-2xl font-bold tracking-tight">{company.company_name ?? ''}</div>
-            )}
-            <div className="text-[11px] leading-relaxed text-slate-500">
-              {company.company_address}
-              <br />
-              {[company.company_phone, company.company_email].filter(Boolean).join(' · ')}
-              <br />
-              {company.company_web}
-            </div>
+      <section className="proposal-bar print:hidden" aria-label="Change order steps">
+        {canEdit && <ol className="proposal-steps">{CHANGE_ORDER_STEPS.map((name, i) => <li key={name} className={i < step ? 'is-done' : i === step ? 'is-current' : undefined} aria-current={i === step ? 'step' : undefined}>
+          <span>{i < step ? <><UiIcon name="check" /><span className="sr-only">Done: </span></> : i + 1}</span>{name}
+        </li>)}</ol>}
+        <div className="bid-review-panel">
+          <div className="review-panel-summary"><strong>{status}</strong>{canEdit && <p>{help}</p>}</div>
+          <div className="review-panel-actions">
+            <Link className={editing && step !== 1 ? 'index-primary' : 'index-secondary'} to={estimatePath}>
+              {!editing ? 'View estimate' : step === 0 ? 'Add the work' : step === 2 ? 'Approve on the estimate' : 'Edit estimate'}
+            </Link>
+            <button type="button" className={step === 1 || !editing ? 'index-primary' : 'index-secondary'} onClick={() => priced ? void print() : setConfirmEmpty(true)}>Save PDF or print</button>
           </div>
-          <div className="shrink-0 text-right">
-            <div className="font-mono text-[11px] uppercase tracking-widest text-slate-500">Millwork Estimate</div>
-            <div className="font-mono text-sm font-semibold">Change order #{co.co_number}</div>
-            <div className="font-mono text-[11px] text-slate-500">{bid.job_number}</div>
-          </div>
-        </header>
+        </div>
+        {(editing || signer?.signature_data) && <div className="proposal-options">
+          {editing && <label className="change-order-reason">Reason for the change
+            <textarea rows={3} value={descDraft} onChange={(e) => setDescDraft(e.target.value)} onBlur={() => void saveDescription()} className="input"
+              placeholder="Field condition, owner request, drawing revision" />
+            <small>Prints under the title. Saves when you leave the box.</small>
+          </label>}
+          {signer?.signature_data && <label className="proposal-check">
+            <input type="checkbox" checked={signed} onChange={e => setSigned(e.target.checked)} />
+            <span>Add {signer.signer_name ? `${signer.signer_name}'s` : 'the company'} signature<small>Signs this copy for {company.company_name || 'the company'}. Leave it off to sign by hand.</small></span>
+          </label>}
+        </div>}
+        {saveError && <p className="proposal-note" role="alert">The reason could not be saved. It has to save before you can print. <button type="button" className="index-secondary" onClick={() => void saveDescription()}>Try again</button></p>}
+        {!client && <p className="proposal-note" role="status">No contractor is on this job yet. <Link to={`/bids/${bid.id}`}>Add one on Details</Link> so the change order has a name on it.</p>}
+        {gcs.length > 1 && !gcs.some(g => g.won_through) && <p className="proposal-note" role="status">This job has several contractors, and this copy is addressed to {clientName}. <Link to={`/bids/${bid.id}`}>Mark who you won it through</Link> if that is wrong.</p>}
+      </section>
 
-        <table className="mt-4 w-full border-2 border-slate-900 text-[12px]">
+      <div className="light-doc proposal-doc mx-auto max-w-[7.7in] bg-white p-8 text-[13px] leading-normal text-slate-900 shadow-lg print:max-w-none print:p-0 print:shadow-none">
+        <Letterhead title="Change Order" reference={reference} logoOk={logoOk} onLogoError={() => setLogoOk(false)}
+          company={{ name: company.company_name ?? '', address: company.company_address ?? '', phone: company.company_phone ?? '', email: company.company_email ?? '', web: company.company_web ?? '' }} />
+
+        <div className="mt-4 grid gap-6 sm:grid-cols-[minmax(0,1fr)_17.5rem] print:grid-cols-[minmax(0,1fr)_17.5rem]">
+          <div className="min-w-0">
+            <h2 className="text-[20px] font-bold leading-tight">{co.title}</h2>
+            <div className="mt-0.5">{bid.name}</div>
+            {bid.address && <div>{bid.address}</div>}
+            <div className="mt-3 text-[12px] text-slate-600">Prepared for</div>
+            <div className="font-semibold">{clientName}</div>
+            {client?.phone && <div>{client.phone}</div>}
+          </div>
+          <div className="border border-slate-400 bg-slate-100 px-4 py-3">
+            <div className="text-[12px] text-slate-600">{changeWording(amount)}</div>
+            <div className="text-[26px] font-bold leading-tight tabular-nums">{fmtMoney(Math.abs(amount))}</div>
+            <div className="text-[12px] text-slate-600">{bid.tax_exempt ? 'Tax exempt' : 'Not including tax'}</div>
+            <div className="mt-2 border-t border-slate-300 pt-2">New contract amount <b className="tabular-nums">{fmtMoney(newContract)}</b></div>
+          </div>
+        </div>
+        <p className="mt-3 text-[12px] text-slate-600">{approved ? 'Approved' : 'Presented'} {docDate}. Changes estimate {bid.job_number}.</p>
+
+        {description && <Section title="Reason for the change"><p className="whitespace-pre-wrap">{description}</p></Section>}
+
+        {/* All selected added costs are in the price but never itemized here. */}
+        <table className="mt-3 w-full border-y border-slate-900">
           <tbody>
-            <tr className="divide-x-2 divide-slate-900 border-b-2 border-slate-900 bg-slate-100 font-mono text-[10px] uppercase tracking-wider">
-              <td className="px-2 py-1">Client</td>
-              <td className="px-2 py-1">Prepared by</td>
-              <td className="px-2 py-1">Project</td>
-              <td className="px-2 py-1">Reference</td>
-            </tr>
-            <tr className="divide-x-2 divide-slate-900 align-top">
-              <td className="w-1/4 px-2 py-1.5">
-                <div className="font-semibold">{gc?.company ?? namePlaceholder}</div>
-                {gc?.phone && <div>{gc.phone}</div>}
-              </td>
-              <td className="w-1/4 px-2 py-1.5">
-                <div className="font-semibold">{company.company_name ?? ''}</div>
-                <div>{company.company_phone}</div>
-                <div className="break-all">{company.company_email}</div>
-              </td>
-              <td className="w-1/4 px-2 py-1.5">
-                <div className="font-semibold">{bid.name}</div>
-                {bid.address && <div>{bid.address}</div>}
-              </td>
-              <td className="w-1/4 px-2 py-1.5">Est. # {bid.job_number}<br />Change order #{co.co_number}</td>
-            </tr>
+            <SummaryRow label={contractBeforeLabel(co, changes)} value={fmtMoney(prior)} />
+            <SummaryRow strong label={<>Change order total, not including tax{scope && <span className="block text-[12px] font-normal">{scope.charAt(0).toUpperCase() + scope.slice(1)}</span>}
+              {coAdj !== 0 && <span className="block text-[12px] font-normal">Includes {coAdj < 0 ? 'a discount' : 'a price adjustment'} of {fmtMoney(Math.abs(coAdj))}</span>}</>} value={fmtMoney(amount)} />
+            <SummaryRow strong label="New contract amount" value={fmtMoney(newContract)} />
           </tbody>
         </table>
-
-        <div className="mt-2 text-[12px]"><b>Presented on:</b> {dateLabel}</div>
-
-        <SectionHead>Description of Change</SectionHead>
-        <p className="font-semibold">{co.title}</p>
-        {co.description && <p className="mt-0.5 whitespace-pre-wrap">{co.description}</p>}
-
-        {/* Customer-facing total, like a regular estimate: all selected added
-            costs are included in the price but never itemized here. */}
-        <table className="mt-3 w-full border-2 border-slate-900 text-[12px]">
-          <tbody>
-            <tr className="border-b border-slate-300">
-              <td className="px-2 py-1">{changes.some(c => c.id !== co.id && c.status === 'approved' && (!approved || (c.approved_at ?? '') < (co.approved_at ?? ''))) ? 'Contract Amount Before This Change Order' : 'Original Contract Amount'}</td>
-              <td className="px-2 py-1 text-right tabular-nums">{fmtMoney(prior)}</td>
-            </tr>
-            {coAdj !== 0 && (
-              <tr className="border-b border-slate-300">
-                <td className="px-2 py-1">{coAdj < 0 ? 'Discount' : 'Price adjustment'} (included in change order total)</td>
-                <td className="px-2 py-1 text-right tabular-nums">{fmtMoney(coAdj)}</td>
-              </tr>
-            )}
-            <tr className="border-b border-slate-300 bg-slate-100 font-semibold">
-              <td className="px-2 py-1.5">
-                CHANGE ORDER TOTAL ({amount < 0 ? 'DEDUCT' : 'ADD'}) — {scopeWording && <>{scopeWording} — </>}NOT INCLUDING TAXES
-              </td>
-              <td className="px-2 py-1.5 text-right tabular-nums">{fmtMoney(amount)}</td>
-            </tr>
-            <tr className="border-t-2 border-slate-900 bg-slate-100 font-semibold">
-              <td className="px-2 py-1.5">NEW CONTRACT AMOUNT</td>
-              <td className="px-2 py-1.5 text-right tabular-nums">{fmtMoney(newContract)}</td>
-            </tr>
-          </tbody>
-        </table>
-        <p className="mt-0.5 text-[10px] text-slate-600">
+        <p className="mt-1 text-[12px] text-slate-600">
           {bid.tax_exempt
-            ? 'Tax exempt — certificate on file.'
-            : 'Amounts exclude sales tax; tax applies to the new contract amount.'}{' '}
-          All other terms of the referenced agreement remain unchanged.
+            ? 'Tax exempt, certificate on file.'
+            : 'Amounts exclude sales tax; tax applies to the new contract amount.'}
         </p>
 
-        {/* Estimate-style scope blocks: what is included, not how the price
-            is allocated to assemblies, labor or other charges. */}
-        <div className="mt-4 space-y-3">
-          {scopeAreas.map(({ area, includes, finishes, hardware }, index) => (
-            <div key={area.id} className="break-inside-avoid border-2 border-slate-900">
-              <div className="flex flex-wrap items-center gap-2 border-b border-slate-400 bg-slate-100 px-2 py-1 text-[12px] font-semibold">
-                Item {index + 1} | {area.name} | {Number(area.multiplier)} Unit{Number(area.multiplier) !== 1 ? 's' : ''}
-                <span className="ml-auto font-normal">Drawing Ref: <b>{area.sheet_ref ?? '—'}</b></span>
+        {/* What is included, not how the price is allocated. */}
+        <div className="mt-2">
+          {scopeAreas.map(({ area, includes, finishes, hardware }, index) => {
+            const units = Number(area.multiplier)
+            return <section key={area.id} className="break-inside-avoid border-b border-slate-300 py-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+                <h3 className="text-[14px] font-semibold">{index + 1}. {area.name}{units > 1 && ` (${units} units)`}</h3>
+                {area.sheet_ref && <span className="text-[12px] text-slate-600">Drawing {area.sheet_ref}</span>}
               </div>
-              <div className="space-y-0.5 px-2 py-1.5 text-[12px]">
-                {includes && <div><b>Includes{Number(area.multiplier) > 1 ? ' (per unit)' : ''}:</b> {includes}</div>}
-                {area.inclusions && <div><b>Also includes:</b> <span className="whitespace-pre-wrap">{area.inclusions}</span></div>}
-                {finishes.length > 0 && <div><b>Finishes:</b> {finishes.map(f => `${f.slot}: ${f.name}`).join('; ')}</div>}
-                {hardware.length > 0 && <div><b>Hardware:</b> {hardware.join('; ')}</div>}
-                {area.exclusions && <div><b>Exclusions:</b> <span className="whitespace-pre-wrap">{area.exclusions}</span></div>}
-              </div>
-            </div>
-          ))}
+              <Line label={units > 1 ? 'Includes, per unit' : 'Includes'} text={includes} />
+              <Line label="Also includes" text={area.inclusions} />
+              <Line label="Finishes" text={finishLines(finishes).join('; ')} />
+              <Line label="Hardware" text={hardware.join('; ')} />
+              <Line label="Not included" text={area.exclusions} />
+            </section>
+          })}
         </div>
 
-        <SectionHead>Acceptance</SectionHead>
-        <p>
-          By signing below, both parties agree to the change in scope and contract amount described
-          in this Change Order.
-        </p>
-        <div className="mt-4 grid grid-cols-2 gap-8 break-inside-avoid">
-          <VendorSignature
-            companyName={company.company_name ?? ''}
-            signatureSrc={signed ? signer?.signature_data : null}
-            signerName={signed ? signer?.signer_name : null}
-            signerTitle={signed ? signer?.signer_title : null}
-            date={new Date().toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}
-          />
-          <div>
-            <div className="font-semibold">{party.signer} — {gc?.company ?? namePlaceholder}</div>
-            <div className="mt-8 border-t-2 border-slate-900 pt-0.5 text-[9px] uppercase tracking-wider text-slate-500">
-              Signature / Printed Name / Title / Date
+        <div className="break-inside-avoid">
+          <Section title="Acceptance">
+            <p>By signing below, both parties agree to the change in scope and contract amount described in this Change Order. All other terms of the referenced agreement remain unchanged.</p>
+            <div className="mt-2 grid grid-cols-2 gap-8">
+              <VendorSignature
+                companyName={company.company_name ?? ''}
+                signatureSrc={signed ? signer?.signature_data : null}
+                signerName={signed ? signer?.signer_name : null}
+                signerTitle={signed ? signer?.signer_title : null}
+                date={longDate(new Date())}
+              />
+              <div>
+                <div className="font-semibold">{party.signer} — {clientName}</div>
+                <div className="mt-8 border-t-2 border-slate-900 pt-0.5 text-[9px] uppercase tracking-wider text-slate-500">
+                  Signature / Printed Name / Title / Date
+                </div>
+              </div>
             </div>
-          </div>
+          </Section>
         </div>
       </div>
     </div>
-  )
-}
-
-function SectionHead({ children }: { children: React.ReactNode }) {
-  return (
-    <h2 className="mb-1 mt-4 border-b-2 border-slate-900 pb-0.5 font-mono text-[10px] uppercase tracking-widest text-slate-600">
-      {children}
-    </h2>
   )
 }
