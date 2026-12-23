@@ -67,19 +67,6 @@
     font-size:13px;
     margin-bottom:8px;
   }
-  .zaid-app .zaid-bid-layout .takeoff-area > section > div:first-child { gap:12px; }
-  .zaid-app .zaid-bid-layout .takeoff-area > section > div:first-child label { gap:8px; font-size:13px; }
-  .zaid-app .zaid-bid-layout .takeoff-area > section > div:first-child label input {
-    min-height:36px;
-    padding:6px 8px;
-    font-size:14px;
-  }
-  .zaid-app .zaid-bid-layout .takeoff-area > section > div:first-child button.rounded-full {
-    min-height:36px;
-    font-size:13px;
-    padding:6px 10px;
-  }
-  .zaid-app .zaid-bid-layout .takeoff-area > section > div:last-child.flex { gap:12px; }
   .zaid-app .zaid-bid-layout .estimate-section-content > section > h2:first-child { padding:16px 20px; }
   .zaid-app .zaid-bid-layout .estimate-section-content > section > .flex { gap:16px; padding:12px 20px; }
   .zaid-app .zaid-bid-layout .estimate-section-content > section > .flex input:not([type='checkbox'],[type='radio']) {
