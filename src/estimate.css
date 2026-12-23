@@ -17,6 +17,7 @@
   .zaid-app .estimate-area-nav .room-nav-add:hover { background:var(--z-soft); }
 
   /* Room heading */
+  .estimate-section-content > div:has(> .takeoff-area) { margin-top:0; }
   .room-head { padding-bottom:16px; }
   .zaid-app .zaid-bid-layout .room-name { margin-left:-9px; padding:4px 8px; border:1px solid transparent; border-radius:5px; background:transparent; font-size:22px; line-height:1.3; text-overflow:ellipsis; }
   .zaid-app .zaid-bid-layout .room-name:hover { border-color:var(--z-control); }
@@ -106,7 +107,7 @@
     .room-price { font-size:18px; line-height:44px; }
     .zaid-app .zaid-estimate .bid-review-panel { padding-left:16px; }
     .review-panel-summary { flex-basis:150px; }
-    .zaid-app .zaid-estimate > .estimate-section-toolbar + .estimate-workspace { margin-top:0; }
+    .zaid-app .zaid-estimate > .estimate-section-toolbar ~ .estimate-workspace:not([hidden]) { margin-top:0; }
     .room-tools { flex-basis:100%; }
     .zaid-app .zaid-bid-layout .takeoff-area .estimate-items-table td { padding-top:0; padding-bottom:0; }
     .zaid-app .takeoff-area .estimate-items-table tbody tr { padding:14px 0; }
