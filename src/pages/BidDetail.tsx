@@ -1,3 +1,4 @@
+import Loading from '../components/Loading'
 import { BidFollowUps } from '../components/FollowUps'
 import UiIcon from '../components/UiIcon'
 import CopyAddress from '../components/CopyAddress'
@@ -20,6 +21,8 @@ import PlansSection from '../components/PlansSection'
 import BidEstimatorAssignment from '../components/BidEstimatorAssignment'
 import { loadBidArchives, setBidArchived } from '../lib/bidArchives'
 import { duplicateBid } from '../lib/duplicateBid'
+import { notifyProjectChanged } from '../lib/projectEvents'
+import { projectTabs } from '../lib/navigation'
 import { useProjectNavigation } from '../components/ProjectNavigation'
 
 export default function BidDetail() {
@@ -27,7 +30,7 @@ export default function BidDetail() {
   const navigate = useNavigate()
   const location = useLocation()
   const { setProjectStatus } = useProjectNavigation()
-  const { isAdmin, canManageBids: canEdit, canEdit: canAward } = useAuth()
+  const { isAdmin, isOffice, canManageBids: canEdit, canEdit: canAward } = useAuth()
   const [bid, setBid] = useState<Bid | null>(null)
   const [gcs, setGcs] = useState<BidCustomer[]>([])
   const [allCustomers, setAllCustomers] = useState<Customer[]>([])
@@ -49,6 +52,13 @@ export default function BidDetail() {
   const [confirmDuplicate, setConfirmDuplicate] = useState(false)
   const [duplicating, setDuplicating] = useState(false)
   const [followupDefault, setFollowupDefault] = useState(7)
+
+  // The confirmation clears itself once it has been seen.
+  useEffect(() => {
+    if (!saved) return
+    const timer = setTimeout(() => setSaved(false), 4000)
+    return () => clearTimeout(timer)
+  }, [saved])
 
   useUnsavedWarning(dirty || busy || winner !== null || saves.pending > 0)
 
@@ -100,6 +110,10 @@ export default function BidDetail() {
     }
   }, [bid?.status, location.hash])
 
+  useEffect(() => {
+    if (bid?.id && location.hash === '#project-status') document.getElementById('project-status')?.scrollIntoView({ block: 'center' })
+  }, [bid?.id, location.hash])
+
   async function changeArchive() {
     if (!id || archiveBusy || !canEdit || dirty || busy || saves.pending > 0) return
     setArchiveBusy(true)
@@ -114,7 +128,7 @@ export default function BidDetail() {
 
   if (error && !bid)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
-  if (!bid) return <p className="text-sm text-slate-500">Loading…</p>
+  if (!bid) return <Loading />
 
   function patch(fields: Partial<Bid>) {
     Object.assign(pendingDetails.current, fields)
@@ -122,6 +136,14 @@ export default function BidDetail() {
     setSaved(false)
     setDirty(true)
     editVersion.current += 1
+  }
+
+  async function discard() {
+    pendingDetails.current = {}
+    editVersion.current += 1
+    setDirty(false)
+    setError(null)
+    await load()
   }
 
   async function save() {
@@ -133,6 +155,7 @@ export default function BidDetail() {
       const { id: _id, created_at: _createdAt, updated_at: _updatedAt, ...fields } = bid
       await checkedWrite(supabase!.from('bids').update(fields).eq('id', bid.id).select('id').single())
       setProjectStatus(bid.id, bid.status)
+      notifyProjectChanged()
       if (version === editVersion.current) { pendingDetails.current = {}; setDirty(false); setSaved(true) }
     } catch (e) { setError(e instanceof Error ? e.message : 'The server did not confirm your changes.') }
     finally { setBusy(false) }
@@ -147,6 +170,7 @@ export default function BidDetail() {
       .eq('bid_id', id!)
     if (gcError) throw new Error(gcError.message)
     if (data) setGcs(data as BidCustomer[])
+    notifyProjectChanged()
   }
 
   async function toggleGC(customerId: string) {
@@ -204,6 +228,7 @@ export default function BidDetail() {
       }
       setSaved(true)
       setWinner(null)
+      notifyProjectChanged()
     } catch (e) {
       setConversionError((won ? 'The job is marked Won. ' : '') + 'Could not confirm the ' + step + '. ' + (e instanceof Error ? e.message : 'Try again.'))
     } finally { setBusy(false) }
@@ -229,53 +254,22 @@ export default function BidDetail() {
     }
   }
 
+  const { early } = projectTabs({ base: `/bids/${bid.id}`, pathname: location.pathname, isJob: bid.status === 'won', isAdmin, isOffice })
   const dueDate = bid.due_at ? toLocalDate(bid.due_at) : ''
   const dueTime = bid.due_at ? toLocalTime(bid.due_at) : ''
 
   return (
     <div className="zaid-page zaid-biddetail space-y-5">
-      <div className="flex items-center gap-3">
-        <Link to={bid.status === 'won' ? '/jobs' : '/bids'} className="text-sm text-slate-500 hover:text-slate-900">
-          <UiIcon name="left" /> {bid.status === 'won' ? 'Jobs' : 'Bids'}
-        </Link>
-        <span className="font-mono text-sm text-slate-500">{bid.job_number}</span>
-        <div className="ml-auto flex items-center gap-2">
-          <span role="status" aria-live="polite" className="text-xs font-medium">{busy ? 'Saving…' : dirty ? 'Unsaved changes' : saved ? 'Changes saved' : ''}</span>
-          {canEdit && (
-            <button
-              onClick={() => setConfirmDuplicate(true)}
-              disabled={duplicating}
-              className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-50"
-              title="Copy this bid — estimate, rooms, finishes, hardware picks — into a new bid"
-            >
-              {duplicating ? 'Copying…' : <><UiIcon name="copy" /> Duplicate</>}
-            </button>
-          )}
-          {canEdit && (
-            <button
-              onClick={() => void save()}
-              disabled={busy}
-              className="rounded-md bg-slate-900 px-4 py-1.5 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-50"
-            >
-              {busy ? 'Saving…' : 'Save'}
-            </button>
-          )}
-        </div>
-      </div>
-
       {error && <div className="save-feedback save-failed" role="alert"><div><strong>This action did not complete.</strong><p>Your edits are still here. {dirty ? 'Use Retry save to save them.' : 'Check the action before trying again.'}</p><details><summary>Error details</summary>{error}</details></div>{dirty && <button className="index-secondary" disabled={busy} onClick={() => void save()}>Retry save</button>}<button className="index-secondary" onClick={() => setError(null)}>Dismiss message</button></div>}
-      {canEdit && <p className="save-feedback">Project details need Save. Contractor selections save immediately.</p>}
       {saves.pending > 0 || saves.saved ? <SaveFeedback state={saves} retry={saves.queue.retry} explanation="" savedMessage="Contractor selections saved." /> : null}
       {!canEdit && <ViewOnlyBanner />}
 
-      <input
-        aria-label="Bid name"
-        value={bid.name}
-        onChange={(e) => patch({ name: e.target.value })}
-        className="w-full border-0 border-b-2 border-slate-300 bg-transparent px-0 py-1 text-2xl font-semibold tracking-tight focus:border-slate-900 focus:outline-none focus:ring-0"
-      />
-
-      <div style={{ width: '100%', maxWidth: 240 }}>
+      <div className="grid gap-4 sm:grid-cols-3" id="project-status">
+        <div className="sm:col-span-2">
+          <Field label="Project name">
+            <input value={bid.name} readOnly={!canEdit} onChange={(e) => patch({ name: e.target.value })} className="input" />
+          </Field>
+        </div>
         <Field label="Status">
           <select
             className="input"
@@ -536,9 +530,19 @@ export default function BidDetail() {
 
       {bid.status !== "won" && <PlansSection bidId={bid.id} kind="document" />}
 
+      {early.length > 0 && <p className="project-early">Need these before the job is won?{early.map(page => <span key={page.to}>{' '}<Link to={page.to}>{page.label}</Link></span>)}</p>}
+
       {canEdit && (
         <div className="border-t border-slate-200 pt-4">
           <div className="flex flex-wrap items-center gap-4">
+            <button
+              onClick={() => setConfirmDuplicate(true)}
+              disabled={duplicating}
+              className="index-secondary"
+              title="Copy this bid — estimate, rooms, finishes, hardware picks — into a new bid"
+            >
+              {duplicating ? 'Copying…' : <><UiIcon name="copy" /> Duplicate</>}
+            </button>
             {(bid.status !== 'won' || archiveState.archived) && <button
               className="index-secondary"
               disabled={!archiveState.available || archiveBusy || dirty || busy || saves.pending > 0}
@@ -553,6 +557,11 @@ export default function BidDetail() {
           {archiveError && <p role="alert" className="mt-2 text-sm">{archiveError}</p>}
         </div>
       )}
+      {canEdit && (dirty || busy || saved) && <div className="save-bar">
+        <span role="status">{busy ? 'Saving…' : dirty ? 'You have unsaved changes' : 'Changes saved'}</span>
+        {dirty && <button className="index-secondary" disabled={busy} onClick={() => void discard()}>Discard</button>}
+        {dirty && <button className="index-primary" disabled={busy} onClick={() => void save()}>Save changes</button>}
+      </div>}
       {confirmArchive && <ConfirmDialog
         title={archiveState.archived ? 'Restore bid' : 'Archive bid'}
         message={archiveBusy ? 'Saving…' : archiveError ?? (archiveState.archived

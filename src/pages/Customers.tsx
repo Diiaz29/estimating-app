@@ -1,3 +1,4 @@
+import Loading from '../components/Loading'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
@@ -66,7 +67,7 @@ export default function Customers() {
         </div>
         <div className="construction-register-caption"><span>{visible.length} {visible.length === 1 ? 'contact' : 'contacts'}</span></div>
       {!customers ? (
-        <p className="text-sm text-slate-500">Loading…</p>
+        <Loading />
       ) : customers.length === 0 ? (
         <p className="rounded-lg border-2 border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
           No contractors yet. Add the GCs you bid to most.

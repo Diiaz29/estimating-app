@@ -1,3 +1,4 @@
+import Loading from '../components/Loading'
 import UiIcon from '../components/UiIcon'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -46,7 +47,7 @@ export default function Overhead({ embedded = false, onRateApplied }: {
   }
   if (error)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
-  if (!items) return <p className="text-sm text-slate-500">Loading…</p>
+  if (!items) return <Loading />
 
   const allocation = annualCostAllocation(items)
   const annualTotal = allocation.total

@@ -1,3 +1,4 @@
+import Loading from '../components/Loading'
 import UiIcon from '../components/UiIcon'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -37,7 +38,7 @@ export default function Team() {
   }
   if (error)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
-  if (!profiles) return <p className="text-sm text-slate-500">Loading…</p>
+  if (!profiles) return <Loading />
 
   async function setRole(p: Profile, role: Role) {
     const { error } = await supabase!.from('profiles').update({ role }).eq('id', p.id)

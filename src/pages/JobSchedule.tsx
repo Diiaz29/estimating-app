@@ -1,3 +1,5 @@
+import { notifyProjectChanged } from '../lib/projectEvents'
+import Loading from '../components/Loading'
 import ProductionScopeNotice from '../components/ProductionScopeNotice'
 import { useProductionScope } from '../lib/useProductionScope'
 import UiIcon from '../components/UiIcon'
@@ -95,7 +97,7 @@ export default function JobSchedule() {
   if (error)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
   if (scopeError) return <p role="alert">Could not load production scope: {scopeError}. Refresh to retry.</p>
-  if (!bid || !tasks || !scope || scopeLoading) return <p className="text-sm text-slate-500">Loading…</p>
+  if (!bid || !tasks || !scope || scopeLoading) return <Loading />
 
   async function seed() {
     if (!scope || scope.issues.length) return
@@ -140,6 +142,7 @@ export default function JobSchedule() {
 
     const { error } = await supabase!.from('job_tasks').insert(rows)
     if (error) setError(error.message)
+    else notifyProjectChanged()
     setSeeding(false)
     void loadTasks()
   }
@@ -148,6 +151,7 @@ export default function JobSchedule() {
     setTasks((prev) => prev!.map((x) => (x.id === t.id ? { ...x, ...fields } : x)))
     const { error } = await supabase!.from('job_tasks').update(fields).eq('id', t.id)
     if (error) setError(error.message)
+    else notifyProjectChanged()
   }
 
   async function addTask() {
@@ -161,13 +165,14 @@ export default function JobSchedule() {
       .select('*')
       .single()
     if (error) setError(error.message)
-    else setTasks((prev) => [...prev!, data as JobTask])
+    else { setTasks((prev) => [...prev!, data as JobTask]); notifyProjectChanged() }
   }
 
   async function removeTask(t: JobTask) {
     setRemoving(null)
     setTasks((prev) => prev!.filter((x) => x.id !== t.id))
     await supabase!.from('job_tasks').delete().eq('id', t.id)
+    notifyProjectChanged()
   }
 
   const doneCount = tasks.filter((t) => t.done).length
@@ -175,10 +180,10 @@ export default function JobSchedule() {
   return (
     <div className="zaid-page zaid-jobschedule max-w-3xl space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <Link to={`/bids/${bid.id}`} className="text-sm text-slate-500 hover:text-slate-900">
+        <Link to={`/bids/${bid.id}`} className="print-title text-sm text-slate-500 hover:text-slate-900">
           <UiIcon name="left" /> {bid.job_number}
         </Link>
-        <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">
+        <h1 className="print-title min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">
           {bid.name} — schedule
         </h1>
         {tasks.length > 0 && (

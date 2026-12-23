@@ -1,3 +1,4 @@
+import Loading from '../components/Loading'
 import UiIcon from '../components/UiIcon'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -126,7 +127,7 @@ export default function ChangeOrderDoc() {
 
   if (error)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
-  if (!bid || !co || !contractLoaded) return <p className="text-sm text-slate-500">Loading…</p>
+  if (!bid || !co || !contractLoaded) return <Loading />
 
   // the vendor signer is whoever created the CO (fall back to the signed-in user)
   const signer = co.created_by

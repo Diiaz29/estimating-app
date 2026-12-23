@@ -1,0 +1,81 @@
+/* Project heading, stage bar, tabs and the Details save bar. Screen only. */
+@media screen {
+  .project-header { background:var(--z-paper); border:1px solid var(--z-line); border-bottom:0; border-radius:8px 8px 0 0; }
+  .project-header.is-loading { min-height:149px; }
+  .project-header-top { display:flex; justify-content:space-between; align-items:flex-end; gap:12px 24px; padding:16px 20px 14px; }
+  .project-header-name { min-width:0; }
+  .project-header-name > p { display:flex; flex-wrap:wrap; gap:2px 14px; margin:0 0 4px; color:var(--z-muted); font-size:14px; }
+  .project-header-name > p > a { display:inline-flex; align-items:center; gap:4px; }
+  .project-header-name > p > a:hover { color:var(--z-ink); text-decoration:underline; }
+  .zaid-app .project-header h1 { margin:0; font-size:24px; line-height:1.25; letter-spacing:-.02em; overflow-wrap:anywhere; }
+  .project-header-due { flex:none; margin:0; color:var(--z-ink); font-size:14px; line-height:30px; }
+  .project-header-due > span { color:var(--z-muted); }
+  .project-header-due.is-late, .project-header-due.is-late > span { color:#b91c1c; font-weight:600; }
+  .dark .project-header-due.is-late, .dark .project-header-due.is-late > span { color:#fca5a5; }
+  .project-header-progress { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,auto); align-items:center; gap:14px 32px; padding:0 20px 16px; }
+  .project-stages { list-style:none; margin:0; padding:0; display:flex; gap:4px; max-width:620px; }
+  .project-stages > li { flex:1; min-width:0; padding-top:8px; border-top:4px solid var(--z-line); color:var(--z-muted); font-size:13px; line-height:18px; }
+  .project-stages > li > span { display:flex; align-items:center; gap:4px; }
+  .project-stages svg { width:13px; height:13px; flex:none; }
+  .project-stages > .is-done { border-top-color:var(--z-accent); }
+  .project-stages > .is-current { border-top-color:var(--z-accent); color:var(--z-ink); font-weight:600; }
+  .project-stages > .is-lost { border-top-color:#b91c1c; color:#b91c1c; font-weight:600; }
+  .dark .project-stages > .is-lost { border-top-color:#fca5a5; color:#fca5a5; }
+  .project-stage-count { display:none; margin:8px 0 0; color:var(--z-ink); font-size:14px; font-weight:600; }
+  .project-next { display:flex; align-items:center; justify-content:flex-end; gap:16px; min-width:0; }
+  .project-next > p { display:flex; flex-direction:column; min-width:0; margin:0; font-size:14px; line-height:20px; text-align:right; }
+  .project-next strong { font-weight:600; color:var(--z-ink); overflow-wrap:anywhere; }
+  .project-next span { color:var(--z-muted); }
+  .project-next .is-due { color:#8a4b00; font-weight:600; }
+  .dark .project-next .is-due { color:#eac378; }
+  .zaid-app .project-next > .index-primary { flex:none; min-height:40px; white-space:nowrap; }
+  .zaid-app .project-header + .workspace-project-nav { border-radius:0 0 8px 8px; }
+  .zaid-app .workspace-project-nav { padding:0 20px; min-height:50px; }
+  .zaid-app .project-subpages { display:flex; gap:8px; margin:-4px 0 20px; }
+  .zaid-app .project-subpages a { display:flex; align-items:center; min-height:36px; padding:0 14px; border:1px solid transparent; border-radius:5px; color:var(--z-muted); font-size:14px; text-decoration:none; }
+  .zaid-app .project-subpages a:hover { color:var(--z-ink); background:var(--z-soft); }
+  .zaid-app .project-subpages a[aria-current=page] { color:var(--z-ink); font-weight:600; background:var(--z-soft); }
+  /* The heading above already names the project, so page titles are for paper. */
+  .zaid-app .print-title { display:none !important; }
+
+  .project-early { margin:0; color:var(--z-muted); font-size:14px; }
+  .project-early a { color:var(--z-ink); text-decoration:underline; }
+  .save-bar { position:sticky; bottom:16px; z-index:15; display:flex; align-items:center; gap:12px; padding:12px 12px 12px 20px; background:var(--z-paper); border:1px solid var(--z-control); border-radius:8px; box-shadow:0 8px 24px rgb(23 27 30 / .16); font-size:14px; }
+  .save-bar > span { flex:1; font-weight:600; }
+  .zaid-app .save-bar button { min-height:40px; }
+
+  .page-loading { animation:page-loading-in 200ms ease-out 200ms both; }
+  .page-loading > div { display:grid; gap:12px; padding:4px 0; }
+  .page-loading i { display:block; height:56px; border-radius:8px; background:var(--z-soft); animation:page-loading-pulse 1.4s ease-in-out infinite; }
+  .page-loading i:first-child { width:min(320px,60%); height:24px; margin-bottom:8px; }
+  @keyframes page-loading-in { from { opacity:0; } }
+  @keyframes page-loading-pulse { 50% { opacity:.5; } }
+  .empty-with-action { display:flex; flex-direction:column; align-items:center; gap:14px; }
+
+  @media(max-width:1000px) {
+    .project-header-progress { grid-template-columns:minmax(0,1fr); }
+    .project-next { justify-content:space-between; }
+    .project-next > p { text-align:left; }
+  }
+  @media(max-width:640px) {
+    .project-header-top { flex-direction:column; align-items:flex-start; gap:4px; padding:14px 16px 12px; }
+    .project-header-progress { padding:0 16px 14px; }
+    .zaid-app .project-header h1 { font-size:21px; }
+    .project-header-name > p > a { min-height:32px; }
+    .project-header-name > p { align-items:center; }
+    .project-stages > li { padding:0; }
+    .project-stages > li > span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+    .project-stage-count { display:block; margin:-4px 0 0; }
+    .project-next { flex-direction:column; align-items:stretch; gap:10px; }
+    .zaid-app .project-next > .index-primary { min-height:44px; }
+    .zaid-app .workspace-project-nav { padding:0 16px; }
+    .zaid-app .workspace-project-primary { flex-wrap:nowrap; overflow-x:auto; }
+    .zaid-app .workspace-project-primary a { flex:none; min-height:48px; font-size:14px; }
+    .zaid-app .project-subpages a { min-height:44px; }
+    .save-bar { bottom:8px; }
+    .zaid-app .save-bar button { min-height:44px; }
+  }
+  @media(prefers-reduced-motion:reduce) {
+    .page-loading, .page-loading i { animation:none; }
+  }
+}

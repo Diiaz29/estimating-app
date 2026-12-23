@@ -1,3 +1,4 @@
+import Loading from '../components/Loading'
 import UiIcon from '../components/UiIcon'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
@@ -383,7 +384,7 @@ export default function PlanRoom() {
 
   if (error)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
-  if (!bid || !plans) return <p className="text-sm text-slate-500">Loading…</p>
+  if (!bid || !plans) return <Loading />
 
   return (
     <div className="zaid-page zaid-planroom flex h-[calc(100vh-8rem)] flex-col gap-3">

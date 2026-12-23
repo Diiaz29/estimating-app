@@ -1,3 +1,4 @@
+import Loading from '../components/Loading'
 import UiIcon from '../components/UiIcon'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -45,7 +46,7 @@ export default function CustomerDetail() {
 
   if (error)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
-  if (!customer) return <p className="text-sm text-slate-500">Loading…</p>
+  if (!customer) return <Loading />
 
   function patch(fields: Partial<Customer>) {
     setCustomer((c) => (c ? { ...c, ...fields } : c))

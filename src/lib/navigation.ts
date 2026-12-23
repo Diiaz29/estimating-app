@@ -41,3 +41,38 @@ export function currentPlace(menu: MenuItem[], pathname: string, search = '', is
   }
   return null
 }
+
+export interface ProjectTab { label: string; pages: MenuPage[] }
+
+/** Tabs inside one bid or job. Production and Costs join once the work is won,
+ * and stay reachable earlier through `early` for anyone who needs them. */
+export function projectTabs({ base, pathname, isJob, isAdmin, isOffice }: { base: string; pathname: string; isJob: boolean; isAdmin: boolean; isOffice: boolean }) {
+  // office sets up bids and handles paperwork — no estimating, ordering, or scheduling tabs
+  const single = (label: string, to: string): ProjectTab => ({ label, pages: [{ to, label }] })
+  const bidding = [
+    single('Details', base),
+    ...(isOffice ? [] : [single('Estimate', `${base}/estimate`)]),
+    single('Proposal', `${base}/proposal`),
+    single('Plans', `${base}/plans`),
+  ]
+  const costs = [
+    ...(isAdmin ? [{ to: `${base}/budget`, label: 'Budget' }] : []),
+    ...(isAdmin || isOffice ? [{ to: `${base}/actuals`, label: 'Actuals' }] : []),
+  ]
+  // a group of one is just that page
+  const group = (label: string, pages: MenuPage[]): ProjectTab => ({ label: pages.length === 1 ? pages[0].label : label, pages })
+  const building: ProjectTab[] = [
+    group('Production', [
+      ...(isOffice ? [] : [{ to: `${base}/schedule`, label: 'Schedule' }, { to: `${base}/order`, label: 'Order sheet' }]),
+      { to: `${base}/field`, label: 'Field' },
+    ]),
+    ...(costs.length ? [group('Costs', costs)] : []),
+  ]
+  const early = isJob ? [] : building.flatMap(tab => tab.pages)
+  const tabs = [...bidding, ...building.filter(tab => isJob || tab.pages.some(page => covers(page.to, pathname)))]
+  // Pages without a tab of their own belong to the estimate they came from.
+  const path = /\/(math|revisions|co)(\/|$)/.test(pathname.slice(base.length)) ? `${base}/estimate` : pathname.replace(/\/$/, '')
+  const inside = (page: MenuPage) => page.to === base ? path === base : covers(page.to, path)
+  const tab = tabs.find(t => t.pages.some(inside)) ?? null
+  return { tabs, tab, page: tab?.pages.find(inside) ?? null, early }
+}
