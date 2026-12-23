@@ -28,9 +28,11 @@ import ViewOnlyBanner from '../components/ViewOnlyBanner'
 import PricingWarnings from '../components/PricingWarnings'
 import { groupPricingWarnings, type WarningLocation } from '../lib/pricingWarnings'
 import BidReviewPanel from '../components/BidReviewPanel'
+import { missingFinishSlots, roomsMissingPrices } from '../lib/estimateRooms'
 import { useBidReview } from '../lib/useBidReview'
 import { canReviewEstimate, type ReviewAction } from '../lib/bidReview'
 
+import '../estimate.css'
 import { BASE_CABINET_LAMINATE, UPPER_CABINET_LAMINATE, cabinetLaminateLabel, cabinetLaminateSlot } from '../lib/cabinetLaminate'
 
 const SLOTS = ['CABINET_LAM', 'PLAM 1', 'PLAM 2', 'PLAM 3', 'PLAM 4', 'SS 1', 'SS 2', 'SS 3', 'SS 4']
@@ -101,6 +103,13 @@ export default function Estimate() {
   const coEditorRef = useRef<HTMLElement>(null)
   const [shopRateOpen, setShopRateOpen] = useState(false)
   const [selectedAreaId, setSelectedAreaId] = useState<string | null>(null)
+  const [newAreaId, setNewAreaId] = useState<string | null>(null)
+  const [removedLine, setRemovedLine] = useState<LineItem | null>(null)
+  useEffect(() => {
+    if (!removedLine) return
+    const timer = window.setTimeout(() => setRemovedLine(null), 12000)
+    return () => window.clearTimeout(timer)
+  }, [removedLine])
   useEffect(() => { if (saves.saved && !saves.pending) void reloadReview() }, [saves.saved, saves.pending, reloadReview])
   useEffect(() => {
     if (estimateSection === 'changes' && selectedCoId) coEditorRef.current?.scrollIntoView({ block: 'start' })
@@ -268,14 +277,14 @@ export default function Estimate() {
       .from('areas')
       .insert({
         bid_id: bid!.id,
-        name: `Area ${areas.filter(a => a.change_order_id === (co?.id ?? null)).length + 1}`,
+        name: `Room ${areas.filter(a => a.change_order_id === (co?.id ?? null)).length + 1}`,
         sort_order: areas.length,
         ...(co ? { change_order_id: co.id, is_alternate: true } : {}),
       })
       .select('*')
       .single()
     if (error) throw new Error(error.message)
-    else { setAreas((prev) => [...prev, data as Area]); if (!co) setSelectedAreaId(data.id) }
+    else { setAreas((prev) => [...prev, data as Area]); setNewAreaId(data.id); if (!co) setSelectedAreaId(data.id) }
   
     } catch (e) { setError(e instanceof Error ? e.message : 'This action could not be completed.') }
     finally { setActionBusy(n => n - 1); setSnapshotting(false) }
@@ -287,6 +296,7 @@ export default function Estimate() {
   }
   async function removeArea(area: Area) {
     setRemovingArea(null)
+    setRemovedLine(null)
     saves.queue.enqueue('Delete room', async () => {
       await checkedWrite(supabase!.from('areas').delete().eq('id', area.id))
       setAreas(prev => prev.filter(a => a.id !== area.id))
@@ -330,6 +340,18 @@ export default function Estimate() {
     saves.queue.enqueue('Remove line item', async () => {
       await checkedWrite(supabase!.from('line_items').delete().eq('id', line.id))
       setLines(prev => prev.filter(l => l.id !== line.id))
+    })
+    setRemovedLine(line)
+  }
+  function undoRemoveLine(line: LineItem) {
+    setRemovedLine(null)
+    const area = areas.find(a => a.id === line.area_id)
+    if (!canEdit || !area) return
+    if (area.change_order_id && !changeOrders.some(co => co.id === area.change_order_id && co.status === 'draft')) return
+    // Queued after the delete, so the row always comes back.
+    saves.queue.enqueue('Put back line item', async () => {
+      await checkedWrite(supabase!.from('line_items').upsert(line, { onConflict: 'id', ignoreDuplicates: true }))
+      setLines(prev => prev.some(l => l.id === line.id) ? prev : [...prev, line].sort((a, b) => a.sort_order - b.sort_order))
     })
   }
   async function assignSlot(slot: string, finishId: string | null) {
@@ -453,6 +475,7 @@ export default function Estimate() {
   }
 
   async function restoreBackup(backup: RestoreBackup) {
+    setRemovedLine(null)
     if (actionBusy || saves.queue.getSnapshot().pending > 0) return
     setRestoringBackup(null)
     setActionBusy(n => n + 1)
@@ -783,6 +806,8 @@ export default function Estimate() {
     saves.queue.enqueue('Added costs', async () => { await checkedWrite(supabase!.from('bids').update({ adders }).eq('id', bid!.id).select('id').single()) })
   }
   const warningGroups = groupPricingWarnings(pricing.warnings)
+  const roomsToCheck = roomsMissingPrices(pricing.warnings)
+  const finishesToPick = missingFinishSlots(areas, linesByArea, ctx).size
 
   // client-facing options exclude draft change-order areas — those get their own CO doc
   const clientOptionsTotal = areas
@@ -834,6 +859,7 @@ export default function Estimate() {
           areaTotal={pricing!.areaTotals.get(area.id)?.price ?? 0}
           optionAllIn={area.is_alternate && !area.change_order_id ? pricing!.alternateAllIn.get(area.id) ?? null : null}
           coNumber={coNumberByAreaId.get(area.id) ?? null}
+          isNew={area.id === newAreaId}
           onPatch={(f) => void patchArea(area, f)}
           onRemove={() => setRemovingArea(area)}
           onDuplicate={() => void duplicateArea(area)}
@@ -862,8 +888,7 @@ export default function Estimate() {
       </div>
       {!canEdit && <ViewOnlyBanner />}
 
-      <SaveFeedback state={saves} retry={saves.queue.retry} explanation="Submit saved changes for review. Signing the approved proposal creates the numbered client revision." />
-      {actionBusy > 0 && <p role="status">Saving your action…</p>}
+      {saves.error && <SaveFeedback state={saves} retry={saves.queue.retry} />}
       {restoreSuccess && <div role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 flex items-center gap-3"><p className="flex-1">{restoreSuccess}</p><button className="index-secondary" onClick={() => setRestoreSuccess(null)}>Dismiss</button></div>}
       {error && <div className="save-feedback save-failed" role="alert"><div><strong>This action could not be completed.</strong><p>The workspace is still available. Check the action before trying it again.</p><details><summary>Error details</summary>{error}</details></div><button className="index-secondary" onClick={() => setError(null)}>Dismiss message</button></div>}
       {canEdit && canReviewEstimate(bid) && <BidReviewPanel missingPrices={warningGroups.missing.length} assignedEstimatorId={review.context?.assigned_estimator_id} estimators={review.context?.estimators} history={review.context?.history} bidId={bid.id} review={review.context?.review ?? null} admin={isAdmin} editor={canEdit} busy={review.busy || snapshotting} blocked={saves.pending > 0 || actionBusy > 0} available={!!review.context} error={review.error} onAction={reviewAction} onRetry={() => void review.reload()} />}
@@ -873,12 +898,14 @@ export default function Estimate() {
         disabled={saves.pending > 0 || actionBusy > 0 || snapshotting || !!saves.error}
         onJump={jumpToWarning} onRefresh={loadAll} onError={setError} />
 
-      <div className={isAdmin ? "estimate-section-toolbar" : undefined}>
+      <div className="estimate-section-toolbar">
       <nav className="estimate-section-tabs index-tabs" aria-label="Estimate sections">
-{([['takeoff', 'Estimate'], ['finishes', 'Finishes & hardware'], ['costs', 'Added costs'], ['changes', 'Change orders'], ['revisions', 'Revisions']] as const).map(([key, label]) => <button key={key} aria-pressed={estimateSection === key} onClick={() => setEstimateSection(key)}>{label}{key === 'revisions' && <span>{revisions.length}</span>}</button>)}
+{([['takeoff', 'Estimate'], ['finishes', 'Finishes & hardware'], ['costs', 'Added costs'], ['changes', 'Change orders'], ['revisions', 'Revisions']] as const).map(([key, label]) => <button key={key} aria-pressed={estimateSection === key} onClick={() => setEstimateSection(key)}>{label}{key === 'finishes' && finishesToPick > 0 && <span className="estimate-tab-flag">{finishesToPick} to pick</span>}{key === 'changes' && changeOrders.length > 0 && <span>{changeOrders.length}</span>}{key === 'revisions' && revisions.length > 0 && <span>{revisions.length}</span>}</button>)}
 </nav>
-<label className="mobile-estimate-section">Section<select value={estimateSection} onChange={event => setEstimateSection(event.target.value)}><option value="takeoff">Estimate</option><option value="finishes">Finishes &amp; hardware</option><option value="costs">Added costs</option><option value="changes">Change orders</option><option value="revisions">Revisions ({revisions.length})</option></select></label>
-        {isAdmin && <Link to={`/bids/${bid.id}/math`} className="index-secondary estimate-math-link" title="See every calculation behind these numbers">Show the math</Link>}
+<label className="mobile-estimate-section">Section<select value={estimateSection} onChange={event => setEstimateSection(event.target.value)}><option value="takeoff">Estimate</option><option value="finishes">Finishes &amp; hardware{finishesToPick > 0 && ` (${finishesToPick} to pick)`}</option><option value="costs">Added costs</option><option value="changes">Change orders</option><option value="revisions">Revisions ({revisions.length})</option></select></label>
+        {canEdit && !saves.error && <p className="estimate-save-state print:hidden" role="status">
+          {saves.pending > 0 || actionBusy > 0 ? 'Saving…' : saves.saved ? <><UiIcon name="check" /> All changes saved</> : 'Saves as you go'}
+        </p>}
         {isAdmin && <button type="button" className="index-secondary estimate-shop-rate-toggle"
           aria-expanded={shopRateOpen} aria-controls="estimate-shop-rate"
           onClick={() => setShopRateOpen(open => !open)}>
@@ -901,9 +928,17 @@ export default function Estimate() {
         />
       )}
 
-<div aria-busy={actionBusy > 0} inert={actionBusy > 0} className={`estimate-workspace ${estimateSection !== 'takeoff' ? 'estimate-workspace-wide' : ''}`}>
-<nav className="estimate-area-nav" aria-label="Estimate areas" hidden={estimateSection !== 'takeoff'}><h2>Areas</h2>
-{baseAreas.map(area => <button key={area.id} aria-pressed={area.id === activeBaseAreaId} onClick={() => setSelectedAreaId(area.id)}><span>{area.name}<small>{area.sheet_ref && `${area.sheet_ref} · `}{area.is_alternate ? 'Option · priced separately' : 'Base scope'}</small></span><span>{linesByArea.get(area.id)?.length ?? 0}</span></button>)}
+<div aria-busy={actionBusy > 0} inert={actionBusy > 0} className={`estimate-workspace ${estimateSection !== 'takeoff' || !baseAreas.length ? 'estimate-workspace-wide' : ''}`}>
+<nav className="estimate-area-nav print:hidden" aria-label="Rooms" hidden={estimateSection !== 'takeoff' || !baseAreas.length}><h2>Rooms</h2>
+{baseAreas.map(area => {
+  const count = linesByArea.get(area.id)?.length ?? 0
+  return <button key={area.id} aria-pressed={area.id === activeBaseAreaId} onClick={() => setSelectedAreaId(area.id)}>
+    <span className="room-nav-name">{area.name || 'Unnamed room'}{roomsToCheck.has(area.id) && <span className="room-nav-flag" title="Something in this room has no price"><UiIcon name="warning" /><span className="sr-only">Missing a price</span></span>}</span>
+    <small>{area.is_alternate ? 'Option · ' : ''}{count === 0 ? 'Empty' : `${count} ${count === 1 ? 'item' : 'items'}`}{Number(area.multiplier) > 1 && ` · ×${Number(area.multiplier)}`}</small>
+    <span className="room-nav-price">{fmtMoney(pricing.areaTotals.get(area.id)?.price ?? 0)}</span>
+  </button>
+})}
+{canEdit && <button type="button" className="room-nav-add print:hidden" onClick={() => void addArea()}>+ Add room</button>}
 </nav>
 <div className="estimate-workspace-body">
 <div hidden={estimateSection !== 'takeoff'} className="estimate-section-content">      {/* Areas */}
@@ -913,36 +948,38 @@ export default function Estimate() {
         </div>
       ))}
 
-      {canEdit && (
-        <button
-          onClick={() => void addArea()}
-          className="w-full rounded-lg border-2 border-dashed border-slate-400 bg-white px-4 py-3 text-sm font-medium text-slate-500 hover:border-slate-800 hover:text-slate-900"
-        >
-          + Add area (room)
-        </button>
-      )}
+      {baseAreas.length === 0 && <div className="estimate-empty">
+        <h2>{canEdit ? 'Add the first room' : 'No rooms yet'}</h2>
+        <p>{canEdit ? 'Price the job one room at a time. Add a room, then add its cabinets, countertops and anything else it needs.' : 'Rooms and prices show here once the estimate is started.'}</p>
+        {canEdit && <button type="button" className="index-primary" onClick={() => void addArea()}>Add a room</button>}
+      </div>}
 
 </div>
 <div hidden={estimateSection !== 'finishes'} className="estimate-section-content">      {/* Finish slots + job hardware */}
+      {usedSlots.size === 0 && usedHardware.length === 0 && <div className="estimate-empty">
+        <h2>Nothing to pick yet</h2>
+        <p>Laminates, countertop finishes and hardware show here once a room has cabinets or tops that use them.</p>
+      </div>}
       {(usedSlots.size > 0 || usedHardware.length > 0) && (
-        <section className="rounded-lg border-2 border-slate-800 bg-white p-4">
-          <h2 className="mb-2 font-mono text-[11px] uppercase tracking-widest text-slate-500">
-            Job finishes & hardware — what this whole job uses
-          </h2>
+        <section className="estimate-panel rounded-lg border-2 border-slate-800 bg-white p-4">
+          <div className="estimate-panel-head">
+            <h2>Finishes &amp; hardware for the whole job</h2>
+            <p>These apply to every room. To use something different in one room, open that room and choose Finishes or Hardware.</p>
+          </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {SLOTS.filter((s) => usedSlots.has(s)).map((slot) => {
               const current = bidFinishes.find((bf) => bf.slot === slot)
               return (
                 <label key={slot} className="block" title={slot}>
-                  <span className={`font-mono text-[11px] uppercase tracking-widest ${current ? 'text-slate-500' : 'text-amber-700 font-semibold'}`}>
-                    {slotLabel(slot)} {!current && '— unassigned'}
+                  <span className={`estimate-field-label ${current ? '' : 'is-missing'}`}>
+                    {slotLabel(slot)}{!current && ' · not picked'}
                   </span>
                   <select
                     value={current?.finish_id ?? ''}
                     onChange={(e) => void assignSlot(slot, e.target.value || null)}
                     className="input"
                   >
-                    <option value="">— pick a finish —</option>
+                    <option value="">Pick a finish</option>
                     {finishes
                       .filter((f) => (slot.startsWith('SS') ? f.type === 'Solid surface' : f.type === 'Laminate'))
                       .map((f) => (
@@ -963,9 +1000,9 @@ export default function Estimate() {
                 .sort((a, b) => a.name.localeCompare(b.name))
               return (
                 <label key={std.id} className="block" title={`Standard: ${std.name}`}>
-                  <span className="font-mono text-[11px] uppercase tracking-widest text-slate-500">
+                  <span className="estimate-field-label">
                     {hardwareLabel(std.name)}
-                    {override && <span className="ml-1 text-violet-700 font-semibold">— swapped</span>}
+                    {override && <span className="ml-1 text-violet-700 font-semibold">· swapped</span>}
                   </span>
                   <select
                     value={current}
@@ -983,8 +1020,7 @@ export default function Estimate() {
             })}
           </div>
           <p className="mt-2 text-xs text-slate-500">
-            Hardware picks apply to the whole job — pricing, order sheet, and proposal all follow.
-            New hardware (a spec'd pull, a soft-close hinge) gets added in Libraries → Materials first.
+            The price, order sheet and proposal all follow these picks. If a pull or hinge isn't listed, add it under Libraries, Materials first.
           </p>
         </section>
       )}
@@ -994,15 +1030,13 @@ export default function Estimate() {
 
 </div>
 <div hidden={estimateSection !== 'costs'} className="estimate-section-content">      {/* Adders */}
-      <section className="rounded-lg border-2 border-slate-800 bg-white">
-        <h2 className="border-b-2 border-slate-800 px-4 py-2.5 font-mono text-[11px] uppercase tracking-widest text-slate-500">
-          Original estimate added costs — {pricing.costBreakdown.shopHours.toFixed(1)} working estimate shop hrs
-          {Number(bid.labor_heads ?? 0) > 0 && (
-            <> ({(pricing.costBreakdown.shopHours / Number(bid.labor_heads)).toFixed(1)}/person)</>
-          )}{' '}
-          · {pricing.baseAdderFacts.installHours.toFixed(1)} install hrs · {Math.round(pricing.baseAdderFacts.lfTotal)} LF ·{' '}
-          {Number(bid.distance_miles ?? 0)} mi
-        </h2>
+      <section className="estimate-panel rounded-lg border-2 border-slate-800 bg-white">
+        <div className="estimate-panel-head">
+          <h2>{bid.status === 'won' ? 'Added costs in the original estimate' : 'Added costs'}</h2>
+          <p>Worked out from {pricing.costBreakdown.shopHours.toFixed(1)} shop hours
+            {Number(bid.labor_heads ?? 0) > 0 && <> ({(pricing.costBreakdown.shopHours / Number(bid.labor_heads)).toFixed(1)} per person)</>}, {pricing.baseAdderFacts.installHours.toFixed(1)} install
+            hours, {Math.round(pricing.baseAdderFacts.lfTotal)} linear feet and {Number(bid.distance_miles ?? 0)} miles.</p>
+        </div>
         {bid.status === 'won' && jobPricing && <p className="px-4 py-2 text-sm text-slate-600 border-b border-slate-200"><strong>Production labor:</strong> {jobPricing.costBreakdown.shopHours.toFixed(1)} shop hrs · {jobPricing.installHours.toFixed(1)} install hrs (includes accepted options and approved COs).</p>}
         {pricing.baseAdders.map((a) => (
           <div key={a.key} className="flex items-center gap-3 border-t border-slate-100 px-4 py-2 first:border-t-0">
@@ -1015,8 +1049,8 @@ export default function Estimate() {
             >
               <span className={`block h-4 w-4 rounded-full bg-white transition-transform ${a.enabled ? 'translate-x-4' : 'translate-x-0.5'}`} />
             </button>
-            <span className={`flex-1 text-sm ${a.enabled ? '' : 'text-slate-400 line-through'}`}>{a.label}</span>
-            <span className={`tabular-nums text-sm ${a.enabled ? '' : 'text-slate-400'}`}>{fmtMoney(a.price)}</span>
+            <span className={`flex-1 text-sm ${a.enabled ? '' : 'adder-off'}`}>{a.label}</span>
+            <span className={`tabular-nums text-sm ${a.enabled ? '' : 'adder-off'}`}>{!a.enabled && 'Not included · '}{fmtMoney(a.price)}</span>
           </div>
         ))}
         {pricing.approvedChangeOrderAddersTotal !== 0 && (
@@ -1055,10 +1089,11 @@ export default function Estimate() {
 </div>
 <div hidden={estimateSection !== 'changes'} className="estimate-section-content">      {/* Change orders */}
       {(changeOrders.length > 0 || canEdit) && (
-        <section className="rounded-lg border-2 border-amber-600 bg-white">
-          <h2 className="border-b-2 border-amber-600 bg-amber-50 px-4 py-2.5 font-mono text-[11px] uppercase tracking-widest text-amber-800">
-            Change orders — scope changes after the contract
-          </h2>
+        <section className="estimate-panel rounded-lg border-2 border-slate-800 bg-white">
+          <div className="estimate-panel-head">
+            <h2>Change orders</h2>
+            <p>Work added or changed after the contract. Each one gets its own estimate and stays out of the contract until you approve it.</p>
+          </div>
           <div className="border-b border-slate-200 px-4 py-3 flex flex-wrap items-center gap-4 text-sm">
             {awardError ? <p role="alert">Could not load accepted contract: {awardError}</p> : currentContract == null ? <p className="text-amber-800 flex-1">Set the accepted proposal and options in Job Details before printing or approving a change order.</p> : <><div><p className="text-xs text-slate-500">Accepted original contract</p><strong>{fmtMoney(Number(award!.contract_amount))}</strong></div><div><p className="text-xs text-slate-500">Current contract (incl. approved COs)</p><strong>{fmtMoney(currentContract)}</strong></div></>}
             <Link to={`/bids/${bid.id}#awarded-contract`} className="index-secondary ml-auto">Awarded contract details</Link>
@@ -1124,9 +1159,6 @@ export default function Estimate() {
           {canEdit && (
             <NewCoRow first={changeOrders.length === 0} onAdd={(title) => void addChangeOrder(title)} />
           )}
-          <p className="border-t border-slate-100 px-4 py-2 text-xs text-slate-500">
-            Build a separate estimate for each change order. Draft scope stays outside the contract until approved.
-          </p>
         </section>
       )}
       {selectedCo && (
@@ -1184,8 +1216,8 @@ export default function Estimate() {
                       className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${a.enabled ? 'bg-slate-900' : 'bg-slate-300'} disabled:cursor-default`}>
                       <span className={`block h-4 w-4 rounded-full bg-white transition-transform ${a.enabled ? 'translate-x-4' : 'translate-x-0.5'}`} />
                     </button>
-                    <span className={`flex-1 text-sm ${a.enabled ? '' : 'text-slate-400 line-through'}`}>{a.label}</span>
-                    <span className={`text-sm tabular-nums ${a.enabled ? '' : 'text-slate-400 line-through'}`}>{fmtMoney(a.price)}</span>
+                    <span className={`flex-1 text-sm ${a.enabled ? '' : 'adder-off'}`}>{a.label}</span>
+                    <span className={`text-sm tabular-nums ${a.enabled ? '' : 'adder-off'}`}>{!a.enabled && 'Not included · '}{fmtMoney(a.price)}</span>
                   </div>
                 ))}
                 <div className="flex items-center justify-between gap-3 border-t border-slate-300 px-4 py-2 text-sm font-semibold">
@@ -1199,7 +1231,7 @@ export default function Estimate() {
           {selectedCoAreas.map(area => renderAreaCard(area, !canEdit || selectedCo.status === 'approved'))}
           {canEdit && selectedCo.status === 'draft' && (
             <button onClick={() => void addArea(selectedCo)} className="w-full rounded-lg border-2 border-dashed border-slate-400 bg-white px-4 py-3 text-sm font-medium text-slate-500 hover:border-slate-800 hover:text-slate-900">
-              + Add area (room) to change order
+              + Add room to change order
             </button>
           )}
         </section>
@@ -1208,16 +1240,14 @@ export default function Estimate() {
 
 </div>
 <div hidden={estimateSection !== 'revisions'} className="estimate-section-content">      {/* Revisions */}
-      <section className="rounded-lg border-2 border-slate-800 bg-white">
-        <div className="flex items-center border-b-2 border-slate-800 px-4 py-2.5">
-          <h2 className="font-mono text-[11px] uppercase tracking-widest text-slate-500">
-            Revisions — the price you sent, locked in
-          </h2>
+      <section className="estimate-panel rounded-lg border-2 border-slate-800 bg-white">
+        <div className="estimate-panel-head">
+          <h2>Revisions</h2>
+          <p>Each price you sent, locked in. Library price changes never touch these.</p>
         </div>
         {revisions.length === 0 ? (
           <p className="px-4 py-3 text-sm text-slate-500">
             No client revisions yet. Approve and sign the proposal to create a numbered revision.
-            Its recorded price stays locked, even when library prices change.
           </p>
         ) : (
           revisions.map((r, i) => (
@@ -1253,9 +1283,9 @@ export default function Estimate() {
           ))
         )}
       </section>
-      {canEdit && <section className="rounded-lg border-2 border-slate-800 bg-white mt-4">
-        <h2 className="border-b border-slate-200 px-4 py-3 font-mono text-[11px] uppercase tracking-widest">Working backups</h2>
-        <p className="px-4 py-3 text-sm text-slate-500">Open a numbered revision above to restore it. Every restore automatically saves your current working estimate here, so you can undo it.</p>
+      {canEdit && <section className="estimate-panel rounded-lg border-2 border-slate-800 bg-white mt-4">
+        <div className="estimate-panel-head"><h2>Working backups</h2>
+        <p>Open a numbered revision above to restore it. Every restore automatically saves your current working estimate here, so you can undo it.</p></div>
         {backupError && <p role="alert" className="px-4 py-2 text-red-700">{backupError}</p>}
         {!restoreBackups.length && <p className="px-4 pb-3 text-sm text-slate-500">No restore backups yet.</p>}
         {restoreBackups.map(backup => <div key={backup.id} className="border-t border-slate-200 px-4 py-3 flex flex-wrap items-center gap-3"><div className="flex-1"><strong className="text-sm">Saved before restoring {backup.source_label}</strong><p className="text-xs text-slate-500">{new Date(backup.created_at).toLocaleString()}</p></div><button className="index-secondary" disabled={actionBusy > 0 || saves.pending > 0} onClick={() => setRestoringBackup(backup)}>Restore backup</button></div>)}
@@ -1263,17 +1293,17 @@ export default function Estimate() {
 
 </div>
 </div>      {/* Pinned title-block totals bar (sits above the phone tab bar) */}
-      <div className="estimate-summary-panel">
+      <div className="estimate-summary-panel" id="estimate-summary" tabIndex={-1}>
         <h2>{bid.status === "won" ? "Job summary" : "Bid summary"}</h2>
         <div className="estimate-summary-lines">
-          <TotalCell label="Base bid" value={fmtMoney(pricing.cabinetTotal)} />
+          <TotalCell label="Rooms" title="Every room in the base bid. Options are priced separately." value={fmtMoney(pricing.cabinetTotal)} />
           <TotalCell label="Added costs" value={fmtMoney(pricing.addersTotal)} />
           {pricing.adjustment !== 0 && (
             <TotalCell label={pricing.adjustment < 0 ? 'Discount' : 'Price add'} value={fmtMoney(pricing.adjustment)} />
           )}
           {bid.status === 'won' && <TotalCell label="Working estimate" value={fmtMoney(pricing.contractAmount)} muted />}
           {bid.status === 'won' && revenue.source === 'accepted' && <><TotalCell label="Accepted original" value={fmtMoney(revenue.original)} /><TotalCell label="Approved COs" value={fmtMoney(revenue.approvedChanges)} /></>}
-          <TotalCell label={bid.status === "won" && revenue.source === "unavailable" ? "Contract unavailable" : bid.status === "won" && revenue.source !== "accepted" ? "Unconfirmed contract" : "Contract"} value={bid.status === "won" && awardLoading ? "Loading…" : fmtMoney(revenue.amount)} strong title={revenue.note} />
+          <TotalCell label={bid.status === "won" && revenue.source === "unavailable" ? "Contract unavailable" : bid.status === "won" && revenue.source !== "accepted" ? "Unconfirmed contract" : bid.status === "won" ? "Contract" : "Bid total"} value={bid.status === "won" && awardLoading ? "Loading…" : fmtMoney(revenue.amount)} strong title={revenue.note} />
           <TotalCell label={bid.tax_exempt ? 'Tax (exempt)' : 'Tax'} value={fmtMoney(revenueTax)} />
           {bid.status === "won" && jobPricing && <><TotalCell label="Production shop hrs" value={jobPricing.costBreakdown.shopHours.toFixed(1)} /><TotalCell label="Production install hrs" value={jobPricing.installHours.toFixed(1)} /></>}
           {unacceptedOptionsTotal > 0 && (
@@ -1292,6 +1322,7 @@ export default function Estimate() {
           )}
           {isAdmin && (
             <>
+              <p className="estimate-summary-private">Only admins see this</p>
               <TotalCell label={bid.status === "won" ? "Production cost" : "True cost"} value={fmtMoney(jobCost)} muted />
               <TotalCell
                 label="Proj. profit"
@@ -1309,14 +1340,31 @@ export default function Estimate() {
             </>
           )}
         </div>
+        {isAdmin && <Link to={`/bids/${bid.id}/math`} className="index-secondary estimate-math-link print:hidden" title="See every calculation behind these numbers">Show the math</Link>}
       </div>
 
 </div>
 
+      <div className="estimate-dock print:hidden">
+        <div role="status">{removedLine && <div className="estimate-undo">
+          <span>Removed {removedLine.kind === 'assembly' ? ctx.assemblies.get(removedLine.assembly_id ?? '')?.name ?? 'item' : removedLine.name || 'item'}</span>
+          <button type="button" className="index-secondary" onClick={() => undoRemoveLine(removedLine)}>Undo</button>
+          <button type="button" className="estimate-undo-close" aria-label="Dismiss" onClick={() => setRemovedLine(null)}><UiIcon name="close" /></button>
+        </div>}</div>
+        <button type="button" className="estimate-phone-total" onClick={() => {
+          const panel = document.getElementById('estimate-summary')
+          panel?.scrollIntoView({ block: 'start' })
+          panel?.focus({ preventScroll: true })
+        }}>
+          <span>{bid.status === 'won' ? 'Contract' : 'Bid total'}<small>See summary</small></span>
+          <strong>{fmtMoney(revenue.amount)}</strong>
+        </button>
+      </div>
+
       {restoringBackup && <ConfirmDialog title="Restore working backup?" message={restoreMessage} confirmLabel="Restore backup" onCancel={() => setRestoringBackup(null)} onConfirm={() => void restoreBackup(restoringBackup)} />}
       {removingArea && (
         <ConfirmDialog
-          title="Delete area"
+          title="Delete room"
           message={`Delete ${removingArea.name} and its ${linesByArea.get(removingArea.id)?.length ?? 0} line items?`}
           onConfirm={() => void removeArea(removingArea)}
           onCancel={() => setRemovingArea(null)}
@@ -1684,10 +1732,11 @@ function MaterialSwaps({
 // ---------------- Area card ----------------
 
 function AreaCard({
-  area, lines, assemblies, ctx, areaTotal, optionAllIn, coNumber, onPatch, onRemove, onDuplicate, onAddLine, onAddAssemblies, onPatchLine, onRemoveLine,
+  area, isNew, lines, assemblies, ctx, areaTotal, optionAllIn, coNumber, onPatch, onRemove, onDuplicate, onAddLine, onAddAssemblies, onPatchLine, onRemoveLine,
   onSetAreaOverride, allMaterials, onSetAreaFinish, allFinishes,
 }: {
   area: Area
+  isNew: boolean
   lines: LineItem[]
   assemblies: Assembly[]
   ctx: ReturnType<typeof buildContext>
@@ -1754,106 +1803,74 @@ function AreaCard({
   useEffect(() => setExclusions(area.exclusions ?? ''), [area.exclusions])
 
   const isCo = coNumber != null
+  // A room you just added is waiting for its name.
+  const nameRef = useRef<HTMLInputElement>(null)
+  useEffect(() => { if (isNew) { nameRef.current?.focus(); nameRef.current?.select() } }, [isNew])
   return (
     <section
       className={`rounded-lg border-2 bg-white ${
         isCo ? 'border-amber-600' : area.is_alternate ? 'border-violet-700' : 'border-slate-800'
       }`}
     >
-      <div
-        className={`flex flex-wrap items-center gap-2 border-b-2 px-4 py-2 ${
-          isCo
-            ? 'border-amber-600 bg-amber-50'
-            : area.is_alternate
-              ? 'border-violet-700 bg-violet-50'
-              : 'border-slate-800'
-        }`}
-      >
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          onBlur={() => name !== area.name && onPatch({ name })}
-          title="Room name — click to edit"
-          className="min-w-0 flex-1 basis-40 rounded border border-transparent bg-transparent px-1.5 py-0.5 text-base sm:text-sm font-semibold underline decoration-dotted decoration-slate-300 underline-offset-4 hover:border-slate-300 hover:bg-white focus:border-slate-800 focus:bg-white focus:no-underline focus:outline-none"
-        />
-        <label className="flex items-center gap-1.5">
-          <span className="font-mono text-[10px] uppercase tracking-wider text-slate-400">Dwg</span>
+      <div className="room-head">
+        <div className="room-head-title flex items-start gap-3">
           <input
-            value={sheetRef}
-            onChange={(e) => setSheetRef(e.target.value)}
-            onBlur={() => (sheetRef || null) !== area.sheet_ref && onPatch({ sheet_ref: sheetRef || null })}
-            placeholder="02/I6.01"
-            title="Which drawing / elevation this room comes from"
-            className="w-24 rounded border border-slate-300 px-2 py-1.5 font-mono text-base focus:border-slate-800 focus:outline-none sm:py-0.5 sm:text-xs"
+            ref={nameRef}
+            value={name}
+            aria-label="Room name"
+            onChange={(e) => setName(e.target.value)}
+            onBlur={() => name !== area.name && onPatch({ name })}
+            onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+            className="room-name min-w-0 flex-1 font-semibold"
           />
-        </label>
-        <label className="flex items-center gap-1 font-mono text-xs text-slate-500">
-          typ ×
-          <input
-            type="number"
-            min="1"
-            value={Number(area.multiplier)}
-            onChange={(e) => onPatch({ multiplier: Math.max(1, Number(e.target.value) || 1) })}
-            className="w-16 rounded border border-slate-200 px-1.5 py-1.5 text-right text-base focus:border-slate-800 focus:outline-none sm:w-14 sm:py-0.5 sm:text-xs"
-          />
-        </label>
-        {isCo ? (
-          <span
-            className="rounded-full border border-amber-600 bg-amber-600 px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-wider text-white sm:py-0.5"
-            title={area.is_alternate
-              ? 'Draft change order — joins the contract when the CO is approved'
-              : 'Approved change order — counted in the contract'}
-          >
-            CO #{coNumber}{!area.is_alternate && <UiIcon name="check" />}
-          </span>
-        ) : (
-          <button
-            onClick={() => onPatch({ is_alternate: !area.is_alternate })}
-            className={`rounded-full border px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-wider sm:py-0.5 ${
-              area.is_alternate
-                ? 'border-violet-700 bg-violet-700 text-white'
-                : 'border-slate-300 text-slate-400 hover:border-violet-700 hover:text-violet-700'
-            }`}
-            title="Priced separately as an option — not counted in the base bid"
-          >
-            {area.is_alternate ? (
-              <>
-                <span className="sm:hidden">Option <UiIcon name="check" /></span>
-                <span className="hidden sm:inline">Option — not in base bid</span>
-              </>
-            ) : (
-              'Option'
+          <p className="room-price text-right font-semibold tabular-nums">
+            {fmtMoney(areaTotal)}
+            {Number(area.multiplier) > 1 && <small>for {Number(area.multiplier)} rooms</small>}
+            {area.is_alternate && optionAllIn != null && (
+              <small title="What the contract rises by if this is accepted: cabinets plus this room's share of install, delivery and added costs.">
+                {fmtMoney(optionAllIn)} with added costs
+              </small>
             )}
-          </button>
-        )}
-        <span className="ml-auto text-right text-sm font-semibold tabular-nums">
-          {fmtMoney(areaTotal)}
-          {Number(area.multiplier) > 1 && <span className="ml-1 text-xs font-normal text-slate-400">(×{Number(area.multiplier)})</span>}
-          {area.is_alternate && optionAllIn != null && (
-            <span
-              className={`block text-xs font-normal ${isCo ? 'text-amber-700' : 'text-violet-700'}`}
-              title="What the contract rises by if this is accepted — cabinets plus this room's share of install, delivery, and added costs."
-            >
-              {fmtMoney(optionAllIn)} all-in
+          </p>
+        </div>
+        <div className="room-fields flex flex-wrap items-center gap-3">
+          <label>
+            Drawing
+            <input
+              value={sheetRef}
+              onChange={(e) => setSheetRef(e.target.value)}
+              onBlur={() => (sheetRef || null) !== area.sheet_ref && onPatch({ sheet_ref: sheetRef || null })}
+              placeholder="02/I6.01"
+              title="Which drawing or elevation this room comes from"
+              className="w-28"
+            />
+          </label>
+          <label title="How many rooms are exactly like this one. The price is multiplied by this number.">
+            Identical rooms
+            <input
+              type="number"
+              min="1"
+              value={Number(area.multiplier)}
+              onChange={(e) => onPatch({ multiplier: Math.max(1, Number(e.target.value) || 1) })}
+              className="w-16 text-right"
+            />
+          </label>
+          {isCo ? (
+            <span className="room-co" title={area.is_alternate
+              ? 'Draft change order. Joins the contract when it is approved.'
+              : 'Approved change order. Counted in the contract.'}>
+              CO #{coNumber}{!area.is_alternate && <> <UiIcon name="check" /></>}
             </span>
+          ) : (
+            <label className="room-option" title="Priced separately. Not counted in the base bid.">
+              <input type="checkbox" checked={area.is_alternate} onChange={() => onPatch({ is_alternate: !area.is_alternate })} />
+              Price as an option
+            </label>
           )}
-        </span>
-        <button
-          onClick={onDuplicate}
-          className="-my-1 inline-flex h-10 w-10 items-center justify-center text-lg leading-none text-slate-400 hover:text-slate-900 sm:my-0 sm:h-auto sm:w-auto sm:text-base"
-          title="Duplicate this area with all its lines"
-        >
-          <UiIcon name="copy" />
-        </button>
-        <button
-          onClick={onRemove}
-          className="-my-1 inline-flex h-10 w-10 items-center justify-center text-lg leading-none text-slate-300 hover:text-red-600 sm:my-0 sm:h-auto sm:w-auto sm:text-base"
-          title="Delete area"
-        >
-          <UiIcon name="close" />
-        </button>
+        </div>
       </div>
 
+      {lines.length === 0 && <p className="room-empty">Nothing in this room yet.</p>}
       {lines.length > 0 && (
         <div className="overflow-x-auto">
           <table className="estimate-items-table w-full text-sm">
@@ -1874,11 +1891,38 @@ function AreaCard({
         </div>
       )}
 
+      <div className="room-add flex flex-wrap gap-2 print:hidden">
+        {pickerOpen && onAddAssemblies && <AssemblyPicker room={[area.name, area.sheet_ref].filter(Boolean).join(' · ')} assemblies={assemblies}
+          onAdd={onAddAssemblies} onClose={() => setPickerOpen(false)} />}
+        <button type="button" disabled={!onAddAssemblies} onClick={() => setPickerOpen(true)} className="index-secondary room-add-main">+ Cabinets &amp; countertops</button>
+        <button type="button" onClick={() => onAddLine({ kind: 'manual', name: 'One-off item', quantity: 1 })} className="index-secondary">+ One-off item</button>
+        <button type="button" onClick={() => onAddLine({ kind: 'sub', name: 'Sub-contract (quote)', quantity: 1 })} className="index-secondary">+ Sub quote</button>
+      </div>
+
+      <div className="room-settings print:hidden">
+        <span>This room:</span>
+        {roomSlots.length > 0 && (
+          <button type="button" aria-expanded={finishesOpen} onClick={() => setFinishesOpen((v) => !v)}>
+            Finishes{roomFinishCount > 0 && <em>{roomFinishCount} changed</em>} <UiIcon name={finishesOpen ? 'up' : 'down'} />
+          </button>
+        )}
+        {roomHardware.length > 0 && (
+          <button type="button" aria-expanded={hardwareOpen} onClick={() => setHardwareOpen((v) => !v)}>
+            Hardware{roomSwapCount > 0 && <em>{roomSwapCount} changed</em>} <UiIcon name={hardwareOpen ? 'up' : 'down'} />
+          </button>
+        )}
+        <button type="button" aria-expanded={notesOpen} onClick={() => setNotesOpen((v) => !v)}>
+          Inclusions &amp; exclusions{(area.inclusions || area.exclusions) && <em>Added</em>} <UiIcon name={notesOpen ? 'up' : 'down'} />
+        </button>
+        <div className="room-tools ml-auto flex">
+          <button type="button" onClick={onDuplicate} title="Copy this room with everything in it"><UiIcon name="copy" /> Copy room</button>
+          <button type="button" className="is-delete" onClick={onRemove}><UiIcon name="close" /> Delete room</button>
+        </div>
+      </div>
+
       {finishesOpen && roomSlots.length > 0 && (
-        <div className="border-t border-slate-100 bg-slate-50 px-4 py-2.5">
-          <div className="mb-1.5 font-mono text-[10px] uppercase tracking-widest text-slate-500">
-            Finishes in this room — overrides the job pick
-          </div>
+        <div className="room-panel">
+          <p className="room-panel-help">Finishes picked here replace the whole-job pick, in this room only.</p>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {roomSlots.map((slot) => {
               const cabinetDefault = cabinetLaminateLabel(slot) ? areaFinOvr?.get('CABINET_LAM') ?? ctx.finishBySlot.get('CABINET_LAM') : undefined
@@ -1892,9 +1936,9 @@ function AreaCard({
                 .sort((a, b) => a.name.localeCompare(b.name))
               return (
                 <label key={slot} className="block" title={slot}>
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
+                  <span className="estimate-field-label">
                     {slotLabel(slot)}
-                    {areaFinOvr?.has(slot) && <span className="ml-1 font-semibold text-violet-700">— this room</span>}
+                    {areaFinOvr?.has(slot) && <span className="ml-1 font-semibold text-violet-700">· this room</span>}
                   </span>
                   <select
                     value={current}
@@ -1916,10 +1960,8 @@ function AreaCard({
       )}
 
       {hardwareOpen && roomHardware.length > 0 && (
-        <div className="border-t border-slate-100 bg-slate-50 px-4 py-2.5">
-          <div className="mb-1.5 font-mono text-[10px] uppercase tracking-widest text-slate-500">
-            Hardware in this room — overrides the job pick
-          </div>
+        <div className="room-panel">
+          <p className="room-panel-help">Hardware picked here replaces the whole-job pick, in this room only.</p>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {roomHardware.map((std) => {
               const jobDefault = ctx.materialOverrides.get(std.id) ?? std.id
@@ -1929,9 +1971,9 @@ function AreaCard({
                 .sort((a, b) => a.name.localeCompare(b.name))
               return (
                 <label key={std.id} className="block" title={`Standard: ${std.name}`}>
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
+                  <span className="estimate-field-label">
                     {std.name}
-                    {areaOvr?.has(std.id) && <span className="ml-1 font-semibold text-violet-700">— this room</span>}
+                    {areaOvr?.has(std.id) && <span className="ml-1 font-semibold text-violet-700">· this room</span>}
                   </span>
                   <select
                     value={current}
@@ -1952,10 +1994,10 @@ function AreaCard({
       )}
 
       {notesOpen && (
-        <div className="grid gap-3 border-t border-slate-100 bg-slate-50 px-4 py-2.5 sm:grid-cols-2">
+        <div className="room-panel grid gap-3 sm:grid-cols-2">
           <label className="block">
-            <span className="font-mono text-[10px] uppercase tracking-widest text-slate-500">
-              Inclusions — this room
+            <span className="estimate-field-label">
+              Inclusions
             </span>
             <textarea
               rows={3}
@@ -1967,8 +2009,8 @@ function AreaCard({
             />
           </label>
           <label className="block">
-            <span className="font-mono text-[10px] uppercase tracking-widest text-slate-500">
-              Exclusions — this room
+            <span className="estimate-field-label">
+              Exclusions
             </span>
             <textarea
               rows={3}
@@ -1982,61 +2024,6 @@ function AreaCard({
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2 border-t border-slate-100 px-4 py-2">
-        {pickerOpen && onAddAssemblies && <AssemblyPicker room={[area.name, area.sheet_ref].filter(Boolean).join(' · ')} assemblies={assemblies}
-          onAdd={onAddAssemblies} onClose={() => setPickerOpen(false)} />}
-            <button disabled={!onAddAssemblies} onClick={() => setPickerOpen(true)} className="rounded-md border border-slate-300 px-2.5 py-2 text-xs font-medium sm:py-1 text-slate-600 hover:bg-slate-100">
-              + Cabinet / countertop
-            </button>
-            {roomSlots.length > 0 && (
-              <button
-                onClick={() => setFinishesOpen((v) => !v)}
-                className={`rounded-md border px-2.5 py-2 text-xs font-medium sm:py-1 ${
-                  roomFinishCount > 0
-                    ? 'border-violet-500 bg-violet-50 text-violet-800'
-                    : 'border-slate-300 text-slate-600 hover:bg-slate-100'
-                }`}
-                title="Laminate / solid surface for just this room — the rest of the job keeps the pick from the panel above"
-              >
-                Finishes{roomFinishCount > 0 ? ` (${roomFinishCount} custom)` : ''} <UiIcon name={finishesOpen ? 'up' : 'down'} />
-              </button>
-            )}
-            {roomHardware.length > 0 && (
-              <button
-                onClick={() => setHardwareOpen((v) => !v)}
-                className={`rounded-md border px-2.5 py-2 text-xs font-medium sm:py-1 ${
-                  roomSwapCount > 0
-                    ? 'border-violet-500 bg-violet-50 text-violet-800'
-                    : 'border-slate-300 text-slate-600 hover:bg-slate-100'
-                }`}
-              >
-                Hardware{roomSwapCount > 0 ? ` (${roomSwapCount} custom)` : ''} <UiIcon name={hardwareOpen ? 'up' : 'down'} />
-              </button>
-            )}
-            <button
-              onClick={() => setNotesOpen((v) => !v)}
-              className={`rounded-md border px-2.5 py-2 text-xs font-medium sm:py-1 ${
-                area.inclusions || area.exclusions
-                  ? 'border-violet-500 bg-violet-50 text-violet-800'
-                  : 'border-slate-300 text-slate-600 hover:bg-slate-100'
-              }`}
-              title="Inclusions and exclusions for just this room — printed on its proposal block"
-            >
-              In/Exclusions{(area.inclusions || area.exclusions) && <UiIcon name="check" />} <UiIcon name={notesOpen ? 'up' : 'down'} />
-            </button>
-            <button
-              onClick={() => onAddLine({ kind: 'manual', name: 'One-off item', quantity: 1 })}
-              className="rounded-md border border-slate-300 px-2.5 py-2 text-xs font-medium sm:py-1 text-slate-600 hover:bg-slate-100"
-            >
-              + One-off item
-            </button>
-            <button
-              onClick={() => onAddLine({ kind: 'sub', name: 'Sub-contract (quote)', quantity: 1 })}
-              className="rounded-md border border-slate-300 px-2.5 py-2 text-xs font-medium sm:py-1 text-slate-600 hover:bg-slate-100"
-            >
-              + Sub quote
-            </button>
-      </div>
     </section>
   )
 }
@@ -2123,7 +2110,7 @@ function LineRow({
         {line.kind === 'assembly' ? (
           <span>
             {assembly?.name ?? '?'}
-            <span className="ml-1.5 font-mono text-[10px] uppercase text-slate-400">{assembly?.category}</span>
+            <span className="line-category block">{assembly?.category}</span>
           </span>
         ) : (
           <input
@@ -2171,7 +2158,14 @@ function LineRow({
           value={qtyDraft}
           onChange={(e) => setQtyDraft(e.target.value)}
           onBlur={commitQty}
-          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+          data-line-qty
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter') return
+            // Enter saves this quantity and moves down the column, like a spreadsheet.
+            const next = e.currentTarget.closest('tr')?.nextElementSibling?.querySelector<HTMLInputElement>('[data-line-qty]')
+            if (next) { next.focus(); next.select() }
+            else e.currentTarget.blur()
+          }}
           className="w-16 rounded border border-slate-200 px-1.5 py-1 text-right text-base tabular-nums focus:border-slate-800 focus:outline-none sm:w-20 sm:text-sm"
         />
       </td>
@@ -2235,7 +2229,7 @@ function LineRow({
       <td className="w-10 px-0 py-0 text-right sm:w-8 sm:px-3 sm:py-1.5">
         <button
           onClick={onRemove}
-          aria-label="Remove line item"
+          aria-label={`Remove ${assembly?.name ?? line.name ?? 'line item'}`}
           className="inline-flex h-10 w-9 items-center justify-center text-lg leading-none text-slate-300 hover:text-red-600 sm:h-auto sm:w-auto sm:text-sm"
         >
           <UiIcon name="close" />
