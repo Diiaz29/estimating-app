@@ -23,12 +23,6 @@
   .save-failed summary { cursor:pointer; }
   .zaid-app .index-row-action { display:none; }
   .index-project-entry .index-project-row { width:100%; }
-  .index-preview > .index-primary { margin:16px 0 20px; }
-  .index-estimate-breakdown { border-top:1px solid var(--z-line); padding-top:16px; }
-  .index-estimate-breakdown > summary { min-height:44px; cursor:pointer; font-size:14px; font-weight:600; }
-  .index-estimate-breakdown + .index-preview-total { margin-top:16px; }
-  .index-follow-row .index-follow-date { color:var(--z-ink); margin-top:8px; }
-  .zaid-app .index-preview-total > .index-recorded-empty { font-size:14px; font-weight:400; color:var(--z-muted); }
   .mobile-app-pages, .bid-mobile-pages, .mobile-estimate-section { display:none; }
   @media(max-width:800px) {
     .zaid-app .mobile-app-pages { display:block; border-top:1px solid var(--z-line); padding:0 16px; }

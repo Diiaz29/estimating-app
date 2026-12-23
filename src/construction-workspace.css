@@ -120,7 +120,6 @@
   .zaid-app .construction-overview :is(.zaid-due-index,.zaid-followups,.zaid-job-index)>div:last-child>div { padding:14px 0; }
   .zaid-app .construction-overview .zaid-track-record .grid> :is(a,div) { border:0; border-radius:0; padding:6px; background:transparent; }
   .zaid-app .project-workspace.construction-register { display:block; }
-  .zaid-app .project-workspace.construction-preview-open { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:20px; align-items:start; }
   .construction-register .project-index-column { background:var(--z-paper); border:1px solid var(--z-line); border-radius:6px; min-width:0; overflow:hidden; }
   .zaid-app .construction-register .project-index-tools { display:flex; flex-direction:column; align-items:stretch; gap:16px; padding:0 20px 16px; border-bottom:1px solid var(--z-line); margin:0; }
   .zaid-app .construction-register .index-tabs { border-bottom:1px solid var(--z-line); gap:24px; margin:0 -20px; padding:0 20px; overflow:auto; }
@@ -135,14 +134,12 @@
   .construction-register-caption { display:flex; justify-content:space-between; gap:12px; align-items:center; padding:12px 20px; color:var(--z-muted); font-size:12px; }
   .construction-table-scroll { overflow:auto; }
   .zaid-app .construction-register-table { width:100%; min-width:850px; border-collapse:collapse; font-size:13px; }
-  .zaid-app .construction-register-table.construction-job-register { min-width:1200px; }
   .zaid-app .construction-register-table th { text-align:left; white-space:nowrap; background:var(--z-canvas); color:var(--z-muted); font-size:12px; font-weight:600; padding:12px; border-block:1px solid var(--z-line); }
   .construction-register-table th button { cursor:pointer; padding:0; color:inherit; font-weight:inherit; }
   .zaid-app .construction-register-table td { padding:12px; border-bottom:1px solid var(--z-line); vertical-align:middle; }
   .construction-register-table th:first-child,.construction-register-table td:first-child { padding-left:20px; width:120px; }
   .construction-register-table th:nth-child(2),.construction-register-table td:nth-child(2) { width:32%; }
   .construction-register-table tr:hover { background:var(--z-canvas); }
-  .construction-register-table .construction-selected-row { background:var(--z-soft); }
   .zaid-app .construction-contact-table { table-layout:fixed; min-width:1120px; }
   .zaid-app .construction-contact-table th:first-child { width:24%; }
   .zaid-app .construction-contact-table th:nth-child(2) { width:160px; }
@@ -154,25 +151,10 @@
   .zaid-app .construction-contact-table td:nth-child(2) { width:auto; }
   .construction-contact-company { font-weight:600; }
   .construction-register-table th[aria-sort=ascending], .construction-register-table th[aria-sort=descending] { color:var(--z-accent); }
-  .construction-job-number { white-space:nowrap; font-variant-numeric:tabular-nums; }
-  .construction-project-select { display:block; text-align:left; width:100%; min-width:180px; }
-  .construction-project-select strong { display:block; color:var(--z-accent); font-size:14px; font-weight:600; }
-  .construction-project-select small { display:block; margin-top:4px; color:var(--z-muted); font-size:12px; }
   .construction-money { font-variant-numeric:tabular-nums; white-space:nowrap; }
   .construction-row-link { color:var(--z-accent); text-decoration:underline; text-underline-offset:3px; }
   .construction-row-actions { display:flex; flex-wrap:wrap; gap:12px; }
-  .zaid-app .construction-job-register th:last-child, .zaid-app .construction-job-register td:last-child { width:1%; white-space:nowrap; padding-right:24px; }
-  .construction-job-register .construction-row-actions { width:max-content; margin-left:auto; flex-wrap:nowrap; }
-  .construction-jobs-total { display:flex; flex-direction:column; text-align:right; flex-shrink:0; }
-  .construction-jobs-total strong { font-size:20px; font-variant-numeric:tabular-nums; }
-  .construction-jobs-total span { color:var(--z-muted); font-size:12px; }
-  .zaid-app .construction-complete-job { min-height:30px; padding:4px 8px; font-size:12px; }
-  .construction-overdue { color:#b91c1c; font-weight:600; }
-  .dark .construction-overdue { color:#fca5a5; }
   .zaid-app .construction-register .index-list-foot { padding:12px 20px; margin:0; background:var(--z-canvas); }
-  .zaid-app .construction-register .index-followups { margin:0; padding:20px; border-top:1px solid var(--z-line); }
-  .zaid-app .construction-register .index-preview { background:var(--z-paper); border:1px solid var(--z-line); border-radius:6px; padding:20px; position:sticky; top:84px; }
-  .zaid-app .construction-register .index-preview h2 { font-size:22px; }
   .zaid-app .workspace-project-nav { background:var(--z-paper); border:1px solid var(--z-line); border-radius:5px; padding:0 16px; margin-bottom:20px; }
   .zaid-app .workspace-project-primary { gap:0 24px; flex-wrap:wrap; overflow:visible; }
   .zaid-app .workspace-project-more>summary { border:0; }
@@ -309,8 +291,6 @@
     .zaid-app .estimate-workspace { grid-template-columns:150px minmax(0,1fr); }
     .zaid-app .estimate-workspace-wide { grid-template-columns:minmax(0,1fr); }
     .zaid-app .estimate-summary-panel { grid-column:1/-1; position:static; border-left:0; border-top:1px solid var(--z-line); }
-    .zaid-app .project-workspace.construction-preview-open { grid-template-columns:minmax(0,1fr); }
-    .zaid-app .construction-register .index-preview { position:static; }
   }
   @media(max-width:1000px) {
     .construction-overview { grid-template-columns:minmax(0,1fr); }
@@ -361,10 +341,6 @@
 
 /* Keep record actions beside their record; use labeled compact rows on smaller screens. */
 @media screen {
-  .zaid-app .construction-register-table.construction-job-register { min-width:0; }
-  .zaid-app .construction-job-register th:last-child,
-  .zaid-app .construction-job-register td:last-child { width:1%; white-space:normal; padding-right:20px; }
-  .construction-job-register .construction-row-actions { width:max-content; max-width:clamp(320px,calc(100vw - 1100px),600px); flex-wrap:wrap; margin-left:0; gap:8px 12px; }
   .zaid-app .zaid-materials .library-records table,
   .zaid-app .zaid-finishes .library-records table { min-width:0; }
   .zaid-app .zaid-materials .library-records th:nth-child(5) { width:220px; }
@@ -379,10 +355,7 @@
   .zaid-app .library-row-actions { grid-template-columns:1fr; gap:4px; }
   .zaid-app .library-price-status { min-height:28px; text-align:right; }
   .zaid-app .library-price-status > span { justify-content:flex-end; }
-  .mobile-record-sort { display:none; }
   @media(max-width:1000px) {
-    .zaid-app .mobile-record-sort { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 16px 16px; font-size:13px; }
-    .zaid-app .mobile-record-sort select { min-height:40px; padding:8px; border:1px solid var(--z-control); border-radius:4px; background:var(--z-paper); color:var(--z-ink); }
     .zaid-app .responsive-record-table,
     .zaid-app .library-records table.responsive-record-table { display:block; width:100%; min-width:0; }
     .zaid-app .responsive-record-table thead { display:none; }
@@ -396,7 +369,6 @@
     .zaid-app .responsive-record-table td[data-label="Actions"]::before { display:none; }
     .zaid-app .responsive-record-table td:is([data-label="Material"],[data-label="Finish"]):first-child { font-weight:600; }
     .zaid-app .responsive-record-table td:is([data-label="Material"],[data-label="Finish"]):first-child::before { display:none; }
-    .zaid-app .responsive-record-table .construction-project-select { min-width:0; }
     .zaid-app .responsive-record-table .construction-row-actions { min-width:0; width:auto; margin:0; flex-wrap:wrap; gap:8px; }
     .zaid-app .responsive-record-table :is(.construction-row-link,.library-record-actions button) { display:inline-flex; align-items:center; justify-content:center; min-height:40px; padding:6px 10px; border:1px solid var(--z-line); border-radius:4px; }
     .zaid-app .library-row-actions { gap:8px; }

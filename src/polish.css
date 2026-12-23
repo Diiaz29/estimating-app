@@ -6,9 +6,6 @@
     line-height:1.5;
     letter-spacing:0;
   }
-  .zaid-app .index-detail-grid dt,
-  .zaid-app .index-area-row small,
-  .zaid-app .index-preview-note,
   .zaid-app .estimate-area-nav small,
   .zaid-app .library-category-nav a > span { font-size:12px; }
 

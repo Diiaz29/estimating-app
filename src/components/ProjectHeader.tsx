@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'react-router-dom'
 import { fmtDueDate, isOverdue } from '../lib/format'
+import { lastList } from '../lib/projectList'
 import { PROJECT_STAGES } from '../lib/projectProgress'
 import type { ProjectSummary } from '../lib/useProjectSummary'
 import UiIcon from './UiIcon'
@@ -18,7 +19,7 @@ export default function ProjectHeader({ summary }: { summary: ProjectSummary }) 
   return <header className="project-header print:hidden">
     <div className="project-header-top">
       <div className="project-header-name">
-        <p><Link to={won ? '/jobs' : '/bids'}><UiIcon name="left" /> {won ? 'Jobs' : 'Bids'}</Link><span>{bid.job_number}</span>{contractor && <span>{contractor}</span>}</p>
+        <p><Link to={lastList(won ? '/jobs' : '/bids')}><UiIcon name="left" /> {won ? 'Jobs' : 'Bids'}</Link><span>{bid.job_number}</span>{contractor && <span>{contractor}</span>}</p>
         <h1>{bid.name}</h1>
       </div>
       {!won && !lost && bid.due_at && <p className={`project-header-due ${isOverdue(bid) ? 'is-late' : ''}`}><span>{isOverdue(bid) ? 'Overdue' : 'Due'}</span> {fmtDueDate(bid.due_at)}</p>}
