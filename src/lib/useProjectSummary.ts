@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useAuth } from './auth'
-import type { ReviewQueueItem } from './bidReview'
+import { REVIEW_QUEUE_FIELDS, type ReviewQueueItem } from './bidReview'
 import { projectNextStep, projectStage, type NextStep } from './projectProgress'
 import { loadHistory } from './useProposalFollowUps'
 import type { FollowUp } from './proposalFollowUps'
@@ -43,7 +43,7 @@ export function useProjectSummary(id: string | undefined) {
         const [bid, links, review] = await Promise.all([
           read<Bid>(supabase!.from('bids').select('*').eq('id', id!).single()),
           read<{ won_through: boolean; customer: { company: string } | null }[]>(supabase!.from('bid_customers').select('won_through, customer:customers(company)').eq('bid_id', id!)).catch(() => []),
-          canEdit ? read<ReviewQueueItem | null>(supabase!.from('bid_reviews').select('*, bid:bids(id,job_number,name,status,completed_at,assignment:bid_estimator_assignments(estimator_id)), submitter:profiles!bid_reviews_submitted_by_fkey(first_name,last_name,email), revision:revisions(rev_number,contract_amount)').eq('bid_id', id!).maybeSingle())
+          canEdit ? read<ReviewQueueItem | null>(supabase!.from('bid_reviews').select(REVIEW_QUEUE_FIELDS).eq('bid_id', id!).maybeSingle())
             .catch(() => undefined) : nothing(null),
         ])
         const named = links.filter(l => l.customer)

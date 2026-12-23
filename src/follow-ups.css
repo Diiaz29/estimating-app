@@ -22,8 +22,6 @@
   .follow-up-reminder.is-due { color: #92400e; font-weight: 600; }
   .dark .follow-up-reminder.is-due { color: #fbbf5b; }
   .follow-up-reminder svg { width: 15px; height: 15px; }
-  .index-follow-row > div { min-width: 0; overflow-wrap: anywhere; }
-  .index-follow-row .follow-up-reminder { margin-top: 6px; }
   .follow-up-last {
     min-width: 0;
     overflow-wrap: anywhere;
@@ -32,7 +30,7 @@
     color: var(--z-muted);
   }
   .follow-up-last span { font-weight: 600; color: var(--z-ink); margin-right: 6px; }
-  .zaid-followups .follow-up-last, .index-follow-row .follow-up-last {
+  .zaid-followups .follow-up-last {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;

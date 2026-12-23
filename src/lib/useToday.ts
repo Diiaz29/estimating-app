@@ -1,20 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from './supabase'
+import { readAll } from './readAll'
 import type { CalendarEvent } from './calendar'
 import type { JobTask } from './schedule'
 import type { OpenRequest } from './todo'
 import type { ReviewStage } from './bidReview'
-
-type Page = PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>
-async function readAll<T>(query: (from: number, to: number) => Page): Promise<T[]> {
-  const rows: T[] = []
-  for (let from = 0; ; from += 500) {
-    const { data, error } = await query(from, from + 499)
-    if (error) throw new Error(error.message)
-    rows.push(...(data ?? []) as T[])
-    if ((data?.length ?? 0) < 500) return rows
-  }
-}
 
 const EMPTY = {
   requests: [] as OpenRequest[], tasks: [] as JobTask[], events: [] as CalendarEvent[], holidays: new Set<string>(),

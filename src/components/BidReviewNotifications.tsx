@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
-import { estimatorAttentionCount, reviewAttentionCount, type ReviewQueueItem } from '../lib/bidReview'
+import { estimatorAttentionCount, reviewAttentionCount, REVIEW_QUEUE_FIELDS, type ReviewQueueItem } from '../lib/bidReview'
 import { ReviewNotifications, useReviewNotifications } from '../lib/reviewNotificationsContext'
 
 export function BidReviewNotificationsProvider({ children }: { children: ReactNode }) {
@@ -31,7 +31,7 @@ export function BidReviewNotificationsProvider({ children }: { children: ReactNo
       })
       const [archives, dismissed] = await Promise.all([archiveRequest, isAdmin && currentUserId ? loadReviewDismissals(currentUserId) : Promise.resolve(new Set<string>())])
       if (request.current !== current) return
-      const { data, error: loadError } = await supabase!.from('bid_reviews').select('*, bid:bids(id,job_number,name,status,completed_at,assignment:bid_estimator_assignments(estimator_id)), submitter:profiles!bid_reviews_submitted_by_fkey(first_name,last_name,email), revision:revisions(rev_number,contract_amount)').order('submitted_at')
+      const { data, error: loadError } = await supabase!.from('bid_reviews').select(REVIEW_QUEUE_FIELDS).order('submitted_at')
       if (request.current !== current) return
       setLoading(false)
       setError(loadError ? 'Review notifications are unavailable. Please retry.' : null)

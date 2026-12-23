@@ -1,13 +1,20 @@
 import Loading from '../components/Loading'
 import { jobSummary } from '../lib/jobReporting'
-import { useSearchParams } from 'react-router-dom'
 import { useWonJobContracts } from '../lib/useWonJobContracts'
-import ProjectIndex from '../components/ProjectIndex'
+import { Link, useSearchParams } from 'react-router-dom'
+import ContractSummary from '../components/ContractSummary'
+import ProjectList from '../components/ProjectList'
+import UiIcon from '../components/UiIcon'
+import { contractorsByBid } from '../lib/projectList'
+import { checkedWrite } from '../lib/saveQueue'
+import { useNextSteps } from '../lib/useNextSteps'
 import ConfirmDialog from '../components/ConfirmDialog'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import type { Bid } from '../lib/types'
+
+const NO_ARCHIVE = new Set<string>()
 
 interface GcLink {
   bid_id: string
@@ -16,14 +23,15 @@ interface GcLink {
 }
 
 export default function Jobs() {
-  const { canManageBids: canEdit, seesMoney } = useAuth()
+  const { canManageBids, canEdit, seesMoney } = useAuth()
   const [jobs, setJobs] = useState<Bid[] | null>(null)
   const [gcLinks, setGcLinks] = useState<GcLink[]>([])
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
   const showCompleted = params.get('view') === 'completed'
   const onlyUnconfirmed = seesMoney && params.get('view') === 'unconfirmed'
   const [jobToComplete, setJobToComplete] = useState<Bid | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [saveError, setSaveError] = useState<string | null>(null)
 
   async function load() {
     const [bidRes, gcRes] = await Promise.all([
@@ -40,49 +48,58 @@ export default function Jobs() {
   }, [])
 
   async function setComplete(b: Bid, done: boolean) {
+    const mark = (completed_at: string | null) => setJobs(prev => prev!.map(j => (j.id === b.id ? { ...j, completed_at } : j)))
     const completed_at = done ? new Date().toISOString() : null
-    setJobs((prev) => prev!.map((j) => (j.id === b.id ? { ...j, completed_at } : j)))
-    await supabase!.from('bids').update({ completed_at }).eq('id', b.id)
+    setSaveError(null)
+    mark(completed_at)
+    try {
+      await checkedWrite(supabase!.from('bids').update({ completed_at }).eq('id', b.id).select('id').single())
+    } catch {
+      mark(b.completed_at)
+      setSaveError(`${b.name} could not be ${done ? 'marked complete' : 'reopened'}. Please try again.`)
+    }
   }
 
   const { loading: contractLoading, error: contractError, draftError, contracts, valueFor, valueNote, isWorkingValue } = useWonJobContracts(jobs, seesMoney)
+  const next = useNextSteps(jobs, NO_ARCHIVE, 7)
+  const contractors = useMemo(() => contractorsByBid(gcLinks), [gcLinks])
 
   if (error)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
   if (!jobs) return <Loading />
 
-
-  const gcFor = (bidId: string) => {
-    const links = gcLinks.filter((l) => l.bid_id === bidId && l.customer)
-    if (links.length === 0) return null
-    const primary = links.find((l) => l.won_through) ?? links[0]
-    return `${primary.customer!.company}${links.length > 1 ? ` +${links.length - 1}` : ''}`
-  }
   const activeJobs = jobs.filter((b) => !b.completed_at)
+  const completedJobs = jobs.filter(b => b.completed_at)
   const summary = jobSummary(activeJobs, contracts, valueFor)
+  const contractsKnown = !contractLoading && !contractError
+  const missingContract = (b: Bid) => contractsKnown && !contracts.has(b.id)
 
   return (
     <div className="zaid-page zaid-jobs space-y-4">
       {seesMoney && contractError && <p role="alert">Contract values could not be loaded. Refresh to retry; no estimate has been substituted for the accepted contract.</p>}
       {draftError && <p role="status">Working estimates are unavailable. Refresh to retry.</p>}
-      <ProjectIndex
+      {saveError && <p role="alert">{saveError}</p>}
+      <ProjectList
+        kind="job"
         title="Jobs"
-        bids={jobs}
-        contractor={gcFor}
-        valueFor={valueFor}
-        valuesLoading={contractLoading}
-        isWorkingValue={isWorkingValue}
-        valueNote={valueNote}
-        jobControls={{
-          showCompleted,
-          onShowCompleted: completed => setParams(completed ? { view: 'completed' } : {}),
-          summary,
-          contractError,
-          onlyUnconfirmed,
-          isUnconfirmed: id => !contractLoading && !contractError && !contracts.has(id),
-          showUnconfirmed: () => setParams({ view: 'unconfirmed' }),
-          onToggleComplete: canEdit ? (bid) => bid.completed_at ? void setComplete(bid, false) : setJobToComplete(bid) : undefined,
-        }}
+        intro={seesMoney ? <ContractSummary summary={summary} loading={contractLoading} error={contractError} /> : 'Won work for the shop to build'}
+        tabs={[
+          { label: 'Active', count: activeJobs.length, active: !showCompleted && !onlyUnconfirmed, params: {} },
+          { label: 'Completed', count: completedJobs.length, active: showCompleted, params: { view: 'completed' } },
+          ...(seesMoney ? [{ label: 'Missing a contract', count: contractsKnown ? summary.unconfirmedCount : null, active: onlyUnconfirmed, disabled: !contractsKnown, params: { view: 'unconfirmed' } }] : []),
+        ]}
+        bids={showCompleted ? completedJobs : onlyUnconfirmed ? activeJobs.filter(missingContract) : activeJobs}
+        contractors={contractors}
+        next={next}
+        value={{ label: 'Contract', loading: contractLoading, of: valueFor, note: b => <>
+          {(isWorkingValue(b) || missingContract(b)) && <small>Estimate only</small>}
+          {missingContract(b) && canEdit ? <small><Link to={`/bids/${b.id}#awarded-contract`}>Record contract</Link></small> : valueNote(b) && <small>{valueNote(b)}</small>}
+        </> }}
+        empty={showCompleted ? { title: 'Nothing completed yet', text: 'Completed jobs show here. You can reopen them later.' }
+          : onlyUnconfirmed ? { title: 'Every active job has a contract', text: 'Jobs without a recorded contract show here.' }
+            : { title: 'No active jobs', text: 'When a bid is marked Won, it moves here.' }}
+        rowAction={canManageBids ? b => <button type="button" className="index-secondary" aria-label={`${b.completed_at ? 'Reopen' : 'Mark complete'}: ${b.name}`}
+          onClick={() => b.completed_at ? void setComplete(b, false) : setJobToComplete(b)}>{b.completed_at ? 'Reopen' : <><UiIcon name="check" /> Complete</>}</button> : undefined}
       />
       {jobToComplete && (
         <ConfirmDialog

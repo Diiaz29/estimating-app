@@ -1,11 +1,13 @@
-import { useWonJobContracts } from '../lib/useWonJobContracts'
-import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Navigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import type { Bid, BidStatus, Customer } from '../lib/types'
 import NewBidForm from '../components/NewBidForm'
-import ProjectIndex from '../components/ProjectIndex'
+import Loading from '../components/Loading'
+import ProjectList, { type ListTab } from '../components/ProjectList'
+import { contractorsByBid, openBidOrder } from '../lib/projectList'
+import { useNextSteps } from '../lib/useNextSteps'
 import { loadWorkingEstimateTotals } from '../lib/workingEstimates'
 import { loadBidArchives } from '../lib/bidArchives'
 
@@ -26,7 +28,7 @@ export default function Bids() {
   const [gcLinks, setGcLinks] = useState<GcLink[]>([])
   const [error, setError] = useState<string | null>(null)
   const [showNew, setShowNew] = useState(false)
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
   const filter = (params.get('status') as BidStatus | null) ?? null
   const [followupDays, setFollowupDays] = useState(7)
   const [archives, setArchives] = useState({ ids: new Set<string>(), available: false })
@@ -49,14 +51,6 @@ export default function Bids() {
     if (gcRes.data) setGcLinks(gcRes.data as unknown as GcLink[])
   }
 
-  // "won through" GC first; otherwise the first one attached; +N when bidding to several
-  const gcLabel = (bidId: string) => {
-    const links = gcLinks.filter((l) => l.bid_id === bidId && l.customer)
-    if (links.length === 0) return null
-    const primary = links.find((l) => l.won_through) ?? links[0]
-    return `${primary.customer!.company}${links.length > 1 ? ` +${links.length - 1}` : ''}`
-  }
-
   useEffect(() => {
     void load().catch(() => setError('Could not load bids. Refresh to try again.'))
   }, [])
@@ -72,19 +66,46 @@ export default function Bids() {
     return () => { cancelled = true }
   }, [bids, seesMoney])
 
-  const awarded = useWonJobContracts(bids, seesMoney)
+  // Won work lives on the Jobs page.
+  const listed = useMemo(() => bids?.filter(b => archives.ids.has(b.id) ? showArchived : !showArchived && b.status !== 'won') ?? null, [bids, archives, showArchived])
+  const next = useNextSteps(listed, archives.ids, followupDays)
+  const contractors = useMemo(() => contractorsByBid(gcLinks), [gcLinks])
 
+  if (filter === 'won') return <Navigate to="/jobs" replace />
   if (error)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
+  if (!bids || !listed) return <Loading />
 
-  if (!bids) return <section className="zaid-page zaid-bids" aria-busy="true"><h1>Your bids</h1><p role="status">Loading your bids…</p></section>
+  const current = bids.filter(b => !archives.ids.has(b.id) && b.status !== 'won')
+  const open = current.filter(b => b.status !== 'lost')
+  const sent = current.filter(b => b.status === 'sent').length
+  const withStatus = (status: BidStatus) => current.filter(b => b.status === status)
+  const tab = (label: string, status: BidStatus): ListTab => ({ label, count: withStatus(status).length, active: !showArchived && filter === status, params: { status } })
+  const tabs: ListTab[] = [
+    { label: 'Open', count: open.length, active: !showArchived && !filter, params: {} },
+    tab('Received', 'received'), tab('Working', 'working'), tab('Sent', 'sent'), tab('Lost', 'lost'),
+    { label: 'Archived', count: bids.filter(b => archives.ids.has(b.id)).length, active: showArchived, params: { view: 'archived' } },
+  ]
+  const shown = showArchived ? listed : filter === 'lost' ? withStatus('lost') : openBidOrder(filter ? withStatus(filter) : open)
 
   return (
     <div className="zaid-page zaid-bids space-y-4">
       {totalsError && <p role="alert">{totalsError}</p>}
-      {awarded.error && seesMoney && <p role="alert">Contract values could not be loaded. Refresh to retry.</p>}
       {showArchived && !archives.available && <p role="status">Archive saving will be available after this update is published.</p>}
-      <ProjectIndex valuesLoading={filter === "won" ? awarded.loading : totalsLoading} followupDays={followupDays} bids={bids.filter(b => archives.ids.has(b.id) === showArchived)} contractor={gcLabel} valueFor={b => b.status === "won" ? awarded.valueFor(b) : estimateTotals?.get(b.id) ?? null} valueNote={b => b.status === "won" ? awarded.valueNote(b) : undefined} isWorkingValue={b => b.status === "won" && awarded.isWorkingValue(b)} onNew={canEdit && !showArchived ? () => setShowNew(true) : undefined} title={showArchived ? 'Archived bids' : 'Your bids'} statusFilter={showArchived ? undefined : filter} onStatusFilter={(status) => setParams(status ? { status } : {})} archiveControls={{ showArchived, count: bids.filter(b => archives.ids.has(b.id)).length, onShowArchived: archived => setParams(archived ? { view: 'archived' } : {}) }} />
+      <ProjectList
+        kind="bid"
+        title={showArchived ? 'Archived bids' : 'Your bids'}
+        intro={showArchived ? 'Set aside for now. Estimates, notes and files are kept.' : `${open.length - sent} to price, ${sent} waiting on customers`}
+        action={canEdit && !showArchived && <button className="index-primary" onClick={() => setShowNew(true)}>+ New bid</button>}
+        tabs={tabs}
+        bids={shown}
+        contractors={contractors}
+        next={next}
+        value={{ label: 'Estimate', loading: totalsLoading, of: b => estimateTotals?.get(b.id) ?? null }}
+        empty={showArchived ? { title: 'No archived bids', text: 'To set a bid aside, open its Details page and choose Archive bid.' }
+          : filter ? { title: `No ${filter} bids`, text: 'Bids show here when their status changes.' }
+            : { title: 'No open bids', text: canEdit ? 'Choose New bid to start one.' : 'New bids will show here.' }}
+      />
       {showNew && (
         <NewBidForm
           customers={customers}

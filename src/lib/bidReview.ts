@@ -29,6 +29,8 @@ export interface BidReviewNote {
 }
 export interface ReviewEstimator { id: string; name: string }
 export interface ReviewContext { review: BidReview | null; fingerprint: string; internal_review_submissions?: boolean; approve_existing_revision?: boolean; history?: BidReviewNote[]; assigned_estimator_id?: string | null; estimators?: ReviewEstimator[] }
+/** What a ReviewQueueItem is read with. */
+export const REVIEW_QUEUE_FIELDS = '*, bid:bids(id,job_number,name,status,completed_at,assignment:bid_estimator_assignments(estimator_id)), submitter:profiles!bid_reviews_submitted_by_fkey(first_name,last_name,email), revision:revisions(rev_number,contract_amount)'
 export interface ReviewQueueItem extends BidReview {
   bid: { id: string; job_number: string; name: string; status: string; completed_at?: string | null; assignment?: { estimator_id: string | null } | null } | null
   submitter: { first_name: string | null; last_name: string | null; email: string } | null
