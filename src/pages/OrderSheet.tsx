@@ -1,3 +1,4 @@
+import Loading from '../components/Loading'
 import { orderCoverage, sheetChecks, type OrderCheck } from '../lib/orderCoverage'
 import { loadMaterialRequests, type RequestInput } from '../lib/materialRequests'
 import { loadInventory } from '../lib/shopInventory'
@@ -187,7 +188,7 @@ export default function OrderSheet() {
   if (error)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
   if (scopeError) return <p role="alert">Could not load production scope: {scopeError}. Refresh to retry.</p>
-  if (loading || scopeLoading || !bid || !scope) return <p className="text-sm text-slate-500">Loading…</p>
+  if (loading || scopeLoading || !bid || !scope) return <Loading />
 
   const manual = sheetChecks(checks)
   async function toggleCheck(row: PurchaseRow) {
@@ -241,16 +242,16 @@ export default function OrderSheet() {
   return (
     <div className="zaid-page zaid-ordersheet space-y-5">
       <div className="flex flex-wrap items-center gap-3">
-        <Link to={`/bids/${bid.id}`} className="text-sm text-slate-500 hover:text-slate-900">
+        <Link to={`/bids/${bid.id}`} className="print-title text-sm text-slate-500 hover:text-slate-900">
           <UiIcon name="left" /> {bid.job_number}
         </Link>
-        <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">
+        <h1 className="print-title min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">
           {bid.name} — order sheet
         </h1>
         {staff && !!allRows.length && <button className="index-primary print:hidden" disabled={updating || !!scope.issues.length || !purchases} onClick={() => setRequesting(true)}>Request materials</button>}
-        <span className="font-mono text-xs text-slate-500">
+        {!!allRows.length && <span className="font-mono text-xs text-slate-500">
           {done}/{allRows.length} ordered
-        </span>
+        </span>}
       </div>
 
       <p className="text-sm text-slate-500">
@@ -266,9 +267,10 @@ export default function OrderSheet() {
       </details>}
       {bid.status === "won" && checks.length > 0 && <p className="text-xs text-slate-500">Verify previously checked items against updated quantities when scope changes.</p>}
       {groups.length === 0 ? (
-        <p className="rounded-lg border-2 border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
-          No cabinet lines on this estimate yet.
-        </p>
+        <div className="empty-with-action rounded-lg border-2 border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
+          <p>Nothing to order yet. Materials show up here once the estimate has cabinets or countertops.</p>
+          <Link className="index-secondary print:hidden" to={`/bids/${bid.id}/estimate`}>Open estimate</Link>
+        </div>
       ) : (
         groups.map(([supplier, rows]) => (
           <section key={supplier}>

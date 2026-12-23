@@ -1,6 +1,5 @@
 import ProductionScopeNotice from '../components/ProductionScopeNotice'
 import { useProductionScope } from '../lib/useProductionScope'
-import UiIcon from '../components/UiIcon'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
@@ -260,13 +259,7 @@ export default function Actuals() {
       <div className="space-y-5 print:hidden">
       <SaveFeedback state={saves} retry={saves.queue.retry} explanation="" />
       {error && <div className="save-feedback save-failed" role="alert"><div><strong>The receipt action did not complete.</strong><p>Check the receipt and try again. Your edits are still here.</p><details><summary>Error details</summary>{error}</details></div><button className="index-secondary" onClick={() => setError(null)}>Dismiss</button></div>}
-      <div className="flex flex-wrap items-center gap-3">
-        <Link to={`/bids/${bid.id}`} className="text-sm text-slate-500 hover:text-slate-900">
-          <UiIcon name="left" /> {bid.job_number}
-        </Link>
-        <h1 className="min-w-0 flex-1 basis-[calc(100%-90px)] truncate text-lg font-semibold tracking-tight sm:basis-0">
-          {bid.name} — estimated vs actual
-        </h1>
+      <div className="flex flex-wrap items-center justify-end gap-3">
         <button type="button" className="index-secondary" aria-expanded={showPrintPreview} aria-controls="actuals-print-preview" onClick={() => setShowPrintPreview(value => !value)}>{showPrintPreview ? 'Back to actuals' : 'Show print preview'}</button>
         <button type="button" className="index-primary" disabled={!!timeError || saves.pending > 0 || !!saves.error || !!receiptRefreshError || (isAdminRole && contractLoading) || scope.issues.length > 0} onClick={() => { if (saves.queue.getSnapshot().pending === 0 && !saves.queue.getSnapshot().error) window.print() }}>Print / Save PDF</button>
       </div>

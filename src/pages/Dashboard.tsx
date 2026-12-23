@@ -1,3 +1,4 @@
+import Loading from '../components/Loading'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import ContractSummary from '../components/ContractSummary'
@@ -81,7 +82,7 @@ export default function Dashboard() {
   }, [sent, seesMoney, canManageBids])
 
   if (error) return <p className="today-notice" role="alert">Your bids could not be loaded. {error}</p>
-  if (!bids) return <p className="text-sm text-slate-500" role="status">Loading…</p>
+  if (!bids) return <Loading />
 
   const jobs = bids.filter(b => b.status === 'won' && !b.completed_at)
   const awardsReady = seesMoney && !awards.loading && !awards.error

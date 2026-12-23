@@ -1,3 +1,4 @@
+import Loading from '../components/Loading'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import Profitability from '../components/Profitability'
@@ -92,7 +93,7 @@ function BidResults() {
 
   if (error || contractError)
     return <LoadError subject="report data" error={error || contractError!} retry={() => setReload(n => n + 1)} />
-  if (!bids || contractLoading) return <p className="text-sm text-slate-500">Loading…</p>
+  if (!bids || contractLoading) return <Loading />
 
   const wonBids = bids
     .filter((b) => b.status === 'won')

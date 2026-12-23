@@ -1,3 +1,4 @@
+import Loading from '../components/Loading'
 import { errorMessage } from '../lib/loadResults'
 import { useUnsavedWarning } from '../lib/useSaveQueue'
 import LoadError from '../components/LoadError'
@@ -114,7 +115,7 @@ function TextRowsCard({ group, intro, multiline }: { group: string; intro: strin
   }, [group, reload])
 
   if (error && !rows) return <LoadError error={error} retry={() => setReload(n => n + 1)} subject="text settings" />
-  if (!rows) return <p className="text-sm text-slate-500">Loading…</p>
+  if (!rows) return <Loading />
 
   const changed = rows.filter((t) => drafts[t.key] !== undefined && drafts[t.key] !== t.value)
 
@@ -227,7 +228,7 @@ export default function Settings() {
     )
   }
   if (error && !settings) return <LoadError error={error} retry={() => void load()} subject="settings" />
-  if (!settings) return <p className="text-sm text-slate-500">Loading…</p>
+  if (!settings) return <Loading />
 
   const changed = settings.filter(
     (s) => drafts[s.key] !== undefined && (drafts[s.key].trim() === '' || Number(drafts[s.key]) !== settingToDisplay(Number(s.value), s.format)),

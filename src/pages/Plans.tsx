@@ -1,3 +1,4 @@
+import Loading from '../components/Loading'
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
@@ -38,12 +39,12 @@ export default function Plans() {
 
   if (error)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
-  if (!bid) return <p className="text-sm text-slate-500">Loading…</p>
+  if (!bid) return <Loading />
 
   return (
     <div className="zaid-page zaid-plans max-w-3xl space-y-5">
       <div>
-        <h1 className="text-lg font-semibold tracking-tight">
+        <h1 className="print-title text-lg font-semibold tracking-tight">
           <span className="mr-2 font-mono text-sm text-slate-500">{bid.job_number}</span>
           {bid.name} — plans
         </h1>

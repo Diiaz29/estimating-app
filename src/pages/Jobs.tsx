@@ -1,3 +1,4 @@
+import Loading from '../components/Loading'
 import { jobSummary } from '../lib/jobReporting'
 import { useSearchParams } from 'react-router-dom'
 import { useWonJobContracts } from '../lib/useWonJobContracts'
@@ -48,7 +49,7 @@ export default function Jobs() {
 
   if (error)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
-  if (!jobs) return <p className="text-sm text-slate-500">Loading…</p>
+  if (!jobs) return <Loading />
 
 
   const gcFor = (bidId: string) => {
