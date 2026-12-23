@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
+import { notifyProjectChanged } from './projectEvents'
 import type { FollowUp, FollowUpKind } from './proposalFollowUps'
 import type { Bid } from './types'
 
-async function loadHistory(ids: string[]) {
+export async function loadHistory(ids: string[]) {
   const byBid = new Map<string, FollowUp[]>()
   // Bound both the length of the URL and the size of each page.
   for (let i = 0; i < ids.length; i += 60) {
@@ -71,5 +72,6 @@ export async function recordFollowUp(bid: Pick<Bid, 'id' | 'sent_at'>, input: {
   if (data?.entry?.id !== input.id || data.entry.bid_id !== bid.id || (input.kind === 'sent' && !data.sent_at)) {
     throw new Error('Could not confirm the save. Please retry.')
   }
+  notifyProjectChanged()
   return data as { entry: FollowUp; sent_at: string | null }
 }

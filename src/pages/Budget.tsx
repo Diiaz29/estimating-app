@@ -1,3 +1,4 @@
+import Loading from '../components/Loading'
 import ProductionScopeNotice from '../components/ProductionScopeNotice'
 import { useProductionScope } from '../lib/useProductionScope'
 import { useEffect, useMemo, useState } from 'react'
@@ -123,7 +124,7 @@ export default function Budget() {
   if (error)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
   if (scopeError) return <p role="alert">Could not load production scope: {scopeError}. Refresh to retry.</p>
-  if (loading || !bid || !pricing || !scope || scopeLoading || contractLoading || !revenue) return <p className="text-sm text-slate-500">Loading…</p>
+  if (loading || !bid || !pricing || !scope || scopeLoading || contractLoading || !revenue) return <Loading />
 
   const cb = pricing.costBreakdown
   const enabledAdders = pricing.adders.filter((a) => a.enabled)
@@ -139,7 +140,7 @@ export default function Budget() {
   return (
     <div className="zaid-page zaid-budget max-w-3xl space-y-4 pb-10 print:max-w-none print:pb-0">
       <div className="flex items-center gap-3 print:hidden">
-        <h1 className="text-lg font-semibold tracking-tight">Budget sheet</h1>
+        <h2 className="text-lg font-semibold tracking-tight">Budget sheet</h2>
         <span className="text-sm text-slate-500">internal — never leaves the shop</span>
         <button
           disabled={scope.issues.length > 0}

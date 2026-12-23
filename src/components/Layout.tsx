@@ -7,29 +7,13 @@ import type { Role } from '../lib/types'
 import UiIcon from './UiIcon'
 import { profileName } from '../lib/profileName'
 import { canUseChangeList } from '../lib/changeListAccess'
+import { currentPlace, mainMenu } from '../lib/navigation'
+import '../today.css'
 import { BidReviewNotificationsProvider, ReviewNotificationBadge } from './BidReviewNotifications'
 import { ProjectNavigationProvider, useProjectNavigation } from './ProjectNavigation'
 
-const baseTabs = [
-  { to: '/', label: 'Dashboard', icon: '▦' },
-  { to: '/bids', label: 'Bids', icon: '▤' },
-  { to: '/jobs', label: 'Jobs', icon: '▬' },
-  { to: '/schedule', label: 'Schedule', icon: '▦' },
-  { to: '/time', label: 'Time', icon: '◔' },
-  { to: '/receipts', label: 'Receipts', icon: '▤' },
-  { to: '/material-orders', label: 'Material orders', icon: '▤' },
-  { to: '/contractors', label: 'Contractors', icon: '▧' },
-  { to: '/libraries', label: 'Libraries', icon: '▥' },
-]
-const adminTabs = [
-  ...baseTabs,
-  { to: '/reports', label: 'Reports', icon: '▣' },
-  { to: '/settings', label: 'Settings', icon: '▨' },
-  { to: '/team', label: 'Team', icon: '▩' },
-]
-
 const pageTitles: Record<string, string> = {
-  '/': 'Dashboard',
+  '/': 'Today',
   '/bids': 'Your bids',
   '/jobs': 'Jobs',
   '/schedule': 'Calendar',
@@ -54,12 +38,10 @@ export default function Layout() {
 
 function WorkspaceLayout() {
   const { session, profile, isAdmin, isOffice, realRole, viewAs, setViewAs } = useAuth()
-  // office never touches the pricing libraries
-  const tabs = (isAdmin ? adminTabs : baseTabs).filter((t) => !(isOffice && t.to === '/libraries'))
-  if (canUseChangeList(session?.user.id)) tabs.push({ to: '/changes', label: 'Notes & plans', icon: '▤' })
-  const { pathname } = useLocation()
+  const menu = mainMenu({ isAdmin, isOffice, changeList: canUseChangeList(session?.user.id) })
+  const { pathname, search } = useLocation()
   const { isJob } = useProjectNavigation()
-  const navigationPath = isJob ? '/jobs' : pathname
+  const place = currentPlace(menu, pathname, search, isJob)
   const [menuOpen, setMenuOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
   const accountArea = useRef<HTMLDivElement>(null)
@@ -135,19 +117,8 @@ function WorkspaceLayout() {
   }
   const dark = theme === 'dark'
 
-  const linkClass = ({ isActive }: { isActive: boolean }) =>
-    `px-3 py-1.5 rounded-md text-sm font-medium ${
-      isActive ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-200'
-    }`
-
-  const groups = [
-    { label: 'Estimating', routes: ['/', '/bids'] },
-    { label: 'Project delivery', routes: ['/jobs', '/schedule', '/time', '/receipts', '/material-orders'] },
-    { label: 'Company', routes: ['/contractors', '/libraries', '/reports', '/team', '/settings'] },
-    { label: 'Private', routes: ['/changes'] },
-  ]
-  const currentPage = tabs.find(t => t.to === '/' ? navigationPath === '/' : navigationPath.startsWith(t.to))?.label ?? 'Project workspace'
-  const pageTitle = pageTitles[pathname.replace(/\/$/, '') || '/']
+  const currentPage = place?.page.label ?? 'Project workspace'
+  const pageTitle = place?.page.label === 'Shop inventory' ? 'Shop inventory' : pageTitles[pathname.replace(/\/$/, '') || '/']
   const accountName = profile ? profileName(profile) : session?.user.email ?? 'My profile'
   const initials = [profile?.first_name?.[0], profile?.last_name?.[0]].filter(Boolean).join('').toUpperCase() || accountName[0]?.toUpperCase()
 
@@ -156,19 +127,13 @@ function WorkspaceLayout() {
       {menuOpen && <button className="workspace-backdrop print:hidden" tabIndex={-1} aria-label="Close workspace navigation" onClick={() => setMenuOpen(false)} />}
       <aside id="workspace-navigation" ref={drawer} role={menuOpen ? 'dialog' : undefined} aria-modal={menuOpen || undefined} onKeyDown={handleDrawerKey} className="workspace-sidebar print:hidden" aria-label="Workspace navigation">
         <button className="workspace-drawer-close" aria-label="Close workspace navigation" onClick={() => setMenuOpen(false)}>Close</button>
-        <NavLink to="/" title="Dashboard" className="workspace-brand" onClick={() => setMenuOpen(false)}>
+        <NavLink to="/" title="Today" className="workspace-brand" onClick={() => setMenuOpen(false)}>
           {logoOk && LOGO_URL ? <img src={LOGO_URL} alt={companyName || 'Company logo'} onError={() => setLogoOk(false)} /> : <span>{companyName}</span>}
         </NavLink>
         <nav ref={tabStrip} aria-label="Workspace pages">
-          {groups.map(group => {
-            const visible = tabs.filter(t => group.routes.includes(t.to))
-            return visible.length > 0 && <section key={group.label} aria-label={group.label}>
-              <h2>{group.label}</h2>
-              {visible.map(t => {
-                const isActive = t.to === '/' ? navigationPath === '/' : navigationPath === t.to || navigationPath.startsWith(`${t.to}/`)
-                return <Link key={t.to} to={t.to} aria-current={isActive ? 'page' : undefined} className={linkClass({ isActive })} onClick={() => setMenuOpen(false)}><UiIcon name={t.to === '/schedule' ? 'calendar' : t.to === '/time' ? 'clock' : t.to === '/team' || t.to === '/contractors' ? 'people' : t.to === '/settings' ? 'settings' : t.to === '/' ? 'dashboard' : t.to === '/libraries' ? 'folder' : 'register'} /><span>{t.label}</span>{t.to === '/' && <ReviewNotificationBadge />}</Link>
-              })}
-            </section>
+          {menu.map(item => {
+            const isActive = place?.item === item
+            return <Link key={item.label} to={item.pages[0].to} aria-current={isActive ? 'page' : undefined} className={item.label === 'Company' ? 'workspace-menu-apart' : undefined} onClick={() => setMenuOpen(false)}><UiIcon name={item.icon} /><span>{item.label}</span>{item.label === 'Today' && <ReviewNotificationBadge />}</Link>
           })}
         </nav>
         <div ref={accountArea} className="workspace-account" onKeyDown={event => {
@@ -219,6 +184,9 @@ function WorkspaceLayout() {
         </div>
       </header>
       <main inert={menuOpen} className={`zaid-main workspace-main mx-auto px-4 py-6 ${fullWidth ? 'max-w-none' : 'max-w-6xl'}`}>
+        {place && place.item.pages.length > 1 && <nav className="workspace-section-tabs print:hidden" aria-label={`${place.item.label} pages`}>
+          {place.item.pages.map(page => <Link key={page.to} to={page.to} aria-current={page === place.page ? 'page' : undefined}>{page.label}</Link>)}
+        </nav>}
         <Outlet />
       </main>
     </div>

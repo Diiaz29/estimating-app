@@ -1,3 +1,4 @@
+import Loading from '../components/Loading'
 import UiIcon from '../components/UiIcon'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -89,7 +90,7 @@ export default function RevisionView() {
 
   if (error)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
-  if (!rev) return <p className="text-sm text-slate-500">Loading…</p>
+  if (!rev) return <Loading />
 
   const d = rev.snapshot.display
   const totals = rev.snapshot.totals

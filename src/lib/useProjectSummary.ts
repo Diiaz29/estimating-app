@@ -1,0 +1,88 @@
+import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
+import { useAuth } from './auth'
+import type { ReviewQueueItem } from './bidReview'
+import { projectNextStep, projectStage, type NextStep } from './projectProgress'
+import { loadHistory } from './useProposalFollowUps'
+import type { FollowUp } from './proposalFollowUps'
+import { supabase } from './supabase'
+import type { OpenRequest } from './todo'
+import type { JobTask } from './schedule'
+import type { Bid } from './types'
+
+export interface ProjectSummary {
+  bid: Bid
+  contractor: string | null
+  stage: number
+  /** null when nothing is left to do; undefined when it could not be worked out */
+  next: NextStep | null | undefined
+}
+
+async function read<T>(query: PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T> {
+  const { data, error } = await query
+  if (error) throw new Error(error.message)
+  return data as T
+}
+const nothing = <T,>(value: T) => Promise.resolve(value)
+
+/** The project header's records. It reloads when the page, a review or a saved
+ * project detail changes, and keeps showing the last answer while it does. */
+export function useProjectSummary(id: string | undefined) {
+  const { isAdmin, canEdit, canManageBids, canSchedule, session } = useAuth()
+  const userId = session?.user.id
+  const { pathname } = useLocation()
+  const [state, setState] = useState<{ id: string; summary: ProjectSummary | null } | null>(null)
+  const request = useRef(0)
+
+  useEffect(() => {
+    if (!id) return
+    async function load() {
+      const current = ++request.current
+      const show = (summary: ProjectSummary | null) => { if (request.current === current) setState({ id: id!, summary }) }
+      try {
+        const [bid, links, review] = await Promise.all([
+          read<Bid>(supabase!.from('bids').select('*').eq('id', id!).single()),
+          read<{ won_through: boolean; customer: { company: string } | null }[]>(supabase!.from('bid_customers').select('won_through, customer:customers(company)').eq('bid_id', id!)).catch(() => []),
+          canEdit ? read<ReviewQueueItem | null>(supabase!.from('bid_reviews').select('*, bid:bids(id,job_number,name,status,completed_at,assignment:bid_estimator_assignments(estimator_id)), submitter:profiles!bid_reviews_submitted_by_fkey(first_name,last_name,email), revision:revisions(rev_number,contract_amount)').eq('bid_id', id!).maybeSingle())
+            .catch(() => undefined) : nothing(null),
+        ])
+        const named = links.filter(l => l.customer)
+        const primary = named.find(l => l.won_through) ?? named[0]
+        const header = { bid, stage: projectStage(bid, review?.stage ?? null),
+          contractor: primary ? `${primary.customer!.company}${named.length > 1 ? ` +${named.length - 1}` : ''}` : null }
+        // Wrong advice is worse than none, so one missing record leaves the step out.
+        if (review === undefined) return show({ ...header, next: undefined })
+        try {
+          const won = bid.status === 'won'
+          const [archive, estimator, history, setting, requests, tasks, award] = await Promise.all([
+            won ? nothing(null) : read<object | null>(supabase!.from('bid_archives').select('bid_id').eq('bid_id', id!).maybeSingle()),
+            canEdit ? read<{ estimator_id: string | null } | null>(supabase!.from('bid_estimator_assignments').select('estimator_id').eq('bid_id', id!).maybeSingle()) : nothing(null),
+            bid.status === 'sent' ? loadHistory([id!]) : nothing(new Map<string, FollowUp[]>()),
+            read<{ value: number }[]>(supabase!.from('settings').select('value').eq('key', 'followup_days')),
+            won && canSchedule ? read<OpenRequest[]>(supabase!.from('material_requests').select('id,bid_id,title,quantity,unit,created_at').eq('bid_id', id!).eq('status', 'requested').order('created_at')) : nothing([]),
+            won ? read<Pick<JobTask, 'name' | 'start_date' | 'done'>[]>(supabase!.from('job_tasks').select('name,start_date,done').eq('bid_id', id!).order('sort_order')) : nothing([]),
+            won && canEdit ? read<object | null>(supabase!.from('bid_awards').select('bid_id').eq('bid_id', id!).maybeSingle()) : nothing({}),
+          ])
+          show({ ...header, next: projectNextStep({
+            today: new Date(), userId, role: { isAdmin, canEdit, canManageBids, canSchedule }, bid, archived: !!archive,
+            estimators: new Map([[id!, estimator?.estimator_id ?? null]]), reviews: review ? [review] : [],
+            stages: new Map(review ? [[id!, review.stage]] : []), history, followupDays: Number(setting[0]?.value ?? 7),
+            requests, tasks, awardMissing: !award,
+          }) })
+        } catch { show({ ...header, next: undefined }) }
+      } catch { show(null) }
+    }
+    const refresh = () => void load()
+    refresh()
+    window.addEventListener('project-changed', refresh)
+    window.addEventListener('bid-review-updated', refresh)
+    return () => {
+      request.current += 1
+      window.removeEventListener('project-changed', refresh)
+      window.removeEventListener('bid-review-updated', refresh)
+    }
+  }, [id, pathname, userId, isAdmin, canEdit, canManageBids, canSchedule])
+
+  const ready = state?.id === id
+  return { loading: !ready, summary: ready ? state!.summary : null }
+}

@@ -1,3 +1,4 @@
+import Loading from '../components/Loading'
 import ProductionScopeNotice from '../components/ProductionScopeNotice'
 import { useProductionScope } from '../lib/useProductionScope'
 import UiIcon from '../components/UiIcon'
@@ -100,7 +101,7 @@ export default function MathView() {
 
   if (error)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
-  if (!bid || !pricing) return <p className="text-sm text-slate-500">Loading…</p>
+  if (!bid || !pricing) return <Loading />
   const crew = crewHeads(bid)
 
   const s = ctx.settings
@@ -116,7 +117,7 @@ export default function MathView() {
           The math — check page
         </span>
       </div>
-      <h1 className="text-lg font-semibold tracking-tight">
+      <h1 className="print-title text-lg font-semibold tracking-tight">
         <span className="mr-2 font-mono text-sm text-slate-500">{bid.job_number}</span>
         {bid.name}
       </h1>

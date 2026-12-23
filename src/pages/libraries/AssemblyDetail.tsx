@@ -1,3 +1,4 @@
+import Loading from '../../components/Loading'
 import { assemblyCategory, assemblyProductNumber } from '../../lib/assemblySearch'
 import UiIcon from '../../components/UiIcon'
 import { useEffect, useState } from 'react'
@@ -42,7 +43,7 @@ export default function AssemblyDetail() {
 
   if (error)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
-  if (!assembly) return <p className="text-sm text-slate-500">Loading…</p>
+  if (!assembly) return <Loading />
 
   const productNumber = assemblyProductNumber(assembly)
   const isEA = assembly.pricing_unit === 'EA'

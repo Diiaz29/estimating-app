@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { orderNote, orderTag } from '../lib/orderCoverage'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { supabase } from '../lib/supabase'
 import { errorMessage } from '../lib/loadResults'
@@ -15,15 +15,13 @@ const jobLabel = (job: Job) => `${job.job_number} · ${job.name}`
 const shortDate = (value: string) => new Date(value.length === 10 ? `${value}T12:00:00` : value).toLocaleDateString()
 
 export default function MaterialOrders() {
-  const [section, setSection] = useState('orders')
+  const [params] = useSearchParams()
+  const navigate = useNavigate()
   const [stockRequest, setStockRequest] = useState<RequestInput | null>(null)
-  return <div className="material-orders project-index">
-    <div className="index-tabs material-orders-sections" aria-label="Materials section">
-      <button aria-pressed={section === 'orders'} onClick={() => setSection('orders')}>Orders</button>
-      <button aria-pressed={section === 'inventory'} onClick={() => setSection('inventory')}>Shop inventory</button>
-    </div>
-    {section === 'inventory' ? <ShopInventory onRequest={input => { setStockRequest(input); setSection('orders') }} /> : <Orders stockRequest={stockRequest} clearStockRequest={() => setStockRequest(null)} />}
-  </div>
+  // The tabs between orders and inventory are part of the Purchasing menu.
+  return params.get('section') === 'inventory'
+    ? <div className="material-orders project-index"><ShopInventory onRequest={input => { setStockRequest(input); navigate('/material-orders') }} /></div>
+    : <Orders key={params.get('job') ?? ''} stockRequest={stockRequest} clearStockRequest={() => setStockRequest(null)} />
 }
 
 function Orders({ stockRequest, clearStockRequest }: { stockRequest: RequestInput | null; clearStockRequest: () => void }) {

@@ -1,9 +1,9 @@
+import Loading from '../components/Loading'
 import { MarkProposalSent } from '../components/FollowUps'
 import { useProjectNavigation } from '../components/ProjectNavigation'
 import { useProjectRevenue } from '../lib/useProjectRevenue'
 import { canReviewEstimate } from '../lib/bidReview'
 import { proposalFinishes } from '../lib/proposalFinishes'
-import UiIcon from '../components/UiIcon'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
@@ -486,7 +486,7 @@ export default function Proposal() {
 
   if (error)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
-  if (!bid || !data) return <p className="text-sm text-slate-500">Loading…</p>
+  if (!bid || !data) return <Loading />
 
   const primary = gcs.find((g) => g.won_through) ?? gcs[0]
   const gc = primary?.customer
@@ -509,9 +509,6 @@ export default function Proposal() {
       </div>}
       {/* Screen-only toolbar */}
       <div className="mb-4 flex flex-wrap items-center gap-3 print:hidden">
-        <Link to={`/bids/${bid.id}`} className="text-sm text-slate-500 hover:text-slate-900">
-          <UiIcon name="left" /> {bid.job_number}
-        </Link>
         <label className="flex items-center gap-2 text-sm text-slate-600">
           Pricing from:
           <select

@@ -1,3 +1,4 @@
+import Loading from '../components/Loading'
 import UiIcon from '../components/UiIcon'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -51,7 +52,7 @@ export default function FieldReportView() {
 
   if (error)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
-  if (!bid || !report) return <p className="text-sm text-slate-500">Loading…</p>
+  if (!bid || !report) return <Loading />
 
   return (
     <div className="zaid-page zaid-fieldreportview max-w-3xl space-y-4 pb-10 print:max-w-none print:pb-0">

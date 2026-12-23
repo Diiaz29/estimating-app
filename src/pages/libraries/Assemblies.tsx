@@ -1,3 +1,4 @@
+import Loading from '../../components/Loading'
 import { assemblyCategory, assemblyProductNumber, formatAssemblyNumber, matchesAssembly } from '../../lib/assemblySearch'
 import { nextAssemblyNumber, previewAssemblyNumberSeries, type AssemblyNumberSeries } from '../../lib/assemblyNumberSeries'
 import ConfirmDialog from '../../components/ConfirmDialog'
@@ -202,7 +203,7 @@ export default function Assemblies() {
 
   if (error)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
-  if (!assemblies) return <p className="text-sm text-slate-500">Loading…</p>
+  if (!assemblies) return <Loading />
 
   const unconfirmed = assemblies.filter((a) => a.pricing_unit === 'EA' && !a.width_confirmed).length
 

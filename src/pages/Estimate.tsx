@@ -1,3 +1,4 @@
+import Loading from '../components/Loading'
 import ProductionScopeNotice from '../components/ProductionScopeNotice'
 import { useProductionScope } from '../lib/useProductionScope'
 import AssemblyPicker from '../components/AssemblyPicker'
@@ -255,7 +256,7 @@ export default function Estimate() {
   }, [lines, ctx, materials])
 
   if (error && !bid) return <div role="alert"><p>Could not load this estimate: {error}</p><button className="index-secondary" onClick={() => { setError(null); void loadAll().catch(e => setError(String(e))) }}>Retry loading</button></div>
-  if (!bid || !pricing) return <p className="text-sm text-slate-500">Loading…</p>
+  if (!bid || !pricing) return <Loading />
 
   // ---------- mutations (optimistic where cheap) ----------
   async function addArea(co?: ChangeOrder) {
@@ -851,24 +852,15 @@ export default function Estimate() {
 
   return (
     <div className="zaid-page zaid-estimate space-y-5">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <div className="print-title flex flex-wrap items-center gap-x-3 gap-y-2">
         <Link to={`/bids/${bid.id}`} className="-my-2 shrink-0 py-2 text-sm text-slate-500 hover:text-slate-900">
           <UiIcon name="left" /> {bid.job_number}
         </Link>
         <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">
           {bid.name} — estimate
         </h1>
-        {!canEdit && <ViewOnlyBanner />}
-        {isAdmin && (
-          <Link
-            to={`/bids/${bid.id}/math`}
-            className="index-secondary estimate-math-link shrink-0 whitespace-nowrap"
-            title="See every calculation behind these numbers"
-          >
-            Show the math
-          </Link>
-        )}
       </div>
+      {!canEdit && <ViewOnlyBanner />}
 
       <SaveFeedback state={saves} retry={saves.queue.retry} explanation="Submit saved changes for review. Signing the approved proposal creates the numbered client revision." />
       {actionBusy > 0 && <p role="status">Saving your action…</p>}
@@ -886,6 +878,7 @@ export default function Estimate() {
 {([['takeoff', 'Estimate'], ['finishes', 'Finishes & hardware'], ['costs', 'Added costs'], ['changes', 'Change orders'], ['revisions', 'Revisions']] as const).map(([key, label]) => <button key={key} aria-pressed={estimateSection === key} onClick={() => setEstimateSection(key)}>{label}{key === 'revisions' && <span>{revisions.length}</span>}</button>)}
 </nav>
 <label className="mobile-estimate-section">Section<select value={estimateSection} onChange={event => setEstimateSection(event.target.value)}><option value="takeoff">Estimate</option><option value="finishes">Finishes &amp; hardware</option><option value="costs">Added costs</option><option value="changes">Change orders</option><option value="revisions">Revisions ({revisions.length})</option></select></label>
+        {isAdmin && <Link to={`/bids/${bid.id}/math`} className="index-secondary estimate-math-link" title="See every calculation behind these numbers">Show the math</Link>}
         {isAdmin && <button type="button" className="index-secondary estimate-shop-rate-toggle"
           aria-expanded={shopRateOpen} aria-controls="estimate-shop-rate"
           onClick={() => setShopRateOpen(open => !open)}>

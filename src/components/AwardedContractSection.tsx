@@ -1,3 +1,4 @@
+import { notifyProjectChanged } from '../lib/projectEvents'
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { readRevisions } from '../lib/protectedCosts'
@@ -82,7 +83,7 @@ export default function AwardedContractSection({ bidId, blocked, conversion }: {
       if (conversion) { await conversion.onSave(row); return }
       const { data, error } = await supabase!.from('bid_awards').upsert(row).select('*').single()
       if (error) throw new Error(error.message)
-      setAward(data as BidAward); setSaved(true)
+      setAward(data as BidAward); setSaved(true); notifyProjectChanged()
     } catch (e) { setError(e instanceof Error ? e.message : String(e)) }
     finally { setBusy(false) }
   }

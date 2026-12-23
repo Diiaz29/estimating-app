@@ -1,3 +1,4 @@
+import Loading from '../../components/Loading'
 import SaveFeedback from '../../components/SaveFeedback'
 import { useSaveQueue } from '../../lib/useSaveQueue'
 import { checkedWrite } from '../../lib/saveQueue'
@@ -70,7 +71,7 @@ export default function Materials({ mode = 'general' }: { mode?: 'general' | 'ha
 
   if (error && !materials)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
-  if (!materials) return <p className="text-sm text-slate-500">Loading…</p>
+  if (!materials) return <Loading />
 
   return (
     <div className="zaid-page zaid-materials">
