@@ -33,18 +33,9 @@ import { useBidReview } from '../lib/useBidReview'
 import { canReviewEstimate, type ReviewAction } from '../lib/bidReview'
 
 import '../estimate.css'
-import { BASE_CABINET_LAMINATE, UPPER_CABINET_LAMINATE, cabinetLaminateLabel, cabinetLaminateSlot } from '../lib/cabinetLaminate'
+import { BASE_CABINET_LAMINATE, UPPER_CABINET_LAMINATE, cabinetLaminateLabel, cabinetLaminateSlot, slotLabel } from '../lib/cabinetLaminate'
 
 const SLOTS = ['CABINET_LAM', 'PLAM 1', 'PLAM 2', 'PLAM 3', 'PLAM 4', 'SS 1', 'SS 2', 'SS 3', 'SS 4']
-
-function slotLabel(slot: string): string {
-  if (slot === 'CABINET_LAM') return 'Cabinet laminate'
-  const cabinetLabel = cabinetLaminateLabel(slot)
-  if (cabinetLabel) return cabinetLabel
-  if (slot.startsWith('PLAM')) return `Countertop laminate ${slot.slice(5)}`
-  if (slot.startsWith('SS')) return `Solid surface ${slot.slice(3)}`
-  return slot
-}
 
 /** Plain word for a piece of hardware, from its library name. */
 function hardwareLabel(name: string): string {

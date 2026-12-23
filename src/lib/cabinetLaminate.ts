@@ -13,6 +13,16 @@ export function cabinetLaminateLabel(slot: string) {
   return undefined
 }
 
+/** A finish slot in plain words. */
+export function slotLabel(slot: string): string {
+  if (slot === 'CABINET_LAM') return 'Cabinet laminate'
+  const cabinetLabel = cabinetLaminateLabel(slot)
+  if (cabinetLabel) return cabinetLabel
+  if (slot.startsWith('PLAM')) return `Countertop laminate ${slot.slice(5)}`
+  if (slot.startsWith('SS')) return `Solid surface ${slot.slice(3)}`
+  return slot
+}
+
 export function resolveLaminateSlot(slot: string, category: string | undefined, areaPicks?: ReadonlyMap<string, unknown>) {
   const cabinetSlot = slot === 'CABINET_LAM' ? cabinetLaminateSlot(category) : undefined
   return cabinetSlot && areaPicks?.has(cabinetSlot) ? cabinetSlot : slot

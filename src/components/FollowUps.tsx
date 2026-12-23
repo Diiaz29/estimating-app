@@ -129,8 +129,8 @@ export function BidFollowUps({ bid, defaultDays, archived, blocked }: {
   </section>
 }
 
-export function MarkProposalSent({ bid, revision, defaultDays, onSent }: {
-  bid: Bid; revision: Revision; defaultDays: number; onSent: (sentAt: string) => void
+export function MarkProposalSent({ bid, revision, defaultDays, onSent, primary = true }: {
+  bid: Bid; revision: Revision; defaultDays: number; onSent: (sentAt: string) => void; primary?: boolean
 }) {
   const feed = useProposalFollowUps([bid.id])
   const { archivedIds } = useReviewNotifications()
@@ -144,16 +144,16 @@ export function MarkProposalSent({ bid, revision, defaultDays, onSent }: {
   }
   // Archiving keeps the signed revision. Only offer sending once we know the bid is active.
   if (!archivedIds || archivedIds.has(bid.id)) return null
-  return <SendAction bid={bid} revision={revision} defaultDays={defaultDays}
+  return <SendAction bid={bid} revision={revision} defaultDays={defaultDays} primary={primary}
     onSaved={({ entry, sent_at }) => { feed.add(entry); onSent(sent_at!) }} />
 }
 
-function SendAction({ bid, revision, defaultDays, onSaved }: {
-  bid: Bid; revision: Revision; defaultDays: number; onSaved: (result: Result) => void
+function SendAction({ bid, revision, defaultDays, primary, onSaved }: {
+  bid: Bid; revision: Revision; defaultDays: number; primary: boolean; onSaved: (result: Result) => void
 }) {
   const [proposedDate, setProposedDate] = useState<Date | null>(null)
   return <>
-    <button className="index-primary" type="button" onClick={() => {
+    <button className={primary ? 'index-primary' : 'index-secondary'} type="button" onClick={() => {
       setProposedDate(followUpAt({ ...bid, status: 'sent', sent_at: new Date().toISOString() }, defaultDays))
     }}>Mark as sent</button>
     {proposedDate && <FollowUpDialog bid={bid} revision={revision} mode="sent"

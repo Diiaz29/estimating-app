@@ -1,0 +1,38 @@
+/* Proposal page. The watermark also prints; everything else is screen only. */
+.proposal-doc { position:relative; }
+.proposal-watermark { position:absolute; inset:300px 0 auto; z-index:1; pointer-events:none; text-align:center; font-size:84px; font-weight:700; line-height:1; letter-spacing:.04em; color:rgb(146 64 14 / .13); transform:rotate(-24deg); -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+.proposal-watermark.is-long { font-size:56px; white-space:nowrap; }
+@media print {
+  /* fixed elements repeat on every printed page */
+  .proposal-watermark { position:fixed; inset:42% 0 auto; }
+}
+@media screen {
+  .proposal-bar { margin-bottom:24px; border:1px solid var(--z-line); border-radius:8px; background:var(--z-paper); }
+  .proposal-steps { display:flex; flex-wrap:wrap; gap:8px 28px; margin:0; padding:14px 20px; border-bottom:1px solid var(--z-line); list-style:none; }
+  .proposal-steps > li { display:flex; align-items:center; gap:8px; color:var(--z-muted); font-size:14px; }
+  .proposal-steps > li > span:first-child { display:grid; place-items:center; width:24px; height:24px; border:1px solid var(--z-control); border-radius:50%; font-size:13px; font-variant-numeric:tabular-nums; }
+  .proposal-steps svg { width:14px; height:14px; }
+  .proposal-steps > .is-current { color:var(--z-ink); font-weight:600; }
+  .proposal-steps > .is-current > span:first-child { background:var(--z-accent); border-color:var(--z-accent); color:var(--z-on-accent); }
+  .proposal-steps > .is-done > span:first-child { border-color:var(--z-accent); color:var(--z-accent); }
+  .proposal-bar > .bid-review-panel { margin:0; border:0; background:none; }
+  .proposal-options { display:flex; flex-wrap:wrap; gap:16px 24px; padding:16px 20px; border-top:1px solid var(--z-line); }
+  .proposal-options > label { flex:0 1 270px; min-width:0; color:var(--z-muted); font-size:14px; }
+  .zaid-app .proposal-options select { display:block; width:100%; margin:4px 0 0; color:var(--z-ink); }
+  .proposal-options small { display:block; margin-top:4px; color:var(--z-muted); font-size:13px; line-height:1.45; }
+  .proposal-options > .proposal-check { flex:1 1 280px; display:flex; align-items:flex-start; gap:10px; padding-top:24px; color:var(--z-ink); cursor:pointer; }
+  .zaid-app .proposal-check input { flex:none; width:18px; height:18px; min-height:0; margin:3px 0 0; accent-color:var(--z-accent); }
+  .proposal-note { max-width:80ch; margin:0; padding:0 20px 16px; color:var(--z-muted); font-size:14px; }
+  .proposal-note a { color:var(--z-ink); text-decoration:underline; }
+  .proposal-note strong { color:var(--z-ink); }
+  @media(max-width:640px) {
+    .proposal-steps { justify-content:space-between; gap:8px; padding:12px 16px; }
+    .proposal-steps > li { flex-direction:column; gap:4px; font-size:13px; }
+    .proposal-options { padding:16px; }
+    .proposal-options > label { flex-basis:100%; }
+    .proposal-options > .proposal-check { padding-top:0; }
+    .proposal-note { padding:0 16px 16px; }
+    .zaid-app .zaid-bid-layout .proposal-bar :is(button,select.input,.index-primary,.index-secondary) { min-height:44px; }
+    .proposal-doc { padding:20px 16px; }
+  }
+}
