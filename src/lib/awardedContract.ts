@@ -38,3 +38,24 @@ export function contractBeforeChange(award: Pick<BidAward, 'contract_amount'> | 
   if (approved.some(c => c.amount == null || !Number.isFinite(Number(c.amount)))) return null
   return cents(Number(award.contract_amount) + approved.reduce((sum, co) => sum + cents(Number(co.amount)), 0))
 }
+
+export interface ContractBreakdown {
+  /** Negotiated difference from proposal plus options; 0 when they match. */
+  negotiated: number
+  /** Null when an approved change order has no usable amount. */
+  changes: number | null
+  changeCount: number
+  current: number | null
+}
+
+/** How the current contract adds up, line by line, from the recorded amounts. */
+export function contractBreakdown(award: BidAward, changes: Pick<ChangeOrder, 'id' | 'status' | 'amount'>[] | null): ContractBreakdown {
+  const accepted = cents(Number(award.contract_amount))
+  const current = changes && contractBeforeChange(award, changes)
+  return {
+    negotiated: cents(accepted - awardedTotal(Number(award.proposal_amount), award.selected_options)),
+    changes: current == null ? null : cents(current - accepted),
+    changeCount: changes?.filter(c => c.status === 'approved').length ?? 0,
+    current,
+  }
+}
