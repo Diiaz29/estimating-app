@@ -1,355 +1,208 @@
-import { FollowUpDialog, HistoryError, LastContact, Reminder } from '../components/FollowUps'
-import { followUpSummary, sortReminders } from '../lib/proposalFollowUps'
-import { useProposalFollowUps } from '../lib/useProposalFollowUps'
-import { useWonJobContracts } from '../lib/useWonJobContracts'
-import { jobSummary } from '../lib/jobReporting'
-import ContractSummary from '../components/ContractSummary'
-import { loadBidArchives } from '../lib/bidArchives'
-import UiIcon from '../components/UiIcon'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { supabase } from '../lib/supabase'
-import { useAuth } from '../lib/auth'
-import type { Bid, Customer } from '../lib/types'
-import { ACTIVE_STATUSES, STATUSES, fmtDueDate, fmtMoney, isOverdue } from '../lib/format'
-import StatusBadge from '../components/StatusBadge'
+import ContractSummary from '../components/ContractSummary'
+import { FollowUpDialog, HistoryError, LastContact } from '../components/FollowUps'
 import NewBidForm from '../components/NewBidForm'
-import { DashboardReviewNotifications } from '../components/BidReviewNotifications'
+import { useAuth } from '../lib/auth'
+import { loadBidArchives } from '../lib/bidArchives'
+import { canReviewEstimate, reviewBelongsTo, reviewStageLabel, type ReviewQueueItem } from '../lib/bidReview'
+import { fmtMoney } from '../lib/format'
+import { jobSummary } from '../lib/jobReporting'
+import { followUpSummary } from '../lib/proposalFollowUps'
+import { setReviewDismissed } from '../lib/reviewDismissals'
+import { useReviewNotifications } from '../lib/reviewNotificationsContext'
+import { parseDay, toDay } from '../lib/schedule'
+import { supabase } from '../lib/supabase'
+import { buildAgenda, buildTodos, type Todo } from '../lib/todo'
+import type { Bid, Customer } from '../lib/types'
+import { useProposalFollowUps } from '../lib/useProposalFollowUps'
+import { useToday } from '../lib/useToday'
+import { useWonJobContracts } from '../lib/useWonJobContracts'
+import { loadWorkingEstimateTotals } from '../lib/workingEstimates'
+import '../today.css'
 
-interface GcLink {
-  bid_id: string
-  won_through: boolean
-  customer: { company: string } | null
-}
+interface GcLink { bid_id: string; won_through: boolean; customer: { company: string } | null }
+const FIRST_ROWS = 10
 
 export default function Dashboard() {
-  const { canManageBids: canEdit, seesMoney } = useAuth()
+  const { session, isAdmin, canEdit, canManageBids, canSchedule, seesMoney } = useAuth()
+  const userId = session?.user.id
   const navigate = useNavigate()
   const [archivedIds, setArchivedIds] = useState(new Set<string>())
   const [bids, setBids] = useState<Bid[] | null>(null)
   const [contactBid, setContactBid] = useState<Bid | null>(null)
-  const feed = useProposalFollowUps(canEdit ? (bids ?? []).filter(b => b.status === 'sent' && !archivedIds.has(b.id)).map(b => b.id) : [])
   const [followupDays, setFollowupDays] = useState(7)
   const [gcLinks, setGcLinks] = useState<GcLink[]>([])
   const [customers, setCustomers] = useState<Customer[]>([])
   const [showNew, setShowNew] = useState(false)
+  const [showAll, setShowAll] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [prices, setPrices] = useState(new Map<string, number>())
+  const [dismissed, setDismissed] = useState<ReviewQueueItem | null>(null)
+  const [dismissBusy, setDismissBusy] = useState(false)
+  const [dismissError, setDismissError] = useState<string | null>(null)
+
+  const [day, setDay] = useState(() => toDay(new Date()))
+  useEffect(() => {
+    // A tab left open overnight moves on to the new day when it is used again.
+    const refresh = () => setDay(toDay(new Date()))
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [])
+  const today = useMemo(() => parseDay(day), [day])
+  const weekEnd = toDay(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 6))
 
   useEffect(() => {
     Promise.all([supabase!.from('bids').select('*'), loadBidArchives()])
       .then(([{ data, error }, archives]) => {
         if (error) setError(error.message)
         else { setBids(data as Bid[]); setArchivedIds(archives.ids) }
-      }).catch(() => setError('Could not load the dashboard. Please refresh.'))
-    supabase!
-      .from('settings')
-      .select('value')
-      .eq('key', 'followup_days')
-      .single()
-      .then(({ data }) => {
-        if (data) setFollowupDays(Number(data.value))
-      })
-    supabase!
-      .from('bid_customers')
-      .select('bid_id, won_through, customer:customers(company)')
-      .then(({ data }) => {
-        if (data) setGcLinks(data as unknown as GcLink[])
-      })
-    supabase!
-      .from('customers')
-      .select('*')
-      .order('company')
-      .then(({ data }) => {
-        if (data) setCustomers(data as Customer[])
-      })
+      }).catch(() => setError('Refresh the page to try again.'))
+    void supabase!.from('settings').select('value').eq('key', 'followup_days').single()
+      .then(({ data }) => { if (data) setFollowupDays(Number(data.value)) })
+    void supabase!.from('bid_customers').select('bid_id, won_through, customer:customers(company)')
+      .then(({ data }) => { if (data) setGcLinks(data as unknown as GcLink[]) })
+    void supabase!.from('customers').select('*').order('company')
+      .then(({ data }) => { if (data) setCustomers(data as Customer[]) })
   }, [])
 
-  const { loading: contractLoading, error: contractError, draftError, contracts, valueFor: jobValue, valueNote, isWorkingValue } = useWonJobContracts(bids, seesMoney)
+  const reviews = useReviewNotifications()
+  const records = useToday(day, weekEnd, { canEdit, canSchedule })
+  const sent = useMemo(() => (bids ?? []).filter(b => b.status === 'sent' && !archivedIds.has(b.id)), [bids, archivedIds])
+  const feed = useProposalFollowUps(canManageBids ? sent.map(b => b.id) : [])
+  const awards = useWonJobContracts(bids, seesMoney)
 
-  if (error) return <ErrorNote message={error} />
-  if (!bids) return <p className="text-sm text-slate-500">Loading…</p>
+  // Same live totals as the Bids page, so one bid never shows two prices.
+  useEffect(() => {
+    if (!seesMoney || !canManageBids || !sent.length) return
+    let current = true
+    void loadWorkingEstimateTotals(sent).then(totals => { if (current) setPrices(totals) }).catch(() => { /* rows still work without a price */ })
+    return () => { current = false }
+  }, [sent, seesMoney, canManageBids])
 
-  const active = bids.filter((b) => ACTIVE_STATUSES.includes(b.status) && !archivedIds.has(b.id))
-  // dated bids first (soonest on top), then the ones with no due date so nothing hides
-  const dueList = active
-    .filter((b) => b.status !== 'sent')
-    .sort((a, b) => {
-      if (!a.due_at && !b.due_at) return 0
-      if (!a.due_at) return 1
-      if (!b.due_at) return -1
-      return new Date(a.due_at).getTime() - new Date(b.due_at).getTime()
-    })
-    .slice(0, 8)
-  const sentList = sortReminders(active.filter(b => b.status === 'sent'), feed.history, followupDays)
+  if (error) return <p className="today-notice" role="alert">Your bids could not be loaded. {error}</p>
+  if (!bids) return <p className="text-sm text-slate-500" role="status">Loading…</p>
 
-  const jobs = bids
-    .filter((b) => b.status === 'won' && !b.completed_at)
-    .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
-  const summary = jobSummary(jobs, contracts, jobValue)
+  const jobs = bids.filter(b => b.status === 'won' && !b.completed_at)
+  const awardsReady = seesMoney && !awards.loading && !awards.error
+  const loading = records.loading || feed.loading || (canEdit && reviews.loading) || (seesMoney && awards.loading)
+  const todos = buildTodos({
+    today, userId, role: { isAdmin, canEdit, canManageBids, canSchedule },
+    bids, archived: archivedIds, estimators: records.estimators, reviews: reviews.items, stages: records.stages,
+    // Reminder dates come from the history, so don't guess them when it is missing.
+    history: feed.history, followupDays, requests: records.requests,
+    unconfirmed: awardsReady ? jobs.filter(j => !awards.contracts.has(j.id)) : [],
+  }).filter(t => t.kind !== 'follow-up' || !feed.error)
+  const visible = showAll ? todos : todos.slice(0, FIRST_ROWS)
+  const dueCount = todos.filter(t => t.due).length
+
+  // An estimator can see where their submitted bids are; an admin has them in the list.
+  const inReview = canEdit && !isAdmin
+    ? reviews.items.filter(r => r.bid && canReviewEstimate(r.bid) && reviewBelongsTo(r, userId) && (r.stage === 'ready' || r.stage === 'approved')) : []
+
+  const agenda = buildAgenda(today, records.tasks, records.events, new Map(jobs.map(j => [j.id, j.name])), records.holidays)
+  const summary = jobSummary(jobs, awards.contracts, awards.valueFor)
+  const won = bids.filter(b => b.status === 'won').length
+  const lost = bids.filter(b => b.status === 'lost').length
+  const toPrice = bids.filter(b => (b.status === 'received' || b.status === 'working') && !archivedIds.has(b.id)).length
 
   // "won through" GC first; otherwise the first one attached; +N when bidding to several
-  const gcLabel = (bidId: string) => {
-    const links = gcLinks.filter((l) => l.bid_id === bidId && l.customer)
-    if (links.length === 0) return null
-    const primary = links.find((l) => l.won_through) ?? links[0]
+  const contractor = (bidId: string) => {
+    const links = gcLinks.filter(l => l.bid_id === bidId && l.customer)
+    if (!links.length) return null
+    const primary = links.find(l => l.won_through) ?? links[0]
     return `${primary.customer!.company}${links.length > 1 ? ` +${links.length - 1}` : ''}`
   }
+  function detail(todo: Todo) {
+    const bid = todo.bidId ? bids!.find(b => b.id === todo.bidId) : undefined
+    const price = todo.kind === 'follow-up' && todo.bidId ? prices.get(todo.bidId) : undefined
+    const sentOn = todo.kind === 'follow-up' && bid?.sent_at ? `sent ${new Date(bid.sent_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : null
+    return [bid?.job_number, bid && contractor(bid.id), sentOn, price != null ? fmtMoney(price) : null, todo.detail].filter(Boolean).join(', ')
+  }
 
-  const won = bids.filter((b) => b.status === 'won').length
-  const lost = bids.filter((b) => b.status === 'lost').length
-  const winRate = won + lost > 0 ? Math.round((won / (won + lost)) * 100) : null
+  async function dismiss(item: ReviewQueueItem, value: boolean) {
+    if (!userId || dismissBusy) return
+    setDismissBusy(true); setDismissError(null)
+    try { await setReviewDismissed(userId, item, value); setDismissed(value ? item : null) }
+    catch (e) { setDismissError(e instanceof Error ? e.message : 'The notification could not be updated. Try again.') }
+    finally { setDismissBusy(false) }
+  }
 
+  const contactNext = contactBid && followUpSummary(contactBid, feed.history.get(contactBid.id) ?? [], followupDays).next
   return (
-    <div className="zaid-page zaid-dashboard space-y-6">
-      <div className="construction-page-heading"><div><h1>Dashboard</h1><p>Bids to finish, proposals to follow up, and work in the shop.</p></div><div className="construction-heading-actions"><Link className="index-secondary" to="/bids">Bid register</Link>{canEdit && <button className="index-primary" onClick={() => setShowNew(true)}>+ New bid</button>}</div></div>
-      <DashboardReviewNotifications />
-      {seesMoney && contractError && <p role="alert">Contract values could not be loaded. Refresh to retry.</p>}
-      {draftError && <p role="status">Working estimates are unavailable. Refresh to retry.</p>}
-      <div className="construction-overview">
-      {/* Pipeline counts */}
-      <section className="zaid-pipeline">
-        <SectionTitle>Pipeline</SectionTitle>
-        <div className="grid grid-cols-3 gap-2">
-          {STATUSES.filter((s) => ACTIVE_STATUSES.includes(s.value)).map((s) => {
-            const inStage = active.filter((b) => b.status === s.value)
-            const value = inStage.reduce((sum, b) => sum + (b.bid_value ?? 0), 0)
-            return (
-              <Link
-                key={s.value}
-                to={`/bids?status=${s.value}`}
-                className="rounded-lg border-2 border-slate-800 bg-white p-3 shadow-[3px_3px_0_0_rgba(15,23,42,0.12)] hover:-translate-y-0.5 transition-transform"
-              >
-                <div className="font-mono text-[11px] uppercase tracking-widest text-slate-500">
-                  {s.label}
-                </div>
-                <div className="mt-1 flex items-baseline gap-2">
-                  <span className="text-2xl font-semibold tabular-nums">{inStage.length}</span>
-                  <span className="min-w-0 truncate text-xs text-slate-500 tabular-nums">
-                  {value > 0 && seesMoney ? fmtMoney(value) : ' '}
-                  </span>
-                </div>
-              </Link>
-            )
-          })}
+    <div className="today">
+      <header className="today-heading">
+        <div>
+          <p className="today-date">{today.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
+          <p role="status">{loading ? 'Checking what needs you…' : dueCount ? `${dueCount} ${dueCount === 1 ? 'thing needs' : 'things need'} you now.` : 'Nothing is overdue.'}</p>
         </div>
-      </section>
+        {canManageBids && <button className="index-primary" onClick={() => setShowNew(true)}>New bid</button>}
+      </header>
 
-      <div className="construction-overview-column">
-      {/* Due soon */}
-      <section className="zaid-due-index">
-        <div className="mb-2 flex items-center">
-          <SectionTitle>Bids</SectionTitle>
-          {canEdit && (
-            <button
-              onClick={() => setShowNew(true)}
-              className="ml-auto rounded-md bg-slate-900 px-3 py-1.5 text-sm font-semibold text-white hover:bg-slate-700"
-            >
-              + New bid
-            </button>
-          )}
-        </div>
-        {dueList.length === 0 ? (
-          <EmptyNote>
-            Nothing in the pipeline.{' '}
-            <Link to="/bids" className="underline">
-              Add a bid
-            </Link>
-            .
-          </EmptyNote>
-        ) : (
-          <div className="overflow-hidden rounded-lg border-2 border-slate-800 bg-white">
-            {dueList.map((b, i) => {
-              const overdue = isOverdue(b)
-              return (
-                <div
-                  key={b.id}
-                  className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 ${
-                    i > 0 ? 'border-t border-slate-200' : ''
-                  }`}
-                >
-                  <Link to={`/bids/${b.id}`} className="flex min-w-0 flex-1 basis-48 items-center gap-3 hover:underline">
-                    <span className="whitespace-nowrap font-mono text-xs text-slate-500">{b.job_number}</span>
-                    <span className="min-w-0 truncate text-sm font-medium">{b.name}</span>
-                    {gcLabel(b.id) && (
-                      <span className="hidden min-w-0 truncate text-xs text-slate-400 sm:block">{gcLabel(b.id)}</span>
-                    )}
-                  </Link>
-                  <StatusBadge status={b.status} />
-                  <span
-                    className={`whitespace-nowrap text-xs tabular-nums ${
-                      overdue ? 'font-semibold text-red-600' : 'text-slate-500'
-                    }`}
-                  >
-                    {overdue ? '⚠︎ ' : ''}
-                    {b.due_at ? fmtDueDate(b.due_at) : 'no due date'}
-                  </span>
+      {feed.error && <HistoryError retry={feed.retry} />}
+      {canEdit && reviews.error && <p className="today-notice" role="alert">{reviews.error} <button className="index-secondary" onClick={reviews.reload}>Retry</button></p>}
+      {records.failed.length > 0 && <p className="today-notice" role="alert">Could not load {records.failed.join(', ')}. This page may be missing something. <button className="index-secondary" onClick={records.retry}>Retry</button></p>}
+      {seesMoney && awards.error && <p className="today-notice" role="alert">Contract values could not be loaded. Refresh to try again.</p>}
+      {dismissError && <p className="today-notice" role="alert">{dismissError}</p>}
+      {dismissed && <p className="today-notice" role="status">Notification dismissed. <button className="index-secondary" disabled={dismissBusy} onClick={() => void dismiss(dismissed, false)}>Undo</button></p>}
+
+      <section aria-labelledby="today-next">
+        <h2 id="today-next">Do these next</h2>
+        {!todos.length && !loading ? <p className="today-empty">Nothing needs you right now.</p> : (
+          <ul className="today-list">
+            {visible.map((todo, index) => {
+              const bid = bids.find(b => b.id === todo.bidId)
+              const review = todo.kind === 'review' ? reviews.items.find(r => r.bid_id === todo.bidId) : undefined
+              const style = index === 0 ? 'index-primary' : 'index-secondary'
+              return <li key={todo.key}>
+                <div className="today-what">
+                  <Link to={todo.to}>{todo.title}</Link>
+                  <p>{detail(todo)}</p>
+                  {todo.kind === 'follow-up' && <LastContact last={followUpSummary(bid!, feed.history.get(todo.bidId!) ?? [], followupDays).last} />}
                 </div>
-              )
+                <span className={todo.due ? 'today-when is-due' : 'today-when'}>{todo.when}</span>
+                <div className="today-action">
+                  {todo.kind === 'follow-up'
+                    ? <button className={style} aria-label={`Log follow-up for ${bid!.name}`} onClick={() => setContactBid(bid!)}>{todo.action}</button>
+                    : <Link className={style} aria-label={`${todo.action}: ${todo.title}`} to={todo.to}>{todo.action}</Link>}
+                  {review && <button className="today-dismiss" disabled={dismissBusy} aria-label={`Dismiss ${todo.title}`} title="Hide this for your account. A new review update will appear again." onClick={() => void dismiss(review, true)}>Dismiss</button>}
+                </div>
+              </li>
             })}
-          </div>
+          </ul>
         )}
+        {todos.length > FIRST_ROWS && <button className="index-secondary today-more" onClick={() => setShowAll(!showAll)}>{showAll ? 'Show fewer' : `Show ${todos.length - FIRST_ROWS} more`}</button>}
       </section>
 
-      {/* Active jobs (won work) */}
-      {jobs.length > 0 && (
-        <section className="zaid-job-index">
-          <div className="mb-2 flex items-baseline">
-            <SectionTitle>Jobs</SectionTitle>
-            {seesMoney && <div className="ml-3 flex flex-col text-sm">
-              <ContractSummary summary={summary} loading={contractLoading} error={contractError} />
-              {!contractLoading && !contractError && summary.unconfirmedCount > 0 &&
-                <Link className="text-xs underline underline-offset-2" to="/jobs?view=unconfirmed">{summary.unconfirmedCount} unconfirmed</Link>}
-            </div>}
-            <Link to="/jobs" className="ml-auto text-xs text-slate-500 underline hover:text-slate-900">
-              All jobs <UiIcon name="right" />
-            </Link>
-          </div>
-          <div className="overflow-hidden rounded-lg border-2 border-slate-800 bg-white">
-            {jobs.map((b, i) => (
-              <div
-                key={b.id}
-                className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 ${
-                  i > 0 ? 'border-t border-slate-200' : ''
-                }`}
-              >
-                <Link to={`/bids/${b.id}`} className="order-1 flex min-w-0 flex-1 basis-48 items-center gap-3 hover:underline">
-                  <span className="whitespace-nowrap font-mono text-xs text-slate-500">{b.job_number}</span>
-                  <span className="min-w-0 truncate text-sm font-medium">{b.name}</span>
-                  {gcLabel(b.id) && (
-                    <span className="hidden min-w-0 truncate text-xs text-slate-400 sm:block">{gcLabel(b.id)}</span>
-                  )}
-                </Link>
-                {seesMoney && (
-                  <span className="order-2 ml-auto text-sm font-semibold tabular-nums sm:order-3 sm:ml-0">
-                    {contractLoading ? 'Loading…' : jobValue(b) != null ? fmtMoney(jobValue(b)) : '—'}
-                    {isWorkingValue(b) && <small className="block font-normal">Estimate</small>}
-                    {valueNote(b) && <small className="block font-normal text-slate-500">{valueNote(b)}</small>}
-                  </span>
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+      {inReview.length > 0 && <section aria-labelledby="today-review">
+        <h2 id="today-review">Waiting on review</h2>
+        <ul className="today-list">{inReview.map(r => <li key={r.bid_id}>
+          <div className="today-what"><Link to={`/bids/${r.bid_id}/estimate`}>{r.bid!.name}</Link><p>{r.bid!.job_number}</p></div>
+          <span className="today-status">{reviewStageLabel[r.stage]}</span>
+        </li>)}</ul>
+      </section>}
 
-      
+      <section aria-labelledby="today-week">
+        <div className="today-section-head"><h2 id="today-week">In the shop and on site</h2><Link to="/schedule">Open calendar</Link></div>
+        <ol className="today-week">{agenda.map(({ day: date, entries }) => <li key={date} className={date === day ? 'is-today' : undefined}>
+          <h3>{parseDay(date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}{date === day && <span> (today)</span>}</h3>
+          {entries.length ? <>{entries.slice(0, 5).map(e => <Link key={e.key} to={e.to}>{e.text}</Link>)}{entries.length > 5 && <Link to="/schedule">{entries.length - 5} more</Link>}</> : <p>Nothing scheduled</p>}
+        </li>)}</ol>
+      </section>
 
-      </div>
-      <div className="construction-overview-column">
-      {/* Sent — waiting on an answer */}
-      {sentList.length > 0 && (
-        <section className="zaid-followups">
-          <div className="follow-up-title"><SectionTitle>Sent — follow up</SectionTitle>
-            {sentList.length > 8 && <Link to="/bids?status=sent">All {sentList.length} sent bids <UiIcon name="right" /></Link>}
-          </div>
-          {feed.error && <HistoryError retry={feed.retry} />}
-          <div className="overflow-hidden rounded-lg border-2 border-slate-800 bg-white">
-            {sentList.slice(0, 8).map((b, i) => {
-              const { next, last } = followUpSummary(b, feed.history.get(b.id) ?? [], followupDays)
-              return (
-                <div
-                  key={b.id}
-                  className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 ${
-                    i > 0 ? 'border-t border-slate-200' : ''
-                  }`}
-                >
-                  <Link to={`/bids/${b.id}`} className="order-1 flex min-w-0 flex-1 basis-48 items-center gap-3 hover:underline">
-                    <span className="whitespace-nowrap font-mono text-xs text-slate-500">{b.job_number}</span>
-                    <span className="min-w-0 truncate text-sm font-medium">{b.name}</span>
-                    {gcLabel(b.id) && (
-                      <span className="hidden min-w-0 truncate text-xs text-slate-400 sm:block">{gcLabel(b.id)}</span>
-                    )}
-                  </Link>
-                  {seesMoney && b.bid_value != null && (
-                    <span className="order-2 ml-auto text-xs tabular-nums text-slate-500 sm:order-3 sm:ml-0">
-                      {fmtMoney(b.bid_value)}
-                    </span>
-                  )}
-                  {!feed.error && !feed.loading && <>
-                    <LastContact last={last} />
-                    <div className="dashboard-reminder">
-                      <Reminder next={next} />
-                      {canEdit && <button type="button" className="index-secondary" aria-label={'Log follow-up for ' + b.name} onClick={() => setContactBid(b)}>Log follow-up</button>}
-                    </div>
-                  </>}
-                </div>
-              )
-            })}
-          </div>
-        </section>
-      )}
+      <nav className="today-totals" aria-label="Totals">
+        <Link to="/bids">{toPrice} to price</Link>
+        <Link to="/bids?status=sent">{sent.length} waiting on customers</Link>
+        <Link to="/jobs">{jobs.length} active {jobs.length === 1 ? 'job' : 'jobs'}</Link>
+        {seesMoney && <span><ContractSummary summary={summary} loading={awards.loading} error={awards.error} /></span>}
+        {won + lost > 0 && <span>{Math.round(won / (won + lost) * 100)}% win rate ({won} won, <Link to="/bids?status=lost">{lost} lost</Link>)</span>}
+      </nav>
 
-      {contactBid && <FollowUpDialog mode="log" bid={contactBid}
-        next={followUpSummary(contactBid, feed.history.get(contactBid.id) ?? [], followupDays).next}
+      {contactBid && <FollowUpDialog mode="log" bid={contactBid} next={contactNext}
         onClose={() => setContactBid(null)}
         onSaved={({ entry }) => { feed.add(entry); setContactBid(null) }} />}
-
-      {/* Win rate */}
-      <section className="zaid-track-record">
-        <SectionTitle>Track record</SectionTitle>
-        <div className="grid grid-cols-3 gap-2">
-          <Stat label="Won" value={String(won)} to="/jobs" />
-          <Stat label="Lost" value={String(lost)} to="/bids?status=lost" />
-          <Stat label="Win rate" value={winRate === null ? '—' : `${winRate}%`} />
-        </div>
-      </section>
-      </div>
-      </div>
-      {showNew && (
-        <NewBidForm
-          customers={customers}
-          existingNumbers={bids.map((b) => b.job_number)}
-          onClose={() => setShowNew(false)}
-          onCreated={(newId) => navigate(`/bids/${newId}`)}
-        />
-      )}
+      {showNew && <NewBidForm customers={customers} existingNumbers={bids.map(b => b.job_number)}
+        onClose={() => setShowNew(false)} onCreated={newId => navigate(`/bids/${newId}`)} />}
     </div>
-  )
-}
-
-function SectionTitle({ children }: { children: React.ReactNode }) {
-  return (
-    <h2 className="mb-2 font-mono text-[11px] uppercase tracking-widest text-slate-500">
-      {children}
-    </h2>
-  )
-}
-
-function Stat({ label, value, to }: { label: string; value: string; to?: string }) {
-  const inner = (
-    <>
-      <div className="font-mono text-[11px] uppercase tracking-widest text-slate-500">{label}</div>
-      <div className="mt-1 text-2xl font-semibold tabular-nums">{value}</div>
-    </>
-  )
-  const cls =
-    'flex-1 rounded-lg border-2 border-slate-800 bg-white p-3 shadow-[3px_3px_0_0_rgba(15,23,42,0.12)]'
-  if (to) {
-    return (
-      <Link to={to} className={`${cls} hover:-translate-y-0.5 transition-transform`}>
-        {inner}
-      </Link>
-    )
-  }
-  return <div className={cls}>{inner}</div>
-}
-
-function EmptyNote({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="rounded-lg border-2 border-dashed border-slate-300 bg-white p-4 text-sm text-slate-500">
-      {children}
-    </p>
-  )
-}
-
-function ErrorNote({ message }: { message: string }) {
-  return (
-    <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-      Couldn't load data: {message}
-      <br />
-      <span className="text-xs">
-        If this says a table doesn't exist, the database setup step hasn't run yet.
-      </span>
-    </p>
   )
 }

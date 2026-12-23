@@ -1,0 +1,150 @@
+import { needsAdminReview, reviewBelongsTo, canReviewEstimate, type ReviewQueueItem, type ReviewStage } from './bidReview'
+import { followUpSummary, type FollowUp } from './proposalFollowUps'
+import { eventOnDay, EVENT_KINDS, type CalendarEvent } from './calendar'
+import { completionDate, isWorkday, parseDay, toDay, type JobTask } from './schedule'
+import { profileName } from './profileName'
+import type { Bid } from './types'
+
+export interface OpenRequest { id: string; bid_id: string | null; title: string; quantity: number; unit: string; created_at: string }
+export type TodoKind = 'review' | 'returned' | 'send' | 'follow-up' | 'price' | 'order' | 'award'
+export interface Todo {
+  key: string
+  kind: TodoKind
+  title: string
+  /** what the button says */
+  action: string
+  to: string
+  when: string
+  /** due today or earlier */
+  due: boolean
+  /** sort position, milliseconds; Infinity = no date */
+  at: number
+  bidId: string | null
+  detail?: string
+}
+
+const dayNumber = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000
+export const daysUntil = (date: Date, today: Date) => dayNumber(date) - dayNumber(today)
+
+/** "2 days late", "Today", "Mon, 2:00 PM", "Jan 5" */
+export function whenLabel(date: Date, today: Date, withTime = false): string {
+  const days = daysUntil(date, today)
+  if (days < 0) return `${-days} ${days === -1 ? 'day' : 'days'} late`
+  const time = withTime ? `, ${date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}` : ''
+  if (days === 0) return `Today${time}`
+  if (days < 7) return date.toLocaleDateString(undefined, { weekday: 'short' }) + time
+  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+}
+
+const shortDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+
+export interface TodoInput {
+  today: Date
+  userId?: string
+  role: { isAdmin: boolean; canEdit: boolean; canManageBids: boolean; canSchedule: boolean }
+  bids: Bid[]
+  archived: ReadonlySet<string>
+  /** bid id → assigned estimator, where one is recorded */
+  estimators: ReadonlyMap<string, string | null>
+  reviews: ReviewQueueItem[]
+  /** every bid's review stage, including reviews this admin dismissed */
+  stages: ReadonlyMap<string, ReviewStage>
+  history: Map<string, FollowUp[]>
+  followupDays: number
+  requests: OpenRequest[]
+  /** active jobs with no recorded contract */
+  unconfirmed: Bid[]
+}
+
+/** Everything waiting on this person, the most overdue first. */
+export function buildTodos(input: TodoInput): Todo[] {
+  const { today, role, userId, stages } = input
+  const todos: Todo[] = []
+  const open = input.bids.filter(b => !input.archived.has(b.id))
+
+  if (role.canEdit) for (const review of input.reviews) {
+    if (!review.bid || !canReviewEstimate(review.bid)) continue
+    const base = { bidId: review.bid_id, at: Date.parse(review.submitted_at), due: true, detail: review.note ?? undefined }
+    if (role.isAdmin && needsAdminReview(review)) {
+      const sign = review.stage === 'approved'
+      const returned = review.stage === 'changes_requested'
+      todos.push({ ...base, key: `review-${review.bid_id}`, kind: 'review',
+        title: `${sign ? 'Sign the proposal for' : 'Review the estimate for'} ${review.bid.name}`,
+        action: sign ? 'Open proposal' : 'Review estimate',
+        to: `/bids/${review.bid_id}/${sign ? 'proposal' : review.revision_id ? `revisions/${review.revision_id}` : 'estimate'}`,
+        detail: [review.submitter && `submitted by ${profileName(review.submitter)}`, returned && review.note].filter(Boolean).join(', '), when: `Since ${shortDay(review.submitted_at)}` })
+    } else if (review.stage === 'changes_requested' && review.reviewed_by !== null && reviewBelongsTo(review, userId)) {
+      todos.push({ ...base, key: `returned-${review.bid_id}`, kind: 'returned', title: `Make the requested changes to ${review.bid.name}`,
+        action: 'Open estimate', to: `/bids/${review.bid_id}/estimate`,
+        at: Date.parse(review.reviewed_at ?? review.submitted_at), when: `Since ${shortDay(review.reviewed_at ?? review.submitted_at)}` })
+    }
+  }
+  const listed = new Set(todos.map(t => t.bidId))
+
+  if (role.canManageBids) for (const bid of open) {
+    if (bid.status === 'sent') {
+      const { next } = followUpSummary(bid, input.history.get(bid.id) ?? [], input.followupDays)
+      if (next && daysUntil(next, today) <= 0) todos.push({ key: `follow-${bid.id}`, kind: 'follow-up', title: `Follow up on ${bid.name}`,
+        action: 'Log follow-up', to: `/bids/${bid.id}#follow-ups`, when: whenLabel(next, today), due: true, at: next.getTime(), bidId: bid.id })
+      continue
+    }
+    if ((bid.status !== 'received' && bid.status !== 'working') || listed.has(bid.id)) continue
+    const due = bid.due_at ? new Date(bid.due_at) : null
+    const timing = { when: due ? whenLabel(due, today, true) : 'No due date', due: !!due && daysUntil(due, today) <= 0, at: due?.getTime() ?? Infinity, bidId: bid.id }
+    const stage = stages.get(bid.id)
+    if (stage === 'signed' && role.canEdit) {
+      todos.push({ ...timing, key: `send-${bid.id}`, kind: 'send', title: `Send the proposal for ${bid.name}`, action: 'Open proposal', to: `/bids/${bid.id}/proposal` })
+    }
+    // Already with the reviewer
+    if (stage === 'signed' || stage === 'ready' || stage === 'approved') continue
+    // An estimator's list holds their own bids and the ones nobody has picked up.
+    const estimator = input.estimators.get(bid.id) ?? null
+    if (role.canEdit && !role.isAdmin && estimator && estimator !== userId) continue
+    todos.push({ ...timing, key: `price-${bid.id}`, kind: 'price', title: `${!role.canEdit ? 'Bid due for' : bid.status === 'received' ? 'Start pricing' : 'Finish pricing'} ${bid.name}`,
+      action: role.canEdit ? 'Open estimate' : 'Open bid', to: `/bids/${bid.id}${role.canEdit ? '/estimate' : ''}` })
+  }
+
+  if (role.canSchedule) {
+    const groups = new Map<string | null, OpenRequest[]>()
+    for (const request of input.requests) groups.set(request.bid_id, [...groups.get(request.bid_id) ?? [], request])
+    for (const [bidId, items] of groups) {
+      const name = bidId ? input.bids.find(b => b.id === bidId)?.name ?? 'a job' : 'the shop'
+      const oldest = items.reduce((min, i) => i.created_at < min ? i.created_at : min, items[0].created_at)
+      todos.push({ key: `order-${bidId ?? 'shop'}`, kind: 'order', title: `Order materials for ${name}`,
+        detail: items.slice(0, 2).map(i => `${i.title} (${i.quantity} ${i.unit})`).join(', ') + (items.length > 2 ? `, and ${items.length - 2} more` : ''),
+        action: 'Open orders', to: `/material-orders?job=${bidId ?? 'shop'}`, when: `Since ${shortDay(oldest)}`, due: true, at: Date.parse(oldest), bidId })
+    }
+  }
+
+  if (role.canEdit) for (const job of input.unconfirmed) {
+    todos.push({ key: `award-${job.id}`, kind: 'award', title: `Record the contract for ${job.name}`, action: 'Record contract',
+      to: `/bids/${job.id}#awarded-contract`, when: 'No due date', due: false, at: Infinity, bidId: job.id })
+  }
+
+  return todos.sort((a, b) => Number(b.due) - Number(a.due) || (a.at === b.at ? a.title.localeCompare(b.title) : a.at - b.at))
+}
+
+export interface AgendaDay { day: string; entries: { key: string; text: string; to: string }[] }
+
+/** The next seven days of shop tasks and calendar dates. Quiet days off are left out. */
+export function buildAgenda(today: Date, tasks: JobTask[], events: CalendarEvent[], jobs: ReadonlyMap<string, string>, holidays: Set<string>): AgendaDay[] {
+  const spans = tasks.filter(t => !t.done && t.start_date && jobs.has(t.bid_id)).map(t => ({
+    task: t, end: toDay(completionDate(parseDay(t.start_date!), Number(t.business_days), holidays)),
+  }))
+  const days: AgendaDay[] = []
+  for (let i = 0; i < 7; i++) {
+    const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i)
+    const day = toDay(date)
+    const working = isWorkday(date, holidays)
+    const entries = [
+      ...(working ? spans.filter(s => s.task.start_date! <= day && s.end >= day).map(({ task }) => ({
+        key: task.id, text: `${jobs.get(task.bid_id)}: ${task.name}`, to: `/bids/${task.bid_id}/schedule` })) : []),
+      ...events.filter(e => eventOnDay(e, day)).map(e => {
+        const job = e.bid_id ? jobs.get(e.bid_id) : undefined
+        return { key: e.id, text: job ? `${job}: ${e.kind === 'custom' ? e.title : EVENT_KINDS[e.kind]}` : e.title, to: '/schedule' }
+      }),
+    ]
+    if (working || entries.length || i === 0) days.push({ day, entries })
+  }
+  return days
+}
