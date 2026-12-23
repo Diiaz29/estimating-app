@@ -2,6 +2,7 @@ import UiIcon from '../components/UiIcon'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { readRevisions } from '../lib/protectedCosts'
 import { useAuth } from '../lib/auth'
 import { fmtDueDate, fmtMoney } from '../lib/format'
 import BidReviewPanel from '../components/BidReviewPanel'
@@ -74,12 +75,12 @@ export default function RevisionView() {
   }
 
   useEffect(() => {
-    supabase!
-      .from('revisions')
+    void readRevisions(table => supabase!
+      .from(table)
       .select('*')
       .eq('id', revId!)
       .eq('bid_id', id!)
-      .single()
+      .single())
       .then(({ data, error }) => {
         if (error) setError(error.message)
         else setRev(data as RevisionRow)

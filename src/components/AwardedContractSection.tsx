@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { readRevisions } from '../lib/protectedCosts'
 import { useAuth } from '../lib/auth'
 import { awardedTotal, cents, proposalOptions, contractBeforeChange, type AcceptedOption, type AwardRevision, type BidAward } from '../lib/awardedContract'
 import { loadApprovedChanges } from '../lib/loadApprovedChanges'
@@ -42,7 +43,7 @@ export default function AwardedContractSection({ bidId, blocked, conversion }: {
     void loadApprovedChanges(bidId).then(rows => { if (!canceled) setApprovedChanges(rows) }).catch(() => {})
     void Promise.all([
       loadBidAward(bidId),
-      supabase!.from('revisions').select('id, rev_number, contract_amount, snapshot').eq('bid_id', bidId).not('rev_number', 'is', null).order('rev_number', { ascending: false }),
+      readRevisions(table => supabase!.from(table).select('id, rev_number, contract_amount, snapshot').eq('bid_id', bidId).not('rev_number', 'is', null).order('rev_number', { ascending: false })),
     ]).then(([existing, result]) => {
       if (canceled) return
       if (result.error) throw new Error(result.error.message)

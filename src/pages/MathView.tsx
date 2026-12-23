@@ -11,6 +11,7 @@ import { buildContext, crewHeads, priceBid, priceLine } from '../lib/pricing'
 import { useAuth } from '../lib/auth'
 import { useProjectRevenue } from '../lib/useProjectRevenue'
 import { revenueProfit } from '../lib/projectRevenue'
+import { loadChangeOrderCosts } from '../lib/protectedCosts'
 import { fmtCost, fmtMoney } from '../lib/format'
 
 /** Temporary "show your work" page — every number comes straight from the
@@ -44,7 +45,7 @@ export default function MathView() {
         supabase!.from('settings').select('*'),
       ])
       if (bidRes.error) return setError(bidRes.error.message)
-      setBid(bidRes.data as Bid)
+      setBid(await loadChangeOrderCosts(bidRes.data as Bid))
       const areaRows = (areaRes.data ?? []) as Area[]
       setAreas(areaRows)
       if (areaRows.length > 0) {
@@ -63,7 +64,7 @@ export default function MathView() {
       setBidFinishes((bfRes.data ?? []) as BidFinish[])
       setOverrides((ovrRes.data ?? []) as BidMaterialOverride[])
       setSettings((setRes.data ?? []) as Setting[])
-    })()
+    })().catch(e => setError(e instanceof Error ? e.message : String(e)))
   }, [id])
 
   const ctx = useMemo(() => {

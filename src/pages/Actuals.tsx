@@ -11,6 +11,7 @@ import type {
 import { buildContext, priceBid } from '../lib/pricing'
 import { useProjectRevenue } from '../lib/useProjectRevenue'
 import { revenueProfit } from '../lib/projectRevenue'
+import { loadChangeOrderCosts } from '../lib/protectedCosts'
 import { fmtMoney } from '../lib/format'
 import { toDay } from '../lib/schedule'
 import { actualsLaborCosts } from '../lib/actuals'
@@ -118,7 +119,9 @@ export default function Actuals() {
           ])
         requireLoaded({ Project: bidRes, Areas: areaRes, Assemblies: asmRes, Recipes: bomRes, Materials: matRes, Finishes: bfRes, Overrides: ovrRes, Settings: setRes, 'Actual hours': actRes, Receipts: recRes })
         if (cancelled) return
-        setBid(bidRes.data as Bid)
+        const loadedBid = await loadChangeOrderCosts(bidRes.data as Bid)
+        if (cancelled) return
+        setBid(loadedBid)
         const areaRows = (areaRes.data ?? []) as Area[]
         setAreas(areaRows)
         if (areaRows.length > 0) {

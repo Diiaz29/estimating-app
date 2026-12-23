@@ -11,6 +11,7 @@ import type {
 import { buildContext, priceBid, priceChangeOrder } from '../lib/pricing'
 import { useProjectRevenue } from '../lib/useProjectRevenue'
 import { revenueProfit } from '../lib/projectRevenue'
+import { loadChangeOrderCosts } from '../lib/protectedCosts'
 import { cents } from '../lib/awardedContract'
 import { fmtMoney } from '../lib/format'
 import { costRateBreakdown, jobLaborCostRows } from '../lib/costAllocation'
@@ -55,7 +56,9 @@ export default function Budget() {
       if (!current) return
       for (const result of [bidRes, areaRes, asmRes, bomRes, matRes, bfRes, ovrRes, setRes, coRes]) if (result.error) throw new Error(result.error.message)
       setChangeOrders((coRes.data ?? []) as ChangeOrder[])
-      setBid(bidRes.data as Bid)
+      const loadedBid = await loadChangeOrderCosts(bidRes.data as Bid)
+      if (!current) return
+      setBid(loadedBid)
       const areaRows = (areaRes.data ?? []) as Area[]
       setAreas(areaRows)
       if (areaRows.length > 0) {

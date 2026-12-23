@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from './supabase'
+import { readRevisions } from './protectedCosts'
 import { jobContractValues } from './jobContractValues'
 import type { BidAward } from './awardedContract'
 import type { Bid, ChangeOrder, Revision } from './types'
@@ -38,7 +39,7 @@ export function useWonJobContracts(bids: Bid[] | null, enabled: boolean, reload 
     void Promise.all([
       readPages<AwardRow>((a,b) => supabase!.from('bid_awards').select('bid_id, contract_amount, revision_number').order('bid_id').range(a,b)),
       readPages<ChangeRow>((a,b) => supabase!.from('change_orders').select('bid_id, id, status, amount').eq('status', 'approved').order('id').range(a,b)),
-      readPages<RevisionRow>((a,b) => supabase!.from('revisions').select(includeMargins ? 'id, bid_id, rev_number, contract_amount, margin_pct' : 'id, bid_id, rev_number, contract_amount').not('rev_number','is',null).order('rev_number').order('id').range(a,b)),
+      readPages<RevisionRow>((a,b) => readRevisions(table => supabase!.from(table).select(includeMargins ? 'id, bid_id, rev_number, contract_amount, margin_pct' : 'id, bid_id, rev_number, contract_amount').not('rev_number','is',null).order('rev_number').order('id').range(a,b))),
     ]).then(([awardRows, coRows, revRows]) => {
       if (!current) return
       setAwards(awardRows); setChanges(coRows); setRevisions(revRows)
