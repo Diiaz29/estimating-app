@@ -77,10 +77,10 @@ export default function PlansSection({ bidId, kind = 'plan' }: { bidId: string; 
   }
 
   return (
-    <section>
+    <section className={isDocs ? 'award-documents' : undefined}>
       <div className="mb-2 flex items-center">
         <h2 className="font-mono text-[11px] uppercase tracking-widest text-slate-500">
-          {isDocs ? 'Signed & contract documents' : 'Plans & documents'}
+          {isDocs ? 'Signed paperwork' : 'Plans & documents'}
         </h2>
         {!isDocs && plans.length > 0 && (
           <Link
@@ -132,7 +132,7 @@ export default function PlansSection({ bidId, kind = 'plan' }: { bidId: string; 
         {error && <p className="mb-2 text-sm text-red-600">{error}</p>}
 
         {plans.length === 0 ? (
-          <p className="text-sm text-slate-400">{isDocs ? 'Nothing signed yet.' : 'No plans yet.'}</p>
+          <p className="text-sm text-slate-400">{isDocs ? 'No signed proposal or contract yet.' : 'No plans yet.'}</p>
         ) : (
           <div className="divide-y divide-slate-100">
             {plans.map((p) => (

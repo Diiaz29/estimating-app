@@ -322,7 +322,7 @@ export default function BidDetail() {
         </div>
       </Modal>}
 
-      {bid.status === 'won' && winner === null && <div className="space-y-4">
+      {bid.status === 'won' && winner === null && <div className="award-card">
         <AwardedContractSection key={bid.id} bidId={bid.id} blocked={dirty || busy} />
         <PlansSection bidId={bid.id} kind="document" />
       </div>}
