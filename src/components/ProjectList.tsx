@@ -141,6 +141,5 @@ function DueDate({ bid }: { bid: Bid }) {
 function Step({ step, bid }: { step: NextStep | null | undefined; bid: Bid }) {
   if (bid.completed_at) return <span className="is-muted">Completed {fmtFollowUp(new Date(bid.completed_at))}</span>
   if (!step) return <span className="is-muted">{bid.status === 'lost' ? bid.lost_reason || 'Lost' : '—'}</span>
-  const elsewhere = step.to && step.to !== '/jobs'
-  return <>{elsewhere ? <Link to={step.to!}>{step.text}</Link> : step.text}{step.when && <small className={step.due ? 'is-due' : undefined}>{step.when}</small>}</>
+  return <>{step.to ? <Link to={step.to}>{step.text}</Link> : step.text}{step.when && <small className={step.due ? 'is-due' : undefined}>{step.when}</small>}</>
 }

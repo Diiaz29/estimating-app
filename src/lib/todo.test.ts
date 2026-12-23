@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ReviewQueueItem, ReviewStage } from './bidReview'
-import type { JobTask } from './schedule'
+import type { CalendarEvent } from './calendar'
 import { buildAgenda, buildTodos, whenLabel, type TodoInput } from './todo'
 import type { Bid } from './types'
 
@@ -72,15 +72,13 @@ describe('today list', () => {
 })
 
 describe('week ahead', () => {
-  const task = (fields: Partial<JobTask>) => ({ id: 't', bid_id: 'j', name: 'Build', start_date: '2026-12-22', business_days: 3, done: false, sort_order: 0, ...fields })
   const jobs = new Map([['j', 'Library']])
-  it('spans working days, skips holidays and hides quiet weekends', () => {
-    const days = buildAgenda(today, [task({})], [], jobs, new Set(['2026-12-25']))
-    expect(days.map(d => [d.day, d.entries.length])).toEqual([['2026-12-23', 1], ['2026-12-24', 1], ['2026-12-28', 1], ['2026-12-29', 0]])
+  const event = (fields: Partial<CalendarEvent> = {}): CalendarEvent => ({ id: 'e', bid_id: 'j', kind: 'install', title: 'Install', event_date: '2026-12-26', end_date: '2026-12-26', event_time: null, notes: '', ...fields })
+  it('skips holidays and quiet weekends', () => {
+    expect(buildAgenda(today, [], jobs, new Set(['2026-12-25'])).map(d => d.day)).toEqual(['2026-12-23', '2026-12-24', '2026-12-28', '2026-12-29'])
   })
-  it('ignores finished tasks and jobs, and keeps weekend events', () => {
-    const event = { id: 'e', bid_id: 'j', kind: 'install' as const, title: 'Install', event_date: '2026-12-26', end_date: '2026-12-26', event_time: null, notes: '' }
-    const days = buildAgenda(today, [task({ done: true }), task({ bid_id: 'closed' })], [event], jobs, new Set())
-    expect(days.flatMap(d => d.entries.map(e => [d.day, e.text]))).toEqual([['2026-12-26', 'Library: Install']])
+  it('keeps weekend dates and names the job', () => {
+    const days = buildAgenda(today, [event(), event({ id: 'm', bid_id: null, kind: 'custom', title: 'Shop meeting', event_date: '2026-12-28', end_date: '2026-12-29' })], jobs, new Set())
+    expect(days.flatMap(d => d.entries.map(e => [d.day, e.text]))).toEqual([['2026-12-26', 'Library: Install'], ['2026-12-28', 'Shop meeting'], ['2026-12-29', 'Shop meeting']])
   })
 })

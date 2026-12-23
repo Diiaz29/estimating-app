@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useAuth } from './auth'
 import { REVIEW_QUEUE_FIELDS, type ReviewQueueItem } from './bidReview'
-import { projectNextStep, projectStage, type NextStep } from './projectProgress'
+import { projectNextStep, projectStage, type JobDate, type NextStep } from './projectProgress'
 import { loadHistory } from './useProposalFollowUps'
 import type { FollowUp } from './proposalFollowUps'
 import { supabase } from './supabase'
 import type { OpenRequest } from './todo'
-import type { JobTask } from './schedule'
+import { toDay } from './schedule'
 import type { Bid } from './types'
 
 export interface ProjectSummary {
@@ -54,20 +54,20 @@ export function useProjectSummary(id: string | undefined) {
         if (review === undefined) return show({ ...header, next: undefined })
         try {
           const won = bid.status === 'won'
-          const [archive, estimator, history, setting, requests, tasks, award] = await Promise.all([
+          const [archive, estimator, history, setting, requests, dates, award] = await Promise.all([
             won ? nothing(null) : read<object | null>(supabase!.from('bid_archives').select('bid_id').eq('bid_id', id!).maybeSingle()),
             canEdit ? read<{ estimator_id: string | null } | null>(supabase!.from('bid_estimator_assignments').select('estimator_id').eq('bid_id', id!).maybeSingle()) : nothing(null),
             bid.status === 'sent' ? loadHistory([id!]) : nothing(new Map<string, FollowUp[]>()),
             read<{ value: number }[]>(supabase!.from('settings').select('value').eq('key', 'followup_days')),
             won && canSchedule ? read<OpenRequest[]>(supabase!.from('material_requests').select('id,bid_id,title,quantity,unit,created_at').eq('bid_id', id!).eq('status', 'requested').order('created_at')) : nothing([]),
-            won ? read<Pick<JobTask, 'name' | 'start_date' | 'done'>[]>(supabase!.from('job_tasks').select('name,start_date,done').eq('bid_id', id!).order('sort_order')) : nothing([]),
+            won ? read<JobDate[]>(supabase!.from('calendar_events').select('kind,event_date,end_date').eq('bid_id', id!).is('deleted_at', null).gte('end_date', toDay(new Date()))) : nothing([]),
             won && canEdit ? read<object | null>(supabase!.from('bid_awards').select('bid_id').eq('bid_id', id!).maybeSingle()) : nothing({}),
           ])
           show({ ...header, next: projectNextStep({
             today: new Date(), userId, role: { isAdmin, canEdit, canManageBids, canSchedule }, bid, archived: !!archive,
             estimators: new Map([[id!, estimator?.estimator_id ?? null]]), reviews: review ? [review] : [],
             stages: new Map(review ? [[id!, review.stage]] : []), history, followupDays: Number(setting[0]?.value ?? 7),
-            requests, tasks, awardMissing: !award,
+            requests, dates, awardMissing: !award,
           }) })
         } catch { show({ ...header, next: undefined }) }
       } catch { show(null) }

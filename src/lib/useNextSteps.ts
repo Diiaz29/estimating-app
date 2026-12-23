@@ -1,36 +1,27 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from './auth'
 import { REVIEW_QUEUE_FIELDS, type ReviewQueueItem } from './bidReview'
-import { projectNextStep, type NextStep } from './projectProgress'
+import { projectNextStep, type JobDate, type NextStep } from './projectProgress'
 import { followUpSummary, type FollowUp } from './proposalFollowUps'
 import { readAll } from './readAll'
-import type { JobTask } from './schedule'
+import { toDay } from './schedule'
 import { supabase } from './supabase'
 import type { OpenRequest } from './todo'
 import type { Bid } from './types'
 import { loadHistory } from './useProposalFollowUps'
 
-type Task = Pick<JobTask, 'name' | 'start_date' | 'done'> & { bid_id: string }
-
-async function loadTasks(ids: string[]) {
-  const batches: string[][] = []
-  for (let i = 0; i < ids.length; i += 60) batches.push(ids.slice(i, i + 60))
-  return (await Promise.all(batches.map(batch => readAll<Task>((a, b) =>
-    supabase!.from('job_tasks').select('bid_id,name,start_date,done').in('bid_id', batch).order('sort_order').order('id').range(a, b))))).flat()
-}
-
 async function loadRecords(bids: Bid[], canEdit: boolean, canSchedule: boolean) {
   const active = bids.filter(b => b.status === 'won' && !b.completed_at).map(b => b.id)
   const pricing = canEdit && bids.some(b => b.status === 'received' || b.status === 'working')
-  const [reviews, estimators, history, requests, tasks, awards] = await Promise.all([
+  const [reviews, estimators, history, requests, dates, awards] = await Promise.all([
     pricing ? readAll<ReviewQueueItem>((a, b) => supabase!.from('bid_reviews').select(REVIEW_QUEUE_FIELDS).order('bid_id').range(a, b)) : [],
     pricing ? readAll<{ bid_id: string; estimator_id: string | null }>((a, b) => supabase!.from('bid_estimator_assignments').select('bid_id,estimator_id').order('bid_id').range(a, b)) : [],
     loadHistory(bids.filter(b => b.status === 'sent').map(b => b.id)),
     active.length && canSchedule ? readAll<OpenRequest>((a, b) => supabase!.from('material_requests').select('id,bid_id,title,quantity,unit,created_at').eq('status', 'requested').order('created_at').order('id').range(a, b)) : [],
-    loadTasks(active),
+    active.length ? readAll<JobDate & { bid_id: string | null }>((a, b) => supabase!.from('calendar_events').select('bid_id,kind,event_date,end_date').is('deleted_at', null).neq('kind', 'custom').gte('end_date', toDay(new Date())).order('event_date').order('id').range(a, b)) : [],
     active.length && canEdit ? readAll<{ bid_id: string }>((a, b) => supabase!.from('bid_awards').select('bid_id').order('bid_id').range(a, b)) : [],
   ])
-  return { reviews, estimators, history, requests, tasks, awards }
+  return { reviews, estimators, history, requests, dates, awards }
 }
 
 /** The next step for every project on a list, by the same rules as the project
@@ -56,7 +47,7 @@ export function useNextSteps(bids: Bid[] | null, archived: ReadonlySet<string>, 
     const steps = new Map<string, NextStep | null>()
     const lastContact = new Map<string, FollowUp>()
     if (!bids || !records) return { steps, lastContact }
-    const { reviews, history, requests, tasks, awards } = records
+    const { reviews, history, requests, dates, awards } = records
     const awarded = new Set(awards.map(a => a.bid_id))
     const estimators = new Map(records.estimators.map(e => [e.bid_id, e.estimator_id]))
     const today = new Date()
@@ -65,7 +56,7 @@ export function useNextSteps(bids: Bid[] | null, archived: ReadonlySet<string>, 
       steps.set(bid.id, projectNextStep({
         today, userId, role: { isAdmin, canEdit, canManageBids, canSchedule }, bid, archived: archived.has(bid.id), estimators,
         reviews: review, stages: new Map(review.map(r => [r.bid_id, r.stage])), history, followupDays,
-        requests: requests.filter(r => r.bid_id === bid.id), tasks: tasks.filter(t => t.bid_id === bid.id), awardMissing: canEdit && !awarded.has(bid.id),
+        requests: requests.filter(r => r.bid_id === bid.id), dates: dates.filter(d => d.bid_id === bid.id), awardMissing: canEdit && !awarded.has(bid.id),
       }))
       const { last } = followUpSummary(bid, history.get(bid.id) ?? [], followupDays)
       if (last) lastContact.set(bid.id, last)
