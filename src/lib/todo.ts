@@ -1,7 +1,7 @@
 import { needsAdminReview, reviewBelongsTo, canReviewEstimate, type ReviewQueueItem, type ReviewStage } from './bidReview'
 import { followUpSummary, type FollowUp } from './proposalFollowUps'
 import { eventOnDay, EVENT_KINDS, type CalendarEvent } from './calendar'
-import { completionDate, isWorkday, parseDay, toDay, type JobTask } from './schedule'
+import { isWorkday, toDay } from './schedule'
 import { profileName } from './profileName'
 import type { Bid } from './types'
 
@@ -126,24 +126,17 @@ export function buildTodos(input: TodoInput): Todo[] {
 
 export interface AgendaDay { day: string; entries: { key: string; text: string; to: string }[] }
 
-/** The next seven days of shop tasks and calendar dates. Quiet days off are left out. */
-export function buildAgenda(today: Date, tasks: JobTask[], events: CalendarEvent[], jobs: ReadonlyMap<string, string>, holidays: Set<string>): AgendaDay[] {
-  const spans = tasks.filter(t => !t.done && t.start_date && jobs.has(t.bid_id)).map(t => ({
-    task: t, end: toDay(completionDate(parseDay(t.start_date!), Number(t.business_days), holidays)),
-  }))
+/** The next seven days on the shared calendar. Quiet days off are left out. */
+export function buildAgenda(today: Date, events: CalendarEvent[], jobs: ReadonlyMap<string, string>, holidays: Set<string>): AgendaDay[] {
   const days: AgendaDay[] = []
   for (let i = 0; i < 7; i++) {
     const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i)
     const day = toDay(date)
     const working = isWorkday(date, holidays)
-    const entries = [
-      ...(working ? spans.filter(s => s.task.start_date! <= day && s.end >= day).map(({ task }) => ({
-        key: task.id, text: `${jobs.get(task.bid_id)}: ${task.name}`, to: `/bids/${task.bid_id}/schedule` })) : []),
-      ...events.filter(e => eventOnDay(e, day)).map(e => {
-        const job = e.bid_id ? jobs.get(e.bid_id) : undefined
-        return { key: e.id, text: job ? `${job}: ${e.kind === 'custom' ? e.title : EVENT_KINDS[e.kind]}` : e.title, to: '/schedule' }
-      }),
-    ]
+    const entries = events.filter(e => eventOnDay(e, day)).map(e => {
+      const job = e.bid_id ? jobs.get(e.bid_id) : undefined
+      return { key: e.id, text: job ? `${job}: ${e.kind === 'custom' ? e.title : EVENT_KINDS[e.kind]}` : e.title, to: '/schedule' }
+    })
     if (working || entries.length || i === 0) days.push({ day, entries })
   }
   return days

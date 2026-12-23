@@ -101,7 +101,7 @@ export default function Dashboard() {
   const inReview = canEdit && !isAdmin
     ? reviews.items.filter(r => r.bid && canReviewEstimate(r.bid) && reviewBelongsTo(r, userId) && (r.stage === 'ready' || r.stage === 'approved')) : []
 
-  const agenda = buildAgenda(today, records.tasks, records.events, new Map(jobs.map(j => [j.id, j.name])), records.holidays)
+  const agenda = buildAgenda(today, records.events, new Map(jobs.map(j => [j.id, j.name])), records.holidays)
   const summary = jobSummary(jobs, awards.contracts, awards.valueFor)
   const won = bids.filter(b => b.status === 'won').length
   const lost = bids.filter(b => b.status === 'lost').length
@@ -184,7 +184,7 @@ export default function Dashboard() {
       </section>}
 
       <section aria-labelledby="today-week">
-        <div className="today-section-head"><h2 id="today-week">In the shop and on site</h2><Link to="/schedule">Open calendar</Link></div>
+        <div className="today-section-head"><h2 id="today-week">This week on the calendar</h2><Link to="/schedule">Open calendar</Link></div>
         <ol className="today-week">{agenda.map(({ day: date, entries }) => <li key={date} className={date === day ? 'is-today' : undefined}>
           <h3>{parseDay(date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}{date === day && <span> (today)</span>}</h3>
           {entries.length ? <>{entries.slice(0, 5).map(e => <Link key={e.key} to={e.to}>{e.text}</Link>)}{entries.length > 5 && <Link to="/schedule">{entries.length - 5} more</Link>}</> : <p>Nothing scheduled</p>}

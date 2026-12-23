@@ -1,6 +1,7 @@
 import type { ReviewStage } from './bidReview'
+import { EVENT_KINDS, type CalendarEvent } from './calendar'
 import { followUpSummary } from './proposalFollowUps'
-import { parseDay, type JobTask } from './schedule'
+import { parseDay, toDay } from './schedule'
 import { buildTodos, daysUntil, whenLabel, type Todo, type TodoInput, type TodoKind } from './todo'
 import type { Bid } from './types'
 
@@ -42,17 +43,21 @@ function describe(todo: Todo, bid: Bid, canEdit: boolean): NextStep {
   return { ...step, text: STEP_TEXT[todo.kind] }
 }
 
+/** A job's place on the shared calendar */
+export type JobDate = Pick<CalendarEvent, 'kind' | 'event_date' | 'end_date'>
+const lastDay = (date: JobDate) => date.end_date ?? date.event_date
+
 export interface ProjectStepInput extends Omit<TodoInput, 'bids' | 'archived' | 'unconfirmed'> {
   bid: Bid
   archived: boolean
   awardMissing: boolean
-  tasks: Pick<JobTask, 'name' | 'start_date' | 'done'>[]
+  dates: JobDate[]
 }
 
 /** The one thing to do next on a project. Uses the same rules as the Today
  * screen, so the two never disagree, then says who or what it is waiting on. */
 export function projectNextStep(input: ProjectStepInput): NextStep | null {
-  const { bid, role, today, tasks } = input
+  const { bid, role, today } = input
   if (input.archived) return { text: 'Archived. Restore it from Details to work on it again.' }
   if (bid.status === 'lost' || bid.completed_at) return null
   const [todo] = buildTodos({ ...input, bids: [bid], archived: new Set(), unconfirmed: bid.status === 'won' && input.awardMissing ? [bid] : [] })
@@ -70,12 +75,12 @@ export function projectNextStep(input: ProjectStepInput): NextStep | null {
     return { text: 'Waiting on the customer', when: next && daysUntil(next, today) > 0 ? `Follow up ${whenLabel(next, today)}` : undefined,
       ...(role.canManageBids ? { to: `/bids/${bid.id}#project-status`, action: 'Record the answer' } : {}) }
   }
-  const schedule = `/bids/${bid.id}/schedule`
-  if (!tasks.length) return role.canSchedule ? { text: 'Plan the job schedule', to: schedule, action: 'Open schedule' } : { text: 'Waiting on a job schedule' }
-  const open = tasks.filter(t => !t.done).sort((a, b) => (a.start_date ?? '9999').localeCompare(b.start_date ?? '9999'))
-  if (!open.length) return { text: 'Every scheduled task is done', ...(role.canEdit ? { to: '/jobs', action: 'Mark job complete' } : {}) }
-  const start = open[0].start_date ? parseDay(open[0].start_date) : null
-  const started = !!start && daysUntil(start, today) <= 0
-  return { text: `${started ? 'Under way' : 'Next up'}: ${open[0].name}`, when: start && !started ? `Starts ${whenLabel(start, today)}` : `${tasks.length - open.length} of ${tasks.length} tasks done`,
-    ...(role.canSchedule ? { to: schedule, action: 'Open schedule' } : {}) }
+  // Jobs run on the shared calendar. With nothing coming up there is no step to
+  // show, because a past date says nothing about what is left to do.
+  const day = toDay(today)
+  const [date] = input.dates.filter(d => d.kind !== 'custom' && lastDay(d) >= day).sort((a, b) => a.event_date.localeCompare(b.event_date))
+  if (!date) return null
+  const when = date.event_date > day ? whenLabel(parseDay(date.event_date), today)
+    : lastDay(date) === day ? 'Today' : `Through ${whenLabel(parseDay(lastDay(date)), today)}`
+  return { text: EVENT_KINDS[date.kind], when, to: '/schedule', action: 'Open calendar' }
 }

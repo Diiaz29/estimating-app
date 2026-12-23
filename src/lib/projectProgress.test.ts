@@ -13,7 +13,7 @@ const roles = {
 }
 const step = (role: keyof typeof roles, b: Bid, input: Partial<ProjectStepInput> = {}) => projectNextStep({
   today, userId: 'me', role: roles[role], bid: b, archived: false, estimators: new Map(), reviews: [], stages: new Map(),
-  history: new Map(), followupDays: 7, requests: [], awardMissing: false, tasks: [], ...input })
+  history: new Map(), followupDays: 7, requests: [], awardMissing: false, dates: [], ...input })
 const inReview = (stage: ReviewStage) => ({ stages: new Map([['b', stage]]), reviews: [{ bid_id: 'b', stage, reviewed_by: 'boss', submitted_by: 'me', submitted_at: '2026-12-21T12:00:00Z',
   bid: { id: 'b', name: 'Library', status: 'working', assignment: { estimator_id: 'me' } }, submitter: null } as unknown as ReviewQueueItem] })
 
@@ -39,18 +39,24 @@ describe('next step', () => {
     expect(step('viewer', bid({ status: 'sent', sent_at: new Date(2026, 11, 20).toISOString() }))?.to).toBeUndefined()
     expect(step('office', bid({ status: 'sent', sent_at: new Date(2026, 11, 1).toISOString() }))).toMatchObject({ text: 'Follow up with the customer', to: '/bids/b#follow-ups', due: true })
   })
-  it('walks a won job through contract, schedule and completion', () => {
+  it('takes a won job from its contract to its next calendar date', () => {
     const won = bid({ status: 'won' })
-    const task = (name: string, start_date: string, done = false) => ({ name, start_date, done })
-    expect(step('admin', won, { awardMissing: true })).toMatchObject({ text: 'Record the accepted contract' })
-    expect(step('admin', won)).toMatchObject({ text: 'Plan the job schedule' })
-    expect(step('viewer', won)).toEqual({ text: 'Waiting on a job schedule' })
-    expect(step('admin', won, { tasks: [task('Install', '2027-01-05'), task('Measure', '2026-12-01', true), task('Build', '2026-12-28')] })).toMatchObject({ text: 'Next up: Build', when: 'Starts Mon' })
-    expect(step('admin', won, { tasks: [task('Measure', '2026-12-01', true), task('Build', '2026-12-22')] })).toMatchObject({ text: 'Under way: Build', when: '1 of 2 tasks done' })
-    expect(step('admin', won, { tasks: [task('Build', '2026-12-01', true)] })).toMatchObject({ action: 'Mark job complete' })
+    const ship = { kind: 'build' as const, event_date: '2026-12-28', end_date: '2026-12-28' }
+    const install = { kind: 'install' as const, event_date: '2027-01-05', end_date: '2027-01-07' }
+    expect(step('admin', won, { awardMissing: true, dates: [ship] })).toMatchObject({ text: 'Record the accepted contract' })
+    expect(step('admin', won, { dates: [install, ship] })).toEqual({ text: 'Ready to ship', when: 'Mon', to: '/schedule', action: 'Open calendar' })
+    expect(step('viewer', won, { dates: [{ ...ship, event_date: '2026-12-20', end_date: '2026-12-20' }, install] })).toMatchObject({ text: 'Install', when: 'Jan 5' })
   })
-  it('does not send office to a schedule it has no tab for', () => {
-    expect(step('office', bid({ status: 'won' }), { tasks: [{ name: 'Build', start_date: '2026-12-28', done: false }] })?.to).toBeUndefined()
+  it('says when dates running now finish', () => {
+    const install = (event_date: string, end_date: string) => step('admin', bid({ status: 'won' }), { dates: [{ kind: 'install', event_date, end_date }] })
+    expect(install('2026-12-23', '2026-12-23')).toMatchObject({ when: 'Today' })
+    expect(install('2026-12-21', '2026-12-23')).toMatchObject({ when: 'Today' })
+    expect(install('2026-12-21', '2026-12-28')).toMatchObject({ when: 'Through Mon' })
+  })
+  it('stays quiet on a job with nothing coming up', () => {
+    const won = bid({ status: 'won' })
+    expect(step('admin', won)).toBeNull()
+    expect(step('admin', won, { dates: [{ kind: 'install', event_date: '2026-12-20', end_date: '2026-12-22' }, { kind: 'custom', event_date: '2026-12-28', end_date: '2026-12-28' }] })).toBeNull()
   })
   it('has nothing to push on finished, lost or archived projects', () => {
     expect(step('admin', bid({ status: 'lost' }))).toBeNull()
