@@ -5,9 +5,9 @@ const menu = (role: Partial<Parameters<typeof mainMenu>[0]> = {}) => mainMenu({ 
 const company = (items: ReturnType<typeof mainMenu>) => items.find(i => i.label === 'Company')!.pages.map(p => p.label)
 
 describe('main menu', () => {
-  it('has the same seven items for everyone', () => {
+  it('has the same eight items for everyone', () => {
     for (const items of [menu(), menu({ isAdmin: true }), menu({ isOffice: true })]) {
-      expect(items.map(i => i.label)).toEqual(['Today', 'Bids', 'Jobs', 'Calendar', 'Time', 'Purchasing', 'Company'])
+      expect(items.map(i => i.label)).toEqual(['Today', 'Bids', 'Jobs', 'Calendar', 'Time', 'Receipts', 'Purchasing', 'Company'])
     }
   })
   it('keeps admin pages and libraries limited to the same roles as before', () => {
@@ -23,6 +23,7 @@ describe('main menu', () => {
     expect(at('/libraries/assemblies/12')).toEqual(['Company', 'Libraries'])
     expect(at('/material-orders', '?job=1')).toEqual(['Purchasing', 'Material orders'])
     expect(at('/material-orders', '?section=inventory')).toEqual(['Purchasing', 'Shop inventory'])
+    expect(at('/receipts')).toEqual(['Receipts', 'Receipts'])
     expect(at('/bids/9/estimate')).toEqual(['Bids', 'Bids'])
     expect(at('/bids/9/estimate', '', true)).toEqual(['Jobs', 'Jobs'])
     expect(at('/account')).toBeNull()
@@ -62,11 +63,12 @@ describe('phone version', () => {
   const bar = phoneMenu({ changeList: false })
   const at = (pathname: string, isJob = false, isOffice = false) => phoneProjectTabs({ base: '/bids/a', pathname, isJob, isOffice })
 
-  it('has five places, and every page belongs to one', () => {
-    expect(bar.map(i => i.label)).toEqual(['Today', 'Jobs', 'Calendar', 'Time', 'More'])
+  it('has six places, and every page belongs to one', () => {
+    expect(bar.map(i => i.label)).toEqual(['Today', 'Jobs', 'Calendar', 'Time', 'Receipts', 'More'])
     expect(currentPlace(bar, '/bids/a')?.page.label).toBe('Bids')
     expect(currentPlace(bar, '/bids/a', '', true)?.page.label).toBe('Jobs')
-    expect(currentPlace(bar, '/receipts')?.item.label).toBe('More')
+    expect(currentPlace(bar, '/receipts')?.item.label).toBe('Receipts')
+    expect(currentPlace(bar, '/material-orders')?.item.label).toBe('More')
     expect(currentPlace(bar, '/contractors/c')?.page.label).toBe('Contractors')
   })
   it('never offers a page it leaves to the computer', () => {
