@@ -100,11 +100,12 @@ export default function Proposal() {
   const [revisions, setRevisions] = useState<SnapshotRevision[]>([])
   const [source, setSource] = useState<string | null>(null) // revision id or 'live'
   const [terms, setTerms] = useState<Record<string, string>>({})
-  // who signs: author of the locked revision, or the signed-in user for live numbers
+  // People sign as themselves only, so nobody else's signature is even loaded.
   const { session, canManageBids, canEdit, isAdmin, seesMoney } = useAuth()
   const review = useBidReview(id, canEdit)
-  const [signers, setSigners] = useState<Profile[]>([])
-  const [signed, setSigned] = useState(false) // signature goes on only when the creator clicks Sign
+  const userId = session?.user.id
+  const [ownSignature, setOwnSignature] = useState<Pick<Profile, 'signature_data' | 'signer_name' | 'signer_title'> | null>(null)
+  const [signed, setSigned] = useState(false) // goes on only when the signed-in admin adds it
   const [revisionToApprove, setRevisionToApprove] = useState<SnapshotRevision | null>(null)
   const [reviewPrintError, setReviewPrintError] = useState<string | null>(null)
   const [confirmDraft, setConfirmDraft] = useState(false)
@@ -114,8 +115,14 @@ export default function Proposal() {
   useEffect(() => { setSigned(false) }, [source])
   const [showDetail, setShowDetail] = useState(false) // bids.detail_breakdown
   useEffect(() => {
-    supabase!.from('profiles').select('id, email, role, created_at, signature_data, signer_name, signer_title').then(({ data }) => setSigners((data ?? []) as Profile[]))
-  }, [])
+    let current = true
+    setOwnSignature(null)
+    setSigned(false)
+    if (!userId) return
+    void supabase!.from('profiles').select('signature_data, signer_name, signer_title').eq('id', userId).maybeSingle()
+      .then(({ data }) => { if (current) setOwnSignature(data) })
+    return () => { current = false }
+  }, [userId])
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -405,11 +412,8 @@ export default function Proposal() {
   const canSignLegacy = isAdmin && !requiresBidReview && !reviewRecord && !!review.context && !review.error
   const canApproveExisting = isAdmin && !!bid && canReviewEstimate(bid) && lockedRev?.rev_number != null
     && !(matchesReview && (reviewRecord?.stage === 'approved' || reviewRecord?.stage === 'signed'))
-  const signer = reviewedSignature ?? (matchesReview
-    ? signers.find((p) => p.id === session?.user.id)
-    : lockedRev?.created_by
-    ? signers.find((p) => p.email === lockedRev.created_by)
-    : signers.find((p) => p.id === session?.user.id))
+  // A signed proposal shows the signature stored when it was signed.
+  const signer = reviewedSignature ?? ownSignature
 
   async function printProposal() {
     setConfirmDraft(false)
@@ -529,7 +533,7 @@ export default function Proposal() {
             {review.error && <p role="alert">{review.error} <button type="button" className="index-secondary" onClick={() => void review.reload()}>Reload review status</button></p>}
           </div>}
         {phone && canEdit && <p className="proposal-note phone-view-only">Sign, save and send proposals on a computer, or <button type="button" onClick={() => setFullVersion(true)}>open the full version</button>.</p>}
-        {canSignReviewed && !phone && !signer?.signature_data && <p className="proposal-note">Add your signature on the <Link to="/team">Team page</Link> before signing this proposal.</p>}
+        {(canSignReviewed || canSignLegacy) && !phone && !signer?.signature_data && <p className="proposal-note">Add your signature on the <Link to="/team">Team page</Link> before signing this proposal.</p>}
         {reviewPrintError && <p className="proposal-note" role="alert">{reviewPrintError} <button type="button" className="index-secondary" onClick={() => window.location.reload()}>Reload proposal</button></p>}
         <div className="proposal-options">
           <label>Version
