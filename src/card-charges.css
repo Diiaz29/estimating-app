@@ -24,6 +24,7 @@
   .zaid-app .card-charge-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:16px; padding:18px 20px 20px; border-top:1px solid var(--z-line); }
   .card-charge-form label { font-size:14px; min-width:0; }
   .card-charge-form small { display:block; margin-top:4px; color:#a3291d; font-size:13px; }
+  .card-charge-hint { display:block; margin-top:4px; color:var(--z-muted); font-size:13px; }
   .dark .card-charge-form small { color:#f0a196; }
   .card-charge-form-foot { grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
   .card-charge-form-foot p { flex:1 1 220px; margin:0; font-size:14px; }

@@ -465,8 +465,10 @@ function ReceiptsSection({
 
   async function remove(r: Receipt) {
     setRemoving(null)
-    await supabase!.storage.from('receipts').remove([r.file_path])
-    await supabase!.from('receipts').delete().eq('id', r.id)
+    // the record first: a refused delete must not leave a receipt without its file
+    const { error } = await supabase!.from('receipts').delete().eq('id', r.id).select('id').single()
+    if (error) onError(`The receipt was not deleted. ${error.message}`)
+    else await supabase!.storage.from('receipts').remove([r.file_path])
     onChange()
   }
 

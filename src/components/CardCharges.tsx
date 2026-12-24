@@ -116,6 +116,8 @@ function ChargeForm({ cards, people, onClose, onAdded }: { cards: Card[]; people
   // the first box to fill in: the card, or the store when there is only one card
   useEffect(() => focus(only ? 'merchant' : 'card'), []) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // the shop and view-only roles can't file receipts, so no notice reaches them
+  const cannotFile = ['shop', 'viewer'].includes(people.find(p => p.id === person)?.role ?? '')
   const value = Number(amount.replace(/[$,\s]/g, ''))
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -167,6 +169,7 @@ function ChargeForm({ cards, people, onClose, onAdded }: { cards: Card[]; people
         <option value="">Choose a person</option>
         {people.map(p => <option key={p.id} value={p.id}>{profileName(p)}</option>)}
       </select>{problem('person')}
+      {cannotFile && <span className="card-charge-hint">They can't add receipts in the app. Upload it here once they give it to you.</span>}
     </label>
     <label>Note (optional)
       <input className="input" maxLength={1000} autoComplete="off" value={note} onChange={e => setNote(e.target.value)} />

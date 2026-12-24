@@ -71,7 +71,7 @@ export default function Dashboard() {
   }, [])
 
   const reviews = useReviewNotifications()
-  const records = useToday(day, weekEnd, { canEdit, canSchedule, canDate: canSchedule || isOffice })
+  const records = useToday(day, weekEnd, { canEdit, canSchedule, canDate: canSchedule || isOffice, canFile: canSchedule || isOffice })
   const sent = useMemo(() => (bids ?? []).filter(b => b.status === 'sent' && !archivedIds.has(b.id)), [bids, archivedIds])
   const feed = useProposalFollowUps(canManageBids ? sent.map(b => b.id) : [])
   const awards = useWonJobContracts(bids, seesMoney)
