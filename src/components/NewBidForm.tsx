@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import Modal from './Modal'
+import ContractorPicker from './ContractorPicker'
 import UiIcon from './UiIcon'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
@@ -241,6 +242,10 @@ export default function NewBidForm({
             </p>
           </section>}
 
+          {customers.length === 0
+            ? <p className="detail-hint">No contractors yet. Add them on the Contractors page and attach them later.</p>
+            : <ContractorPicker customers={customers} selected={selectedGCs} onChange={setSelectedGCs} disabled={locked} />}
+
           <div className="detail-fields is-two">
             <Field label="Project name" hint={hints.name} wide>
               {input('name', { required: true, placeholder: 'Senderra Expansion Suite 1400', autoFocus: true, ...{ 'data-modal-autofocus': true } })}
@@ -272,34 +277,6 @@ export default function NewBidForm({
             <Field label="People installing">
               {input('installHeads', { type: 'number', min: 1, step: 1, required: true })}
             </Field>
-          </div>
-
-          <div role="group" aria-labelledby="new-bid-contractors">
-            <p id="new-bid-contractors" className="new-bid-label">Who are you bidding to?</p>
-            {customers.length === 0 ? (
-              <p className="detail-hint">No contractors yet. Add them on the Contractors page and attach them later.</p>
-            ) : (
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {customers.map((c) => {
-                  const on = selectedGCs.includes(c.id)
-                  return (
-                    <button
-                      type="button"
-                      key={c.id}
-                      aria-pressed={on}
-                      onClick={() => setSelectedGCs((prev) => on ? prev.filter((id) => id !== c.id) : [...prev, c.id])}
-                      className={`rounded-full border px-3 py-1 text-xs font-medium ${
-                        on
-                          ? 'border-slate-900 bg-slate-900 text-white'
-                          : 'border-slate-300 bg-white text-slate-600 hover:border-slate-500'
-                      }`}
-                    >
-                      {c.company}
-                    </button>
-                  )
-                })}
-              </div>
-            )}
           </div>
 
           {rooms.length > 0 && <div role="group" aria-labelledby="new-bid-rooms">
