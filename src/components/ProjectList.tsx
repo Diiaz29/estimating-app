@@ -1,6 +1,7 @@
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
+import { usePhone } from '../lib/phone'
 import { fmtDueDate, fmtFollowUp, fmtMoney, isOverdue } from '../lib/format'
 import { SORT_LABELS, contractorLabel, matchesSearch, parseSort, rememberList, sortParam, sortProjects, type SortKey } from '../lib/projectList'
 import type { NextStep } from '../lib/projectProgress'
@@ -33,6 +34,7 @@ export default function ProjectList({ kind, title, intro, action, tabs, bids, co
   rowAction?: (bid: Bid) => ReactNode
 }) {
   const { seesMoney } = useAuth()
+  const phone = usePhone()
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
   const [params, setParams] = useSearchParams()
@@ -87,15 +89,16 @@ export default function ProjectList({ kind, title, intro, action, tabs, bids, co
       <div className="project-list-tools">
         <label className="index-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
           <input type="search" aria-label={`Search ${kind}s`} placeholder="Name, number or contractor" value={query} onChange={e => { setQuery(e.target.value); change({ q: e.target.value }) }} /></label>
-        <select aria-label="Contractor" value={contractor} onChange={e => change({ contractor: e.target.value })}>
+        {/* A filter that is already on stays visible, so the list is never short without a reason. */}
+        {(!phone || contractor) && <select aria-label="Contractor" value={contractor} onChange={e => change({ contractor: e.target.value })}>
           <option value="">All contractors</option>
           {choices.map(name => <option key={name} value={name}>{name}</option>)}
           {(contractor === NO_CONTRACTOR || bids.some(b => !namesFor(b.id).length)) && <option value={NO_CONTRACTOR}>No contractor yet</option>}
-        </select>
-        <select className="project-list-sort" aria-label="Sort by" value={sort ? sortParam(sort) : ''} onChange={e => change({ sort: e.target.value })}>
+        </select>}
+        {(!phone || sort) && <select className="project-list-sort" aria-label="Sort by" value={sort ? sortParam(sort) : ''} onChange={e => change({ sort: e.target.value })}>
           <option value="">Usual order</option>
           {keys.flatMap(key => [false, true].map(descending => <option key={`${key}${descending}`} value={sortParam({ key, descending })}>{SORT_LABELS[key]}, {key === 'due' ? descending ? 'latest first' : 'soonest first' : key === 'value' ? descending ? 'highest first' : 'lowest first' : descending ? 'last to first' : 'first to last'}</option>))}
-        </select>
+        </select>}
         {filtered && <button type="button" className="index-secondary" onClick={clear}>Clear</button>}
         <p role="status">{filtered ? `${found.length} of ${noun(bids.length)}` : noun(bids.length)}</p>
       </div>

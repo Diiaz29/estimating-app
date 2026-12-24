@@ -6,9 +6,11 @@ import ConfirmDialog from './ConfirmDialog'
 import UiIcon from './UiIcon'
 
 /** Who this project is bid to. Every change here saves right away. */
-export default function BidContractors({ customers, links, isJob, ready, canEdit, busy, onToggle, onWonThrough, children }: {
+export default function BidContractors({ customers, links, isJob, ready, canEdit, busy, onToggle, onWonThrough, contacts = false, children }: {
   customers: Customer[]; links: BidCustomer[]; isJob: boolean; ready: boolean; canEdit: boolean; busy: boolean
   onToggle: (customerId: string) => void; onWonThrough: (customerId: string) => void; children?: ReactNode
+  /** show tap-to-call and email links */
+  contacts?: boolean
 }) {
   const [adding, setAdding] = useState(false)
   const [choice, setChoice] = useState('')
@@ -32,6 +34,7 @@ export default function BidContractors({ customers, links, isJob, ready, canEdit
     {linked.length > 0 && <ul>
       {linked.map(c => <li key={c.id}>
         <Link to={`/contractors/${c.id}`}>{c.company}</Link>
+        {contacts && <Reach customer={customers.find(row => row.id === c.id)} />}
         {isJob && (c.wonThrough
           ? <span className="detail-won"><UiIcon name="check" /> Won through</span>
           : canEdit && <button type="button" className="detail-quiet" disabled={busy} aria-label={`Mark ${c.company} as won through`} onClick={() => onWonThrough(c.id)}>Mark as won through</button>)}
@@ -60,4 +63,12 @@ export default function BidContractors({ customers, links, isJob, ready, canEdit
       onCancel={() => setRemoving(null)}
     />}
   </section>
+}
+
+function Reach({ customer }: { customer?: Customer }) {
+  if (!customer?.phone && !customer?.email) return null
+  return <span className="phone-reach">
+    {customer.phone && <a href={`tel:${customer.phone.replace(/[^\d+]/g, '')}`}><UiIcon name="phone" /> {customer.phone}</a>}
+    {customer.email && <a href={`mailto:${customer.email}`}>{customer.email}</a>}
+  </span>
 }

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { usePhone } from '../lib/phone'
 import { fmtDueDate } from '../lib/format'
 import ConfirmDialog from './ConfirmDialog'
 import PlanDownloadButton from './PlanDownloadButton'
@@ -18,6 +19,7 @@ interface Plan {
 
 export default function PlansSection({ bidId, kind = 'plan' }: { bidId: string; kind?: 'plan' | 'document' }) {
   const { canEdit, session } = useAuth()
+  const phone = usePhone()
   const navigate = useNavigate()
   const [plans, setPlans] = useState<Plan[]>([])
   const [uploading, setUploading] = useState(false)
@@ -110,7 +112,7 @@ export default function PlansSection({ bidId, kind = 'plan' }: { bidId: string; 
       >
         {canEdit && (
           <div className="mb-3 flex items-center gap-3">
-            <p className={`flex-1 rounded-md border border-dashed px-3 py-2 text-center text-xs ${dragging ? 'border-emerald-500 font-semibold text-emerald-700' : 'border-slate-300 text-slate-400'}`}>
+            <p hidden={phone} className={`flex-1 rounded-md border border-dashed px-3 py-2 text-center text-xs ${dragging ? 'border-emerald-500 font-semibold text-emerald-700' : 'border-slate-300 text-slate-400'}`}>
               {dragging ? 'Drop to upload' : isDocs ? 'Drag the signed proposal or contract here' : 'Drag drawings or PDFs here'}
             </p>
             <label className={`cursor-pointer rounded-md px-3 py-2 text-sm font-semibold text-white ${uploading ? 'bg-slate-400' : 'bg-slate-900 hover:bg-slate-700'}`}>

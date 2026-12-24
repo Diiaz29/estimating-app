@@ -5,6 +5,7 @@ import ContractSummary from '../components/ContractSummary'
 import { FollowUpDialog, HistoryError, LastContact } from '../components/FollowUps'
 import NewBidForm from '../components/NewBidForm'
 import { useAuth } from '../lib/auth'
+import { usePhone } from '../lib/phone'
 import { loadBidArchives } from '../lib/bidArchives'
 import { canReviewEstimate, reviewBelongsTo, reviewStageLabel, type ReviewQueueItem } from '../lib/bidReview'
 import { fmtMoney } from '../lib/format'
@@ -27,6 +28,7 @@ const FIRST_ROWS = 10
 
 export default function Dashboard() {
   const { session, isAdmin, canEdit, canManageBids, canSchedule, seesMoney } = useAuth()
+  const phone = usePhone()
   const userId = session?.user.id
   const navigate = useNavigate()
   const [archivedIds, setArchivedIds] = useState(new Set<string>())
@@ -94,7 +96,8 @@ export default function Dashboard() {
     history: feed.history, followupDays, requests: records.requests,
     unconfirmed: awardsReady ? jobs.filter(j => !awards.contracts.has(j.id)) : [],
   }).filter(t => t.kind !== 'follow-up' || !feed.error)
-  const visible = showAll ? todos : todos.slice(0, FIRST_ROWS)
+  const firstRows = phone ? 5 : FIRST_ROWS
+  const visible = showAll ? todos : todos.slice(0, firstRows)
   const dueCount = todos.filter(t => t.due).length
 
   // An estimator can see where their submitted bids are; an admin has them in the list.
@@ -172,7 +175,7 @@ export default function Dashboard() {
             })}
           </ul>
         )}
-        {todos.length > FIRST_ROWS && <button className="index-secondary today-more" onClick={() => setShowAll(!showAll)}>{showAll ? 'Show fewer' : `Show ${todos.length - FIRST_ROWS} more`}</button>}
+        {todos.length > firstRows && <button className="index-secondary today-more" onClick={() => setShowAll(!showAll)}>{showAll ? 'Show fewer' : `Show ${todos.length - firstRows} more`}</button>}
       </section>
 
       {inReview.length > 0 && <section aria-labelledby="today-review">
@@ -185,7 +188,7 @@ export default function Dashboard() {
 
       <section aria-labelledby="today-week">
         <div className="today-section-head"><h2 id="today-week">This week on the calendar</h2><Link to="/schedule">Open calendar</Link></div>
-        <ol className="today-week">{agenda.map(({ day: date, entries }) => <li key={date} className={date === day ? 'is-today' : undefined}>
+        <ol className="today-week">{(phone ? agenda.filter(d => d.day === day || d.entries.length) : agenda).map(({ day: date, entries }) => <li key={date} className={date === day ? 'is-today' : undefined}>
           <h3>{parseDay(date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}{date === day && <span> (today)</span>}</h3>
           {entries.length ? <>{entries.slice(0, 5).map(e => <Link key={e.key} to={e.to}>{e.text}</Link>)}{entries.length > 5 && <Link to="/schedule">{entries.length - 5} more</Link>}</> : <p>Nothing scheduled</p>}
         </li>)}</ol>

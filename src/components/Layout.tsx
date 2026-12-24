@@ -8,7 +8,10 @@ import UiIcon from './UiIcon'
 import SaveStatus, { SaveFailed } from './SaveStatus'
 import { profileName } from '../lib/profileName'
 import { canUseChangeList } from '../lib/changeListAccess'
-import { currentPlace, mainMenu } from '../lib/navigation'
+import { computerOnlyPage, currentPlace, mainMenu, phoneMenu } from '../lib/navigation'
+import { setFullVersion, useVersion } from '../lib/phone'
+import ComputerOnly from './ComputerOnly'
+import '../phone.css'
 import '../today.css'
 import { BidReviewNotificationsProvider, ReviewNotificationBadge } from './BidReviewNotifications'
 import { ProjectNavigationProvider, useProjectNavigation } from './ProjectNavigation'
@@ -31,7 +34,10 @@ const pageTitles: Record<string, string> = {
   '/team': 'Team',
   '/account': 'My profile',
   '/changes': 'Notes & plans',
+  '/more': 'More',
 }
+
+export interface ShellContext { dark: boolean; toggleTheme: () => void }
 
 export default function Layout() {
   return <BidReviewNotificationsProvider><ProjectNavigationProvider><WorkspaceLayout /></ProjectNavigationProvider></BidReviewNotificationsProvider>
@@ -39,11 +45,16 @@ export default function Layout() {
 
 function WorkspaceLayout() {
   const { session, profile, isAdmin, isOffice, realRole, viewAs, setViewAs } = useAuth()
-  const menu = mainMenu({ isAdmin, isOffice, changeList: canUseChangeList(session?.user.id) })
+  const version = useVersion()
+  const phone = version === 'phone'
+  const changeList = canUseChangeList(session?.user.id)
+  const menu = phone ? phoneMenu({ changeList }) : mainMenu({ isAdmin, isOffice, changeList })
   const { pathname, search } = useLocation()
   const { isJob } = useProjectNavigation()
   const place = currentPlace(menu, pathname, search, isJob)
-  const [menuOpen, setMenuOpen] = useState(false)
+  const computerOnly = phone ? computerOnlyPage(pathname, search) : null
+  const [menuIsOpen, setMenuOpen] = useState(false)
+  const menuOpen = menuIsOpen && !phone
   const [accountOpen, setAccountOpen] = useState(false)
   const accountArea = useRef<HTMLDivElement>(null)
   const accountButton = useRef<HTMLButtonElement>(null)
@@ -124,7 +135,7 @@ function WorkspaceLayout() {
   const initials = [profile?.first_name?.[0], profile?.last_name?.[0]].filter(Boolean).join('').toUpperCase() || accountName[0]?.toUpperCase()
 
   return (
-    <div className={`zaid-app workspace-shell min-h-svh bg-slate-100 print:bg-white ${pageTitle ? 'workspace-title-in-header' : ''} ${dark ? 'dark' : ''} ${menuOpen ? 'workspace-menu-open' : ''} ${fullWidth ? 'workspace-plan-room' : ''}`}>
+    <div className={`zaid-app workspace-shell min-h-svh bg-slate-100 print:bg-white ${phone ? pageTitle ? 'phone-mode' : 'phone-mode phone-untitled' : ''} ${pageTitle ? 'workspace-title-in-header' : ''} ${dark ? 'dark' : ''} ${menuOpen ? 'workspace-menu-open' : ''} ${fullWidth ? 'workspace-plan-room' : ''}`}>
       {menuOpen && <button className="workspace-backdrop print:hidden" tabIndex={-1} aria-label="Close workspace navigation" onClick={() => setMenuOpen(false)} />}
       <aside id="workspace-navigation" ref={drawer} role={menuOpen ? 'dialog' : undefined} aria-modal={menuOpen || undefined} onKeyDown={handleDrawerKey} className="workspace-sidebar print:hidden" aria-label="Workspace navigation">
         <button className="workspace-drawer-close" aria-label="Close workspace navigation" onClick={() => setMenuOpen(false)}>Close</button>
@@ -163,7 +174,10 @@ function WorkspaceLayout() {
           <div className="workspace-context-label">{pageTitle ? <h1 className="workspace-page-title">{pageTitle}</h1> : <span>{currentPage}</span>}</div>
           <div className="zaid-header-tools ml-auto flex items-center gap-3">
             <SaveStatus />
-            {realRole === 'admin' && (
+            {version === 'full-on-phone' && <button type="button" className="index-secondary" onClick={() => setFullVersion(false)}>Phone version</button>}
+            {/* Previewing a role is computer work, but never leave someone stuck in one. */}
+            {phone && viewAs && <button type="button" className="index-secondary" onClick={() => setViewAs(null)}>Stop viewing as {viewAs}</button>}
+            {realRole === 'admin' && !phone && (
               <label className="flex items-center gap-1.5" title="Preview the app as another role (screen only — you keep your admin powers)">
                 <span className="hidden font-mono text-[10px] uppercase tracking-wider text-slate-400 sm:inline">view as</span>
                 <select
@@ -186,12 +200,17 @@ function WorkspaceLayout() {
         </div>
       </header>
       <main inert={menuOpen} className={`zaid-main workspace-main mx-auto px-4 py-6 ${fullWidth ? 'max-w-none' : 'max-w-6xl'}`}>
-        {place && place.item.pages.length > 1 && <nav className="workspace-section-tabs print:hidden" aria-label={`${place.item.label} pages`}>
+        {place && place.item.pages.length > 1 && !(phone && (place.item.label === 'More' || !pageTitle)) && <nav className="workspace-section-tabs print:hidden" aria-label={`${place.item.label} pages`}>
           {place.item.pages.map(page => <Link key={page.to} to={page.to} aria-current={page === place.page ? 'page' : undefined}>{page.label}</Link>)}
         </nav>}
-        <Outlet />
+        {computerOnly && !pathname.startsWith('/bids/') ? <ComputerOnly page={computerOnly} /> : <Outlet context={{ dark, toggleTheme } satisfies ShellContext} />}
         <SaveFailed />
       </main>
+      {phone && <nav className="phone-bar print:hidden" aria-label="Main pages">
+        {menu.map(item => <Link key={item.label} to={item.pages[0].to} aria-current={place?.item === item ? 'page' : undefined}>
+          <UiIcon name={item.icon} /><span>{item.label}</span>{item.label === 'Today' && <ReviewNotificationBadge />}
+        </Link>)}
+      </nav>}
     </div>
   )
 }

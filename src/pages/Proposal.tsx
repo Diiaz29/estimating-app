@@ -21,6 +21,7 @@ import { checkedWrite } from '../lib/saveQueue'
 import { useAuth } from '../lib/auth'
 import BidReviewPanel from '../components/BidReviewPanel'
 import ConfirmDialog from '../components/ConfirmDialog'
+import { setFullVersion, usePhone } from '../lib/phone'
 import ProposalDocument, { type ProposalData } from '../components/ProposalDocument'
 import UiIcon from '../components/UiIcon'
 import { fetchReviewContext, useBidReview } from '../lib/useBidReview'
@@ -82,6 +83,7 @@ const isDelivery = (a: { key?: string; label: string }) =>
 export default function Proposal() {
   const { id } = useParams<{ id: string }>()
   const { setProjectStatus } = useProjectNavigation()
+  const phone = usePhone()
   const [bid, setBid] = useState<Bid | null>(null)
   const [areas, setAreas] = useState<Area[]>([])
   const [lines, setLines] = useState<LineItem[]>([])
@@ -479,7 +481,10 @@ export default function Proposal() {
 
   const saveButton = !internal && <button type="button" className={saveLeads ? 'index-primary' : 'index-secondary'}
     onClick={() => finished ? void printProposal() : setConfirmDraft(true)}>{finished ? 'Save PDF or print' : 'Print a draft'}</button>
-  const actions = <>
+  // Signing, saving and sending happen on a computer. A phone can read and approve.
+  const actions = phone ? <>
+    {reviewRecord && !matchesReview && reviewRecord.revision_id && <button type="button" className="index-primary" onClick={() => setSource(reviewRecord.revision_id)}>Show the version in review</button>}
+  </> : <>
     {reviewRecord && !matchesReview && reviewRecord.revision_id && <button type="button" className="index-primary" onClick={() => setSource(reviewRecord.revision_id)}>Show the version in review</button>}
     {canSignReviewed && signer?.signature_data && <button type="button" className="index-primary" disabled={review.busy} onClick={() => void review.transition('sign').catch(() => {})}>Sign approved proposal</button>}
     {canSignLegacy && signer?.signature_data && <button type="button" className="index-secondary" onClick={() => setSigned(!signed)}>{signed ? 'Remove my signature' : 'Add my signature'}</button>}
@@ -523,7 +528,8 @@ export default function Proposal() {
             <div className="review-panel-actions">{actions}</div>
             {review.error && <p role="alert">{review.error} <button type="button" className="index-secondary" onClick={() => void review.reload()}>Reload review status</button></p>}
           </div>}
-        {canSignReviewed && !signer?.signature_data && <p className="proposal-note">Add your signature on the <Link to="/team">Team page</Link> before signing this proposal.</p>}
+        {phone && canEdit && <p className="proposal-note phone-view-only">Sign, save and send proposals on a computer, or <button type="button" onClick={() => setFullVersion(true)}>open the full version</button>.</p>}
+        {canSignReviewed && !phone && !signer?.signature_data && <p className="proposal-note">Add your signature on the <Link to="/team">Team page</Link> before signing this proposal.</p>}
         {reviewPrintError && <p className="proposal-note" role="alert">{reviewPrintError} <button type="button" className="index-secondary" onClick={() => window.location.reload()}>Reload proposal</button></p>}
         <div className="proposal-options">
           <label>Version
@@ -539,9 +545,9 @@ export default function Proposal() {
             <select value={chosen?.customer_id} className="input" onChange={e => setParams(p => { p.set('to', e.target.value); return p }, { replace: true })}>
               {gcs.map(g => <option key={g.customer_id} value={g.customer_id}>{g.customer?.company}</option>)}
             </select>
-            <small>Save one copy for each contractor.</small>
+            {!phone && <small>Save one copy for each contractor.</small>}
           </label>}
-          {canManageBids && <label className="proposal-check">
+          {canManageBids && !phone && <label className="proposal-check">
             <input type="checkbox" checked={showDetail} onChange={e => void changeDetail(e.target.checked)} />
             <span>Show the price breakdown<small>Lists each item's materials and labor at the charged price, plus added costs.{keepsReview && ' Applies to this copy only, so the review is not affected.'}</small></span>
           </label>}

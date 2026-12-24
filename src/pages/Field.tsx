@@ -9,6 +9,7 @@ import { Link, useParams } from 'react-router-dom'
 import type { FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { usePhone } from '../lib/phone'
 import type { Bid } from '../lib/types'
 import ConfirmDialog from '../components/ConfirmDialog'
 
@@ -53,6 +54,7 @@ const fmtDay = (iso: string) =>
 export default function Field() {
   const { id } = useParams<{ id: string }>()
   const { session, canSchedule, isAdmin } = useAuth()
+  const phone = usePhone()
   const [bid, setBid] = useState<Bid | null>(null)
   const [photos, setPhotos] = useState<FieldPhoto[]>([])
   const [photoUrls, setPhotoUrls] = useState<Map<string, string>>(new Map())
@@ -177,7 +179,7 @@ export default function Field() {
         >
         {photos.length === 0 ? (
           <p className={`rounded-lg border-2 border-dashed bg-white p-5 text-center text-sm ${dragging ? 'border-emerald-600 font-semibold text-emerald-700' : 'border-slate-300 text-slate-500'}`}>
-            {dragging ? 'Drop the photos to upload' : 'No photos yet — drag pictures here, or installers add them right from their phone.'}
+            {dragging ? 'Drop the photos to upload' : phone ? 'No photos yet.' : 'No photos yet — drag pictures here, or installers add them right from their phone.'}
           </p>
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -231,23 +233,26 @@ export default function Field() {
                   {timeCategoryLabel(t.kind)}{t.night ? ' night' : ''}
                 </span>
                 {t.note && <span className="min-w-0 flex-1 truncate text-xs text-slate-500">{t.note}</span>}
-                <span className="ml-auto font-semibold tabular-nums">{Number(t.hours).toFixed(1)} hrs</span>
-                {isAdmin && <button
-                  onClick={() => {
-                    void supabase!.from('time_entries').delete().eq('id', t.id).then(() => void load())
-                  }}
-                  className="text-slate-300 hover:text-red-600"
-                >
-                  ×
-                </button>}
+                <span className="ml-auto flex items-center gap-x-3">
+                  <span className="font-semibold tabular-nums">{Number(t.hours).toFixed(1)} hrs</span>
+                  {isAdmin && <button
+                    onClick={() => {
+                      void supabase!.from('time_entries').delete().eq('id', t.id).then(() => void load())
+                    }}
+                    aria-label={`Delete ${t.worker}'s time on ${fmtDay(t.work_date)}`}
+                    className="text-slate-300 hover:text-red-600"
+                  >
+                    ×
+                  </button>}
+                </span>
               </div>
             ))}
           </div>
         )}
       </section>
 
-      {/* ---------- Reports ---------- */}
-      <section>
+      {/* ---------- Reports: paperwork, so not on a phone ---------- */}
+      <section hidden={phone}>
         <div className="mb-2 flex items-center">
           <h2 className="font-mono text-[11px] uppercase tracking-widest text-slate-500">Client reports</h2>
           {canSchedule && (

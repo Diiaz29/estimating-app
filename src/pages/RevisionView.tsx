@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { readRevisions } from '../lib/protectedCosts'
 import { useAuth } from '../lib/auth'
+import { usePhone } from '../lib/phone'
 import { fmtDueDate, fmtMoney } from '../lib/format'
 import BidReviewPanel from '../components/BidReviewPanel'
 import ConfirmDialog from '../components/ConfirmDialog'
@@ -54,6 +55,7 @@ interface RevisionRow {
 export default function RevisionView() {
   const { id, revId } = useParams<{ id: string; revId: string }>()
   const { isAdmin, canEdit } = useAuth()
+  const phone = usePhone()
   const navigate = useNavigate()
   const review = useBidReview(id, canEdit)
   const [rev, setRev] = useState<RevisionRow | null>(null)
@@ -111,7 +113,7 @@ export default function RevisionView() {
         </span>
       </div>
 
-      {canEdit && rev.rev_number !== null && isRestorableSnapshot(rev.snapshot, id!) && <div className="rounded-lg border border-slate-300 bg-white p-4 flex flex-wrap items-center gap-3"><div className="flex-1"><strong>Use this revision again</strong><p className="text-sm text-slate-500">Return the working estimate to this saved scope without changing the original revision.</p></div><button className="index-primary" disabled={restoring} onClick={() => setConfirmRestore(true)}>{restoring ? "Restoring…" : "Restore revision"}</button></div>}
+      {canEdit && !phone && rev.rev_number !== null && isRestorableSnapshot(rev.snapshot, id!) && <div className="rounded-lg border border-slate-300 bg-white p-4 flex flex-wrap items-center gap-3"><div className="flex-1"><strong>Use this revision again</strong><p className="text-sm text-slate-500">Return the working estimate to this saved scope without changing the original revision.</p></div><button className="index-primary" disabled={restoring} onClick={() => setConfirmRestore(true)}>{restoring ? "Restoring…" : "Restore revision"}</button></div>}
       {restoreError && <p role="alert" className="text-sm text-red-700">{restoreError}</p>}
       {confirmRestore && <ConfirmDialog title={`Restore R${rev.rev_number} to working estimate?`} message={restoreMessage} confirmLabel="Restore revision" onCancel={() => setConfirmRestore(false)} onConfirm={() => void restore()} />}
 

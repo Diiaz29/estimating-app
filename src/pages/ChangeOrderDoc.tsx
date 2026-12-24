@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { savesSettled } from '../lib/autosave'
 import { useAuth } from '../lib/auth'
+import { usePhone } from '../lib/phone'
 import type {
   Area, AreaFinishOverride, AreaMaterialOverride, Assembly, AssemblyMaterial, Bid, BidCustomer, BidFinish,
   BidMaterialOverride, ChangeOrder, LineItem, Material, Profile, Setting,
@@ -41,6 +42,7 @@ export default function ChangeOrderDoc() {
       .then(({ data }) => { if (current) setSigner(data) })
     return () => { current = false }
   }, [userId])
+  const phone = usePhone()
   const [bid, setBid] = useState<Bid | null>(null)
   const [award, setAward] = useState<BidAward | null>(null)
   const [changes, setChanges] = useState<ChangeOrder[]>([])
@@ -200,7 +202,7 @@ export default function ChangeOrderDoc() {
   const priced = amount !== 0 || scopeAreas.length > 0
   const step = changeOrderStep({ approved, priced, saved: savedCopy })
   const estimatePath = `/bids/${bid.id}/estimate?co=${co.id}`
-  const editing = canEdit && !approved
+  const editing = canEdit && !approved && !phone
   const description = editing ? descDraft.trim() : co.description
   const reference = `${bid.job_number} CO ${co.co_number}`
 
@@ -241,15 +243,15 @@ export default function ChangeOrderDoc() {
           <span>{i < step ? <><UiIcon name="check" /><span className="sr-only">Done: </span></> : i + 1}</span>{name}
         </li>)}</ol>}
         <div className="bid-review-panel">
-          <div className="review-panel-summary"><strong>{status}</strong>{canEdit && <p>{help}</p>}</div>
+          <div className="review-panel-summary"><strong>{status}</strong>{canEdit && !phone && <p>{help}</p>}</div>
           <div className="review-panel-actions">
             <Link className={editing && step !== 1 ? 'index-primary' : 'index-secondary'} to={estimatePath}>
               {!editing ? 'View estimate' : step === 0 ? 'Add the work' : step === 2 ? 'Approve on the estimate' : 'Edit estimate'}
             </Link>
-            <button type="button" className={step === 1 || !editing ? 'index-primary' : 'index-secondary'} onClick={() => priced ? void print() : setConfirmEmpty(true)}>Save PDF or print</button>
+            {!phone && <button type="button" className={step === 1 || !editing ? 'index-primary' : 'index-secondary'} onClick={() => priced ? void print() : setConfirmEmpty(true)}>Save PDF or print</button>}
           </div>
         </div>
-        {(editing || signer?.signature_data) && <div className="proposal-options">
+        {!phone && (editing || signer?.signature_data) && <div className="proposal-options">
           {editing && <label className="change-order-reason">Reason for the change
             <textarea rows={3} value={descDraft} onChange={(e) => setDescDraft(e.target.value)} onBlur={() => void saveDescription()} className="input"
               placeholder="Field condition, owner request, drawing revision" />

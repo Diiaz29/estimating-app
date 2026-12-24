@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { currentPlace, mainMenu, projectTabs } from './navigation'
+import { computerOnlyPage, currentPlace, mainMenu, phoneMenu, phoneProjectTabs, projectTabs } from './navigation'
 
 const menu = (role: Partial<Parameters<typeof mainMenu>[0]> = {}) => mainMenu({ isAdmin: false, isOffice: false, changeList: false, ...role })
 const company = (items: ReturnType<typeof mainMenu>) => items.find(i => i.label === 'Company')!.pages.map(p => p.label)
@@ -55,5 +55,38 @@ describe('project tabs', () => {
     for (const path of ['/math', '/revisions/4', '/co/2', '/estimate']) expect(at(path).tab?.label).toBe('Estimate')
     expect(at('/').tab?.label).toBe('Details')
     expect(at('/plans/room').tab?.label).toBe('Plans')
+  })
+})
+
+describe('phone version', () => {
+  const bar = phoneMenu({ changeList: false })
+  const at = (pathname: string, isJob = false, isOffice = false) => phoneProjectTabs({ base: '/bids/a', pathname, isJob, isOffice })
+
+  it('has five places, and every page belongs to one', () => {
+    expect(bar.map(i => i.label)).toEqual(['Today', 'Jobs', 'Calendar', 'Time', 'More'])
+    expect(currentPlace(bar, '/bids/a')?.page.label).toBe('Bids')
+    expect(currentPlace(bar, '/bids/a', '', true)?.page.label).toBe('Jobs')
+    expect(currentPlace(bar, '/receipts')?.item.label).toBe('More')
+    expect(currentPlace(bar, '/contractors/c')?.page.label).toBe('Contractors')
+  })
+  it('never offers a page it leaves to the computer', () => {
+    for (const page of phoneMenu({ changeList: true }).flatMap(i => i.pages)) expect(computerOnlyPage(page.to)).toBeNull()
+    for (const isOffice of [true, false]) for (const tab of at('/bids/a', true, isOffice).tabs) expect(computerOnlyPage(tab.pages[0].to)).toBeNull()
+  })
+  it('names the pages left to the computer', () => {
+    expect(computerOnlyPage('/settings/overhead')).toBe('Settings')
+    expect(computerOnlyPage('/libraries/assemblies/a')).toBe('Libraries')
+    expect(computerOnlyPage('/material-orders', '?section=inventory')).toBe('Shop inventory')
+    expect(computerOnlyPage('/material-orders')).toBeNull()
+    expect(computerOnlyPage('/bids/a/order')).toBe('The order sheet')
+    expect(computerOnlyPage('/bids/a/plans/room')).toBeNull()
+  })
+  it('keeps job tabs to what is used on site', () => {
+    expect(at('/bids/a').tabs.map(t => t.label)).toEqual(['Details', 'Estimate', 'Proposal', 'Plans'])
+    expect(at('/bids/a', true).tabs.map(t => t.label)).toEqual(['Details', 'Estimate', 'Proposal', 'Plans', 'Field'])
+    expect(at('/bids/a', true, true).tabs.map(t => t.label)).not.toContain('Estimate')
+    expect(at('/bids/a/revisions/r').tab?.label).toBe('Estimate')
+    expect(at('/bids/a/plans/room').tab?.label).toBe('Plans')
+    expect(at('/bids/a/field').tab?.label).toBe('Field')
   })
 })

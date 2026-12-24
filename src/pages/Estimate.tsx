@@ -26,6 +26,8 @@ import { loadBidAward } from '../lib/loadBidAward'
 import { loadRestoreBackups, restoreEstimateVersion, restoreMessage, type RestoreBackup } from '../lib/estimateRestore'
 import ConfirmDialog from '../components/ConfirmDialog'
 import ViewOnlyBanner from '../components/ViewOnlyBanner'
+import PhoneEstimate from '../components/PhoneEstimate'
+import { usePhone } from '../lib/phone'
 import PricingWarnings from '../components/PricingWarnings'
 import { groupPricingWarnings, type WarningLocation } from '../lib/pricingWarnings'
 import BidReviewPanel from '../components/BidReviewPanel'
@@ -63,6 +65,7 @@ export default function Estimate() {
   const [searchParams] = useSearchParams()
   const requestedCo = searchParams.get('co')
   const { isAdmin, canEdit, session } = useAuth()
+  const phone = usePhone()
   const review = useBidReview(id, canEdit)
   const reloadReview = review.reload
   const [bid, setBid] = useState<Bid | null>(null)
@@ -869,6 +872,74 @@ export default function Estimate() {
     )
   }
 
+  const summaryPanel = (
+      <div className="estimate-summary-panel" id="estimate-summary" tabIndex={-1}>
+        <h2>{bid.status === "won" ? "Job summary" : "Bid summary"}</h2>
+        <div className="estimate-summary-lines">
+          <TotalCell label="Rooms" title="Every room in the base bid. Options are priced separately." value={fmtMoney(pricing.cabinetTotal)} />
+          <TotalCell label="Added costs" value={fmtMoney(pricing.addersTotal)} />
+          {pricing.adjustment !== 0 && (
+            <TotalCell label={pricing.adjustment < 0 ? 'Discount' : 'Price add'} value={fmtMoney(pricing.adjustment)} />
+          )}
+          {bid.status === 'won' && <TotalCell label="Working estimate" value={fmtMoney(pricing.contractAmount)} muted />}
+          {bid.status === 'won' && revenue.source === 'accepted' && <><TotalCell label="Accepted original" value={fmtMoney(revenue.original)} /><TotalCell label="Approved COs" value={fmtMoney(revenue.approvedChanges)} /></>}
+          <TotalCell label={bid.status === "won" && revenue.source === "unavailable" ? "Contract unavailable" : bid.status === "won" && revenue.source !== "accepted" ? "Unconfirmed contract" : bid.status === "won" ? "Contract" : "Bid total"} value={bid.status === "won" && awardLoading ? "Loading…" : fmtMoney(revenue.amount)} strong title={revenue.note} />
+          <TotalCell label={bid.tax_exempt ? 'Tax (exempt)' : 'Tax'} value={fmtMoney(revenueTax)} />
+          {bid.status === "won" && jobPricing && <><TotalCell label="Production shop hrs" value={jobPricing.costBreakdown.shopHours.toFixed(1)} /><TotalCell label="Production install hrs" value={jobPricing.installHours.toFixed(1)} /></>}
+          {unacceptedOptionsTotal > 0 && (
+            <TotalCell
+              label={bid.status === "won" ? "Unaccepted options" : "Options"}
+              value={fmtMoney(unacceptedOptionsTotal)}
+              title={bid.status === "won" ? "Current estimated price for options not included in the accepted scope." : "What the contract would rise by if every option were taken — cabinets plus each option’s share of install, delivery, and added costs"}
+            />
+          )}
+          {pendingCoTotal !== 0 && (
+            <TotalCell
+              label="Pending COs"
+              value={fmtMoney(pendingCoTotal)}
+              title="Draft change orders — join the contract when approved"
+            />
+          )}
+          {isAdmin && (
+            <>
+              <p className="estimate-summary-private">Only admins see this</p>
+              <TotalCell label={bid.status === "won" ? "Production cost" : "True cost"} value={fmtMoney(jobCost)} muted />
+              <TotalCell
+                label="Proj. profit"
+                value={fmtMoney(revenueProfitAmount)}
+                strong
+                tone={revenueProfitAmount != null && revenueProfitAmount < 0 ? 'bad' : revenueMargin != null && revenueMargin < 0.1 ? 'warn' : 'good'}
+              />
+              <TotalCell
+                label="Margin"
+                value={revenueMargin == null ? '—' : `${(revenueMargin * 100).toFixed(1)}%`}
+                strong
+                tone={revenueMargin != null && revenueMargin < 0 ? 'bad' : revenueMargin != null && revenueMargin < 0.1 ? 'warn' : 'good'}
+                title={`Projected profit ${fmtMoney(revenueProfitAmount)} based on contract revenue less included production costs. Labor and overhead are included in the combined hourly cost rate.`}
+              />
+            </>
+          )}
+        </div>
+        {isAdmin && !phone && <Link to={`/bids/${bid.id}/math`} className="index-secondary estimate-math-link print:hidden" title="See every calculation behind these numbers">Show the math</Link>}
+      </div>
+  )
+  const notices = <>
+      {saves.error && <SaveFeedback state={saves} retry={saves.queue.retry} />}
+      {restoreSuccess && <div role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 flex items-center gap-3"><p className="flex-1">{restoreSuccess}</p><button className="index-secondary" onClick={() => setRestoreSuccess(null)}>Dismiss</button></div>}
+      {error && <div className="save-feedback save-failed" role="alert"><div><strong>This action could not be completed.</strong><p>The workspace is still available. Check the action before trying it again.</p><details><summary>Error details</summary>{error}</details></div><button className="index-secondary" onClick={() => setError(null)}>Dismiss message</button></div>}
+      {canEdit && canReviewEstimate(bid) && <BidReviewPanel missingPrices={warningGroups.missing.length} assignedEstimatorId={review.context?.assigned_estimator_id} estimators={review.context?.estimators} history={review.context?.history} bidId={bid.id} review={review.context?.review ?? null} admin={isAdmin} editor={canEdit} busy={review.busy || snapshotting} blocked={saves.pending > 0 || actionBusy > 0} available={!!review.context} error={review.error} onAction={reviewAction} onRetry={() => void review.reload()} />}
+
+      {bid.status === 'won' && (scopeLoading ? <p role="status">Loading production scope…</p> : scopeError ? <p role="alert">Could not load awarded production scope: {scopeError}. Refresh to retry.</p> : jobScope && <ProductionScopeNotice scope={jobScope} bidId={bid.id} awarded />)}
+  </>
+
+  if (phone) {
+    const room = (area: Area) => ({ area, price: (area.is_alternate && !area.change_order_id ? pricing.alternateAllIn.get(area.id) : null) ?? pricing.areaTotals.get(area.id)?.price ?? 0 })
+    return <PhoneEstimate bidId={bid.id} status={notices} summary={summaryPanel} canEdit={canEdit} missing={warningGroups.missing.length}
+      rooms={baseAreas.map(room)} linesByArea={linesByArea} ctx={ctx} adders={pricing.baseAdders}
+      finishes={bidFinishes} slots={SLOTS.filter(slot => usedSlots.has(slot))} openChangeId={selectedCoId}
+      changes={changeOrders.map(co => ({ co, amount: co.status === 'approved' ? Number(co.amount ?? 0) : coDelta(co), rooms: areas.filter(area => area.change_order_id === co.id).map(room) }))} />
+  }
+
   return (
     <div className="zaid-page zaid-estimate space-y-5">
       <div className="print-title flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -881,12 +952,7 @@ export default function Estimate() {
       </div>
       {!canEdit && <ViewOnlyBanner />}
 
-      {saves.error && <SaveFeedback state={saves} retry={saves.queue.retry} />}
-      {restoreSuccess && <div role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 flex items-center gap-3"><p className="flex-1">{restoreSuccess}</p><button className="index-secondary" onClick={() => setRestoreSuccess(null)}>Dismiss</button></div>}
-      {error && <div className="save-feedback save-failed" role="alert"><div><strong>This action could not be completed.</strong><p>The workspace is still available. Check the action before trying it again.</p><details><summary>Error details</summary>{error}</details></div><button className="index-secondary" onClick={() => setError(null)}>Dismiss message</button></div>}
-      {canEdit && canReviewEstimate(bid) && <BidReviewPanel missingPrices={warningGroups.missing.length} assignedEstimatorId={review.context?.assigned_estimator_id} estimators={review.context?.estimators} history={review.context?.history} bidId={bid.id} review={review.context?.review ?? null} admin={isAdmin} editor={canEdit} busy={review.busy || snapshotting} blocked={saves.pending > 0 || actionBusy > 0} available={!!review.context} error={review.error} onAction={reviewAction} onRetry={() => void review.reload()} />}
-
-      {bid.status === 'won' && (scopeLoading ? <p role="status">Loading production scope…</p> : scopeError ? <p role="alert">Could not load awarded production scope: {scopeError}. Refresh to retry.</p> : jobScope && <ProductionScopeNotice scope={jobScope} bidId={bid.id} awarded />)}
+      {notices}
       <PricingWarnings groups={warningGroups} canEdit={canEdit} coNumbers={coNumberByAreaId}
         disabled={saves.pending > 0 || actionBusy > 0 || snapshotting || !!saves.error}
         onJump={jumpToWarning} onRefresh={loadAll} onError={setError} />
@@ -1286,55 +1352,7 @@ export default function Estimate() {
 
 </div>
 </div>      {/* Pinned title-block totals bar (sits above the phone tab bar) */}
-      <div className="estimate-summary-panel" id="estimate-summary" tabIndex={-1}>
-        <h2>{bid.status === "won" ? "Job summary" : "Bid summary"}</h2>
-        <div className="estimate-summary-lines">
-          <TotalCell label="Rooms" title="Every room in the base bid. Options are priced separately." value={fmtMoney(pricing.cabinetTotal)} />
-          <TotalCell label="Added costs" value={fmtMoney(pricing.addersTotal)} />
-          {pricing.adjustment !== 0 && (
-            <TotalCell label={pricing.adjustment < 0 ? 'Discount' : 'Price add'} value={fmtMoney(pricing.adjustment)} />
-          )}
-          {bid.status === 'won' && <TotalCell label="Working estimate" value={fmtMoney(pricing.contractAmount)} muted />}
-          {bid.status === 'won' && revenue.source === 'accepted' && <><TotalCell label="Accepted original" value={fmtMoney(revenue.original)} /><TotalCell label="Approved COs" value={fmtMoney(revenue.approvedChanges)} /></>}
-          <TotalCell label={bid.status === "won" && revenue.source === "unavailable" ? "Contract unavailable" : bid.status === "won" && revenue.source !== "accepted" ? "Unconfirmed contract" : bid.status === "won" ? "Contract" : "Bid total"} value={bid.status === "won" && awardLoading ? "Loading…" : fmtMoney(revenue.amount)} strong title={revenue.note} />
-          <TotalCell label={bid.tax_exempt ? 'Tax (exempt)' : 'Tax'} value={fmtMoney(revenueTax)} />
-          {bid.status === "won" && jobPricing && <><TotalCell label="Production shop hrs" value={jobPricing.costBreakdown.shopHours.toFixed(1)} /><TotalCell label="Production install hrs" value={jobPricing.installHours.toFixed(1)} /></>}
-          {unacceptedOptionsTotal > 0 && (
-            <TotalCell
-              label={bid.status === "won" ? "Unaccepted options" : "Options"}
-              value={fmtMoney(unacceptedOptionsTotal)}
-              title={bid.status === "won" ? "Current estimated price for options not included in the accepted scope." : "What the contract would rise by if every option were taken — cabinets plus each option’s share of install, delivery, and added costs"}
-            />
-          )}
-          {pendingCoTotal !== 0 && (
-            <TotalCell
-              label="Pending COs"
-              value={fmtMoney(pendingCoTotal)}
-              title="Draft change orders — join the contract when approved"
-            />
-          )}
-          {isAdmin && (
-            <>
-              <p className="estimate-summary-private">Only admins see this</p>
-              <TotalCell label={bid.status === "won" ? "Production cost" : "True cost"} value={fmtMoney(jobCost)} muted />
-              <TotalCell
-                label="Proj. profit"
-                value={fmtMoney(revenueProfitAmount)}
-                strong
-                tone={revenueProfitAmount != null && revenueProfitAmount < 0 ? 'bad' : revenueMargin != null && revenueMargin < 0.1 ? 'warn' : 'good'}
-              />
-              <TotalCell
-                label="Margin"
-                value={revenueMargin == null ? '—' : `${(revenueMargin * 100).toFixed(1)}%`}
-                strong
-                tone={revenueMargin != null && revenueMargin < 0 ? 'bad' : revenueMargin != null && revenueMargin < 0.1 ? 'warn' : 'good'}
-                title={`Projected profit ${fmtMoney(revenueProfitAmount)} based on contract revenue less included production costs. Labor and overhead are included in the combined hourly cost rate.`}
-              />
-            </>
-          )}
-        </div>
-        {isAdmin && <Link to={`/bids/${bid.id}/math`} className="index-secondary estimate-math-link print:hidden" title="See every calculation behind these numbers">Show the math</Link>}
-      </div>
+      {summaryPanel}
 
 </div>
 
