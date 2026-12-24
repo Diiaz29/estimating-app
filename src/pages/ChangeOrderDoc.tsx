@@ -27,11 +27,19 @@ import '../proposal.css'
 export default function ChangeOrderDoc() {
   const { id, coId } = useParams<{ id: string; coId: string }>()
   const { canEdit, session } = useAuth()
-  const [signers, setSigners] = useState<Profile[]>([])
+  // People sign as themselves only, so nobody else's signature is even loaded.
+  const userId = session?.user.id
+  const [signer, setSigner] = useState<Pick<Profile, 'signature_data' | 'signer_name' | 'signer_title'> | null>(null)
   const [signed, setSigned] = useState(false)
   useEffect(() => {
-    supabase!.from('profiles').select('id, email, role, created_at, signature_data, signer_name, signer_title').then(({ data }) => setSigners((data ?? []) as Profile[]))
-  }, [])
+    setSigner(null)
+    setSigned(false)
+    if (!userId) return
+    let current = true
+    void supabase!.from('profiles').select('signature_data, signer_name, signer_title').eq('id', userId).maybeSingle()
+      .then(({ data }) => { if (current) setSigner(data) })
+    return () => { current = false }
+  }, [userId])
   const [bid, setBid] = useState<Bid | null>(null)
   const [award, setAward] = useState<BidAward | null>(null)
   const [changes, setChanges] = useState<ChangeOrder[]>([])
@@ -141,10 +149,6 @@ export default function ChangeOrderDoc() {
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
   if (!bid || !co || !contractLoaded) return <Loading />
 
-  // the vendor signer is whoever created the CO (fall back to the signed-in user)
-  const signer = co.created_by
-    ? signers.find((p) => p.email === co.created_by)
-    : signers.find((p) => p.id === session?.user.id)
   const coAreas = areas.filter((a) => a.change_order_id === co.id)
   const approved = co.status === 'approved'
   const coAdj = Number(co.price_adjustment ?? 0)
@@ -251,7 +255,7 @@ export default function ChangeOrderDoc() {
           </label>}
           {signer?.signature_data && <label className="proposal-check">
             <input type="checkbox" checked={signed} onChange={e => setSigned(e.target.checked)} />
-            <span>Add {signer.signer_name ? `${signer.signer_name}'s` : 'the company'} signature<small>Signs this copy for {company.company_name || 'the company'}. Leave it off to sign by hand.</small></span>
+            <span>Add my signature<small>Signs this copy for {company.company_name || 'the company'}. Leave it off to sign by hand.</small></span>
           </label>}
         </div>}
         {saveError && <p className="proposal-note" role="alert">The reason could not be saved. It has to save before you can print. <button type="button" className="index-secondary" onClick={() => void saveDescription()}>Try again</button></p>}
