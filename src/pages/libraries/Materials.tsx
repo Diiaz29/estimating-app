@@ -224,7 +224,7 @@ export function CostCell({ value, onSave, label = 'Cost' }: { label?: string; va
           setEditing(true)
         }}
         className={`group rounded px-1.5 py-0.5 tabular-nums underline decoration-dotted decoration-slate-300 underline-offset-4 hover:bg-amber-50 hover:decoration-amber-500 ${
-          value == null ? 'text-red-500 font-medium' : ''
+          value == null ? 'text-red-700 font-medium' : ''
         }`}
         aria-label={`${label}: ${value == null ? 'not set' : fmtCost(value)}`}
         title="Click to edit price"
@@ -253,7 +253,7 @@ export function CostCell({ value, onSave, label = 'Cost' }: { label?: string; va
         if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
         if (e.key === 'Escape') setEditing(false)
       }}
-      className="w-24 rounded-md border border-slate-400 px-1.5 py-0.5 text-right text-sm focus:border-slate-800 focus:outline-none"
+      className="w-24 rounded-md border border-slate-400 px-1.5 py-0.5 text-right text-sm focus:border-slate-800"
     />
   )
 }

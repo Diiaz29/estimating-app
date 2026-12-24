@@ -118,7 +118,7 @@ export default function MathView() {
         </span>
       </div>
       <h1 className="print-title text-lg font-semibold tracking-tight">
-        <span className="mr-2 font-mono text-sm text-slate-500">{bid.job_number}</span>
+        <span className="mr-2 code-text text-sm text-slate-500">{bid.job_number}</span>
         {bid.name}
       </h1>
       <p className="text-sm text-slate-500">

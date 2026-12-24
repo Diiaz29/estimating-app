@@ -137,7 +137,7 @@ function BidResults() {
           Win / loss by contractor
         </h2>
         <p className="mb-3 text-sm">Only the winning contractor gets credit. Bids won through another contractor are excluded from the win rate.</p>
-        {noWinner.length > 0 && <p className="mb-3 text-sm">Choose a winning contractor for {noWinner.map(b => <Link className="mr-2 underline" to={`/bids/${b.id}`} key={b.id}>{b.job_number}</Link>)}</p>}
+        {noWinner.length > 0 && <p className="mb-3 text-sm">Choose a winning contractor for {noWinner.map(b => <Link className="mr-2 underline" to={`/bids/${b.id}`} key={b.id}><span className="code-text">{b.job_number}</span></Link>)}</p>}
         {byGC.length === 0 ? (
           <p className="rounded-lg border-2 border-dashed border-slate-300 bg-white p-5 text-sm text-slate-500">
             No bids linked to contractors yet.
@@ -165,7 +165,7 @@ function BidResults() {
                     </td>
                     <td data-label="Bids" className="px-2 py-2 text-right tabular-nums">{r.total}</td>
                     <td data-label="Won" className="px-2 py-2 text-right tabular-nums text-emerald-700">{r.won}</td>
-                    <td data-label="Lost" className="px-2 py-2 text-right tabular-nums text-red-600">{r.lost}</td>
+                    <td data-label="Lost" className="px-2 py-2 text-right tabular-nums">{r.lost}</td>
                     <td data-label="Win rate" className="px-2 py-2 text-right tabular-nums">
                       {r.winRate == null ? '—' : `${Math.round(r.winRate * 100)}%`}
                     </td>
@@ -198,7 +198,7 @@ function BidResults() {
                   to={`/bids/${b.id}`}
                   className={`flex flex-wrap items-center gap-x-3 px-4 py-2.5 hover:bg-slate-50 ${i > 0 ? 'border-t border-slate-100' : ''}`}
                 >
-                  <span className="font-mono text-xs text-slate-500">{b.job_number}</span>
+                  <span className="code-text text-xs text-slate-500">{b.job_number}</span>
                   <span className="min-w-0 flex-1 truncate text-sm font-medium">{b.name}</span>
                   {!winners.has(b.id) && <span className="text-xs">No winning contractor</span>}
                   {isWorkingValue(b) && <span className="text-xs text-slate-500">Estimate</span>}{valueNote(b) && <span className="text-xs text-slate-500">{valueNote(b)}</span>}

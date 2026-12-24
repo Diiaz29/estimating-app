@@ -1,7 +1,7 @@
 @media screen {
   .zaid-app .app-modal.sheet-requests { width:min(680px, calc(100vw - 24px)); }
   .sheet-requests fieldset { padding:18px 20px 0; min-width:0; overflow-wrap:anywhere; }
-  .sheet-requests footer { position:sticky; bottom:0; padding:14px 20px; background:var(--z-paper); border-top:1px solid var(--z-line); }
+  .sheet-requests footer { position:sticky; bottom:0; padding:14px 20px; background:var(--z-paper); }
   .sheet-request-item { display:grid; grid-template-columns:minmax(0,1fr) 85px; gap:12px; align-items:center; padding:10px 0; border-top:1px solid var(--z-line); scroll-margin-bottom:100px; }
   .sheet-request-item label { display:flex; gap:12px; align-items:center; }
   .sheet-request-item input[type=checkbox] { width:18px; height:18px; flex:none; }

@@ -873,7 +873,7 @@ export default function Estimate() {
     <div className="zaid-page zaid-estimate space-y-5">
       <div className="print-title flex flex-wrap items-center gap-x-3 gap-y-2">
         <Link to={`/bids/${bid.id}`} className="-my-2 shrink-0 py-2 text-sm text-slate-500 hover:text-slate-900">
-          <UiIcon name="left" /> {bid.job_number}
+          <UiIcon name="left" /> <span className="code-text">{bid.job_number}</span>
         </Link>
         <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">
           {bid.name} — estimate
@@ -1426,7 +1426,7 @@ function CoAdjInput({ value, onSave }: { value: number; onSave: (v: number) => v
         onBlur={commit}
         onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
         placeholder="0"
-        className="w-24 rounded border border-slate-200 px-1.5 py-1 text-right text-base tabular-nums focus:border-slate-800 focus:outline-none sm:text-sm"
+        className="w-24 rounded border border-slate-200 px-1.5 py-1 text-right text-base tabular-nums focus:border-slate-800 sm:text-sm"
       />
     </label>
   )
@@ -1508,7 +1508,7 @@ function HiddenAdjRow({ amount, onSave }: { amount: number; onSave: (v: number) 
           onBlur={commit}
           onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
           placeholder="0"
-          className={`w-28 rounded border px-2 py-1 text-right text-base tabular-nums focus:border-slate-800 focus:outline-none sm:text-sm ${
+          className={`w-28 rounded border px-2 py-1 text-right text-base tabular-nums focus:border-slate-800 sm:text-sm ${
             amount !== 0 ? 'border-violet-500 bg-violet-50' : 'border-slate-200'
           }`}
         />
@@ -1566,7 +1566,7 @@ function AdjustmentRow({
         }}
         onBlur={commit}
         placeholder="reason — shows on the proposal (e.g. Preferred-customer discount)"
-        className="min-w-0 flex-1 basis-48 rounded border border-slate-200 px-2 py-1 text-base focus:border-slate-800 focus:outline-none sm:text-sm"
+        className="min-w-0 flex-1 basis-48 rounded border border-slate-200 px-2 py-1 text-base focus:border-slate-800 sm:text-sm"
       />
       <div className="flex items-center gap-1">
         <span className="text-xs text-slate-400">$</span>
@@ -1582,7 +1582,7 @@ function AdjustmentRow({
           onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
           placeholder="0"
           title="Negative for a discount, positive to add price"
-          className="w-28 rounded border border-slate-200 px-2 py-1 text-right text-base tabular-nums focus:border-slate-800 focus:outline-none sm:text-sm"
+          className="w-28 rounded border border-slate-200 px-2 py-1 text-right text-base tabular-nums focus:border-slate-800 sm:text-sm"
         />
       </div>
       {amount !== 0 && (
@@ -2048,7 +2048,7 @@ function SubMarkupInput({ value, fallback, onSave }: { value: number | null; fal
         onBlur={commit}
         onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
         placeholder={toPct(fallback)}
-        className={`w-12 rounded border px-1 py-0.5 text-right text-xs tabular-nums focus:border-slate-800 focus:outline-none ${
+        className={`w-12 rounded border px-1 py-0.5 text-right text-xs tabular-nums focus:border-slate-800 ${
           value != null ? 'border-violet-500 bg-violet-50 text-violet-800' : 'border-slate-200'
         }`}
       />
@@ -2111,7 +2111,7 @@ function LineRow({
             value={nameDraft}
             onChange={(e) => setNameDraft(e.target.value)}
             onBlur={() => nameDraft !== line.name && onPatch({ name: nameDraft })}
-            className="w-full min-w-24 rounded border border-slate-200 px-2 py-1 text-base focus:border-slate-800 focus:outline-none sm:min-w-32 sm:text-sm"
+            className="w-full min-w-24 rounded border border-slate-200 px-2 py-1 text-base focus:border-slate-800 sm:min-w-32 sm:text-sm"
           />
         )}
         {p.warnings.length > 0 && (
@@ -2139,7 +2139,7 @@ function LineRow({
               onChange={(e) => setPriceDraft(e.target.value)}
               onBlur={() => onPatch({ unit_price: priceDraft === '' ? null : Number(priceDraft) })}
               placeholder={line.kind === 'sub' ? 'quote $' : 'price $'}
-              className="w-28 rounded border border-slate-200 px-1.5 py-1 text-right text-base tabular-nums focus:border-slate-800 focus:outline-none"
+              className="w-28 rounded border border-slate-200 px-1.5 py-1 text-right text-base tabular-nums focus:border-slate-800"
             />
           </div>
         )}
@@ -2159,7 +2159,7 @@ function LineRow({
             if (next) { next.focus(); next.select() }
             else e.currentTarget.blur()
           }}
-          className="w-16 rounded border border-slate-200 px-1.5 py-1 text-right text-base tabular-nums focus:border-slate-800 focus:outline-none sm:w-20 sm:text-sm"
+          className="w-16 rounded border border-slate-200 px-1.5 py-1 text-right text-base tabular-nums focus:border-slate-800 sm:w-20 sm:text-sm"
         />
       </td>
       <td className="w-12 px-1 py-1.5 text-center">
@@ -2205,7 +2205,7 @@ function LineRow({
             onChange={(e) => setPriceDraft(e.target.value)}
             onBlur={() => onPatch({ unit_price: priceDraft === '' ? null : Number(priceDraft) })}
             placeholder={line.kind === 'sub' ? 'quote $' : 'price $'}
-            className="w-24 rounded border border-slate-200 px-1.5 py-1 text-right text-sm tabular-nums focus:border-slate-800 focus:outline-none"
+            className="w-24 rounded border border-slate-200 px-1.5 py-1 text-right text-sm tabular-nums focus:border-slate-800"
           />
         )}
       </td>

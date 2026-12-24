@@ -1,7 +1,7 @@
 @media screen {
   .zaid-app .bid-follow-ups {
     padding: 18px 20px;
-    border: 1px solid var(--z-line);
+    border:0; 
     border-radius: 7px;
     background: var(--z-paper);
     scroll-margin-top: 96px;
@@ -19,8 +19,6 @@
   .follow-up-title a { color: var(--z-accent); font-size: 13px; }
   .follow-up-reminder, .follow-up-title a { display: inline-flex; align-items: center; gap: 6px; }
   .follow-up-reminder { color: var(--z-muted); font-size: 13px; font-weight: 500; }
-  .follow-up-reminder.is-due { color: #92400e; font-weight: 600; }
-  .dark .follow-up-reminder.is-due { color: #fbbf5b; }
   .follow-up-reminder svg { width: 15px; height: 15px; }
   .follow-up-last {
     min-width: 0;
@@ -39,7 +37,7 @@
   .zaid-followups .follow-up-last { flex-basis: 100%; order: 4; margin: 3px 0; }
   .dashboard-reminder { order: 5; flex-basis: 100%; margin-top: 5px; }
   .zaid-app .dashboard-reminder .index-secondary { min-height: 32px; padding: 5px 10px; font-size: 12px; }
-  .bid-follow-ups .follow-up-head ~ details { margin-top: 12px; border-top: 1px solid var(--z-line); padding-top: 12px; }
+  .bid-follow-ups .follow-up-head ~ details { margin-top: 12px; padding-top: 12px; }
   .bid-follow-ups summary { cursor: pointer; font-size: 13px; font-weight: 600; }
   .bid-follow-ups summary span { font-weight: 400; color: var(--z-muted); }
   .bid-follow-ups ol { max-height: 310px; overflow-y: auto; margin-top: 10px; }
@@ -56,7 +54,7 @@
   .follow-up-form textarea { resize: vertical; }
   .follow-up-form p[role=alert], .follow-up-error { color: #b91c1c; font-size: 13px; }
   .dark .follow-up-form p[role=alert], .dark .follow-up-error { color: #fca5a5; }
-  .follow-up-dialog .app-modal-actions { flex-wrap: wrap; padding-top: 16px; border-top: 1px solid var(--z-line); }
+  .follow-up-dialog .app-modal-actions { flex-wrap: wrap; padding-top: 16px; }
   @media (max-width: 640px) {
     .zaid-app .bid-follow-ups { padding: 16px; }
     .follow-up-actions { flex: 1 1 100%; justify-content: start; }

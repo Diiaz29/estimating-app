@@ -335,7 +335,7 @@ export default function Settings() {
                       onChange={(e) => change(s.key, e.target.value)}
                       onBlur={() => saver.leave()}
                       onKeyDown={e => { if (e.key === 'Enter') void saver.flush() }}
-                      className={`w-28 rounded-md border px-2 py-1.5 text-right text-sm tabular-nums focus:border-slate-800 focus:outline-none ${
+                      className={`w-28 rounded-md border px-2 py-1.5 text-right text-sm tabular-nums focus:border-slate-800 ${
                         invalid[s.key] ? 'border-red-700' : 'border-slate-300'
                       }`}
                     />

@@ -3,8 +3,8 @@
     padding: 0;
     background: var(--z-paper);
     color: var(--z-ink);
-    border: 1px solid var(--z-line);
-    border-left: 3px solid #b88334;
+    border:0; 
+    border-left: 3px solid #b87634;
     border-radius: 6px;
     font-size: 14px;
     overflow-wrap: anywhere;
@@ -23,5 +23,5 @@
     white-space: normal; color: var(--z-accent);
   }
   .zaid-app .estimate-warnings .index-secondary { min-height: 32px; padding: 5px 10px; font-size: 13px; }
-  .estimate-items-table tr[data-warning-jump] { outline: 2px solid #b88334; outline-offset: -2px; }
+  .estimate-items-table tr[data-warning-jump] { outline: 2px solid #b87634; outline-offset: -2px; }
 }

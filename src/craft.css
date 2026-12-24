@@ -1,0 +1,93 @@
+/* House rules for the finish of every screen. Colors, borders and motion follow
+   the ZAID tokens; customer documents keep their own typesetting. */
+
+/* Google's copy of this font drops the slashed zero, so codes use IBM's original. */
+@font-face { font-family:'Plex Mono Codes'; font-weight:400; font-display:swap; src:url('./fonts/IBMPlexMono-Regular-Latin1.woff2') format('woff2'); }
+@font-face { font-family:'Plex Mono Codes'; font-weight:500 700; font-display:swap; src:url('./fonts/IBMPlexMono-Medium-Latin1.woff2') format('woff2'); }
+
+@media screen {
+  /* Job, product and color codes: 0 can't be read as O. */
+  .zaid-app .code-text { font-family:'Plex Mono Codes', ui-monospace, monospace; font-size:.94em; font-variant-numeric:slashed-zero tabular-nums; font-feature-settings:'zero'; letter-spacing:-.01em; }
+
+  /* Fewer lines: a panel is its own fill, so it needs no outline or rule under its title. */
+  .zaid-app :is(div, section, article, nav, form, ul, ol, details, aside):is(.border, .border-2):is([class*='border-slate-']):not(.light-doc, .light-doc *, .border-dashed) { border-color:transparent; }
+  .zaid-app :is(.border-b-2, .border-x-2):not(.light-doc, .light-doc *, button, a) { border-color:transparent; }
+  .zaid-app :is(div, section, form):is(.border-t-2, .border-t.pt-4):not(.light-doc, .light-doc *) { border-color:transparent; }
+
+  /* Buttons are one line. Lists of choices that happen to be buttons may wrap. */
+  .zaid-app :is(button, .index-primary, .index-secondary, a[class*='bg-slate-9']):not(.light-doc *, .wraps) { white-space:nowrap; }
+
+  /* A date's calendar button takes focus inside the field; ring the field. */
+  .zaid-app input:is([type=date], [type=time], [type=datetime-local], [type=month]):focus-within { outline:2px solid var(--z-accent); outline-offset:1px; }
+
+  /* Regular weight gets thin at small sizes. */
+  .zaid-app :where(.text-xs, small, [class*='text-[10px]'], [class*='text-[11px]'], table th):not(.light-doc, .light-doc *) { font-weight:500; }
+
+  .zaid-app .text-slate-300:not(.light-doc, .light-doc *) { color:var(--z-muted); }
+
+  /* Highlights reach past the words; the words stay on the text edge. */
+  .zaid-app :is(.is-late, .is-due):is(span, small),
+  .zaid-app .text-highlight {
+    width:fit-content; margin-inline:-6px; padding:1px 6px; border-radius:4px; background:var(--z-attention); color:var(--z-attention-ink); font-weight:600;
+    -webkit-box-decoration-break:clone; box-decoration-break:clone;
+  }
+  .project-next .is-due { align-self:flex-end; }
+  @media (max-width:1000px) { .project-next .is-due { align-self:flex-start; } }
+  .zaid-app .project-list .is-late { display:inline-block; }
+  .zaid-app .project-list .is-late small { color:inherit; }
+
+  /* Someone's own words: the opening mark hangs so the text keeps its edge. */
+  .zaid-app .quoted { quotes:'\201C' '\201D'; }
+  .zaid-app .quoted::before { content:open-quote; display:inline-block; width:.5em; margin-left:-.5em; }
+  .zaid-app .quoted::after { content:close-quote; }
+
+  /* Nothing scrolls sideways on a phone: choices become a menu, rows become cards. */
+  .library-category-select { display:none; }
+  .zaid-app .library-workspace { grid-template-columns:270px minmax(0, 1fr); }
+  @media (max-width:1100px) {
+    .zaid-app .library-workspace { grid-template-columns:minmax(0, 1fr); }
+    .zaid-app .library-category-nav { display:none; }
+    .zaid-app .library-category-select { display:grid; gap:6px; padding:16px 16px 0; color:var(--z-muted); font-size:13px; }
+    .zaid-app .library-category-select > select { width:100%; min-height:44px; padding:10px 12px; border:1px solid var(--z-control); font-size:16px; }
+  }
+  @media (max-width:800px) {
+    .zaid-app .estimate-area-nav { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:4px; overflow:visible; }
+    .zaid-app .estimate-area-nav[hidden] { display:none; }
+    .zaid-app .estimate-area-nav h2 { grid-column:1 / -1; }
+    .zaid-app .estimate-area-nav button { min-width:0; min-height:44px; }
+  }
+  @media (max-width:1100px) {
+    .zaid-app .zaid-reports { grid-template-columns:minmax(0, 1fr); }
+    .zaid-app .zaid-reports > * { grid-column:1; }
+  }
+  @media (max-width:360px) { .zaid-app .estimate-area-nav { grid-template-columns:minmax(0, 1fr); } }
+  .zaid-app .construction-heading-actions { flex-wrap:wrap; min-width:0; }
+  @media (max-width:800px) { .zaid-app .construction-time-report-heading { flex-wrap:wrap; } }
+  @media (min-width:701px) and (max-width:1000px) { .zaid-app .team-calendar-create-actions { flex-direction:column; } }
+  @media (max-width:640px) {
+    .zaid-app table.phone-cards:not(.light-doc *) { min-width:0; }
+    .zaid-app .phone-cards, .zaid-app .phone-cards :is(tbody, tfoot) { display:block; }
+    .zaid-app .phone-cards thead { display:none; }
+    .zaid-app .phone-cards tr { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px 16px; padding:16px; }
+    .zaid-app table.phone-cards:not(.light-doc *) td { display:block; padding:0; text-align:left; }
+    .zaid-app table.phone-cards:not(.light-doc *) td:empty { display:none; }
+    .zaid-app .phone-cards td:last-child:not([data-label]):not(.is-wide) { grid-column:2; justify-self:end; }
+    .zaid-app .phone-cards td > button { min-width:44px; min-height:44px; margin:-8px -14px -8px 0; }
+    .zaid-app .phone-cards td.is-wide { grid-column:1 / -1; order:-1; }
+    .zaid-app .phone-cards td[data-label]::before { content:attr(data-label); display:block; margin-bottom:4px; color:var(--z-muted); font-size:12px; font-weight:500; }
+    .zaid-app .phone-cards td > input:not([type=checkbox]) { width:100%; text-align:left; }
+    .zaid-app .overflow-x-auto:has(> .estimate-items-table) { overflow:visible; }
+    .zaid-app .actuals-compare, .zaid-app .actuals-compare :is(thead, tbody, tfoot) { display:block; }
+    .zaid-app .actuals-compare tr { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:2px 8px; padding:12px 16px; }
+    .zaid-app table.actuals-compare:not(.light-doc *) :is(th, td) { padding:0; font-size:14px; background:transparent; }
+    .zaid-app table.actuals-compare:not(.light-doc *) th { font-size:12px; }
+    .zaid-app .actuals-compare td:first-child { grid-column:1 / -1; }
+    .zaid-app .actuals-compare td[colspan] { grid-column:span 2; }
+    .zaid-app .actuals-compare :is(th:first-child, td:empty) { display:none; }
+  }
+  .zaid-app .zaid-header-tools select { min-width:92px; }
+  .zaid-app .library-records label:has(> input[type=number]) { display:flex; align-items:center; gap:8px; }
+  @media (max-width:800px) {
+    .workspace-menu-open .workspace-sidebar { height:auto; bottom:0; }
+  }
+}

@@ -6,15 +6,18 @@
     --zaid-sand: #c7b299;
     --z-canvas: #ffffff;
     --z-paper: #faf8f5;
-    --z-soft: #efe8de;
-    --z-hover: #e7ddcf;
-    --z-ink: #171b1e;
-    --z-muted: #655d56;
-    --z-line: #e1d9cf;
-    --z-control: #8f8073;
+    --z-soft: #efe6de;
+    --z-hover: #e7dbcf;
+    --z-ink: #1e1a17;
+    --z-muted: #655e56;
+    --z-line: #e1d8cf;
+    --z-control: #8f8173;
     --z-accent: var(--zaid-brown);
-    --z-action-hover: #403631;
+    --z-action-hover: #403831;
     --z-on-accent: #ffffff;
+    --z-attention: #f8e6d3;
+    --z-attention-ink: #6b3600;
+    --z-shadow: 83 71 65;
     --z-ease: cubic-bezier(.16, 1, .3, 1);
     background: var(--z-canvas);
     color: var(--z-ink);
@@ -27,15 +30,18 @@
   .zaid-app.dark {
     --z-canvas: #1d1b19;
     --z-paper: #27231f;
-    --z-soft: #352e28;
-    --z-hover: #40372f;
-    --z-ink: #f4f0ea;
+    --z-soft: #352f28;
+    --z-hover: #40382f;
+    --z-ink: #f4efea;
     --z-muted: #bdb2a7;
-    --z-line: #48413b;
+    --z-line: #48423b;
     --z-control: #8e8174;
     --z-accent: var(--zaid-sand);
-    --z-action-hover: #dfcbb2;
-    --z-on-accent: #171b1e;
+    --z-attention: #4d3820;
+    --z-attention-ink: #f0c79c;
+    --z-shadow: 14 12 10;
+    --z-action-hover: #dfc8b2;
+    --z-on-accent: #1e1a17;
     color-scheme: dark;
   }
   .zaid-app.bg-slate-100 { background: var(--z-canvas); }
@@ -45,11 +51,11 @@
     font-family: 'IBM Plex Sans', system-ui, sans-serif;
     font-size: 16px;
     line-height: 1.5;
-    color: #0f172a;
+    color: #231c16;
     color-scheme: light;
   }
   .zaid-app :not(.light-doc, .light-doc *) { scrollbar-color: var(--z-control) var(--z-canvas); }
-  .zaid-app ::selection { background: var(--zaid-sand); color: #171b1e; }
+  .zaid-app ::selection { background: var(--zaid-sand); color: #1e1a17; }
   .zaid-app :is(a, button, input, select, textarea, summary):not(.light-doc *) {
     -webkit-tap-highlight-color: transparent;
     text-underline-offset: 4px;
@@ -129,7 +135,7 @@
   .zaid-app .zaid-bid-nav > div { top: 156px; gap: 4px; }
   .zaid-app .zaid-bid-nav a { padding: 11px 14px; }
   .zaid-app .zaid-bid-nav a[aria-current='page'] { background: var(--z-soft); color: var(--z-ink); font-weight: 600; }
-  .zaid-app .zaid-library-nav { overflow-x: auto; padding-bottom: 12px; border-bottom: 1px solid var(--z-line); gap: 10px; }
+  .zaid-app .zaid-library-nav { flex-wrap: wrap; padding-bottom: 12px; gap: 10px; }
   .zaid-app .zaid-library-nav a { flex: none; border-radius: 5px; }
 
   /* Main surfaces use open indexes; figures stay beside the work they explain. */
@@ -146,7 +152,7 @@
   .zaid-app .zaid-dashboard > section:first-child .grid > a { background: var(--z-paper); border: 0; border-radius: 8px; padding: 20px 24px; }
   .zaid-app .zaid-dashboard > section:first-child .text-2xl { font-size: 30px; font-weight: 500; }
   .zaid-app .zaid-dashboard .zaid-pipeline > h2 { font-size: 32px; margin-bottom: 22px; }
-  .zaid-app .zaid-bids > .flex:first-child { padding-bottom: 20px; border-bottom: 1px solid var(--z-line); gap: 8px; }
+  .zaid-app .zaid-bids > .flex:first-child { padding-bottom: 20px; gap: 8px; }
   .zaid-app .zaid-bids > .flex:first-child .rounded-full { border-radius: 5px; min-height: 36px; padding-inline: 14px; }
   .zaid-app :is(.zaid-estimate, .zaid-biddetail, .zaid-assemblydetail) > .flex:first-child { margin-bottom: 28px; }
   .zaid-app .zaid-estimate > section { margin-top: 28px; }
@@ -157,14 +163,14 @@
   .zaid-app .zaid-estimate-totals > div > div:first-child { border-left: 0; }
   .zaid-app .zaid-settings > .flex:last-child { gap: 32px; }
   .zaid-app :is(.zaid-settings, .zaid-team, .zaid-overhead) .p-4 { padding: 22px; }
-  .zaid-app .zaid-planroom { height: calc(100dvh - 194px); min-height: 420px; }
+  .zaid-app .zaid-planroom { height: calc(100svh - 194px); min-height: 420px; }
   .zaid-app .zaid-planroom h1 { font-size: 23px; }
   .zaid-app.zaid-login { background:var(--z-canvas); }
   .zaid-login .login-content { max-width:400px; }
   .zaid-login .login-brand { display:flex; align-items:center; justify-content:center; margin-bottom:28px; }
   .zaid-login .login-brand img { width:360px; height:200px; max-width:100%; object-fit:contain; }
   .zaid-login .login-brand span { font-size:24px; font-weight:600; color:var(--z-accent); }
-  .zaid-app.zaid-login .login-card { background:var(--z-paper); border:1px solid var(--z-line); box-shadow:none; }
+  .zaid-app.zaid-login .login-card { background:var(--z-paper); border:0; box-shadow:none; }
   .zaid-login .login-heading { padding:24px 28px 0; }
   .zaid-login .login-heading h1 { font-size:24px; line-height:1.3; }
   .zaid-login form { padding:24px 28px 28px; }
@@ -204,7 +210,7 @@
   .zaid-app :is(.zaid-timeclock, .zaid-receipts, .zaid-actuals, .zaid-jobschedule) > form { background: var(--z-paper); border: 0; padding: 26px; }
   .zaid-app :is(.zaid-timeclock, .zaid-receipts, .zaid-team) > div:first-child > p { max-width: 75ch; }
   .zaid-app :is(.zaid-receipts, .zaid-field) > .border-2 { padding: 26px; background: var(--z-paper); }
-  .zaid-app .zaid-reports > .grid { gap: 24px; padding: 12px 0 24px; border-bottom: 1px solid var(--z-line); }
+  .zaid-app .zaid-reports > .grid { gap: 24px; padding: 12px 0 24px; }
   .zaid-app .zaid-reports > .grid > div { border: 0; padding: 12px 0; background: transparent; }
   .zaid-app .zaid-schedule > .overflow-x-auto { margin-top: 28px; }
   .zaid-app .zaid-schedule .grid-cols-7 > .min-h-24 { min-height: 124px; padding: 8px; }
@@ -213,8 +219,8 @@
   .zaid-app .zaid-page h1.truncate { white-space: normal; overflow: visible; }
 
   /* Dialogs inherit the active theme, including their controls and backdrop. */
-  .zaid-app .fixed.inset-0 { background-color: #171b1e80; padding: 24px; }
-  .zaid-app .fixed.inset-0 > .bg-white { background: var(--z-paper); border: 0; border-radius: 12px; box-shadow: 0 20px 64px #171b1e33; }
+  .zaid-app .fixed.inset-0 { background-color: #1e1a1780; padding: 24px; }
+  .zaid-app .fixed.inset-0 > .bg-white { background: var(--z-paper); border: 0; border-radius: 12px; box-shadow: 0 20px 64px rgb(var(--z-shadow) / .24); }
   .zaid-app .fixed.inset-0 > div > .border-b-2 { padding: 20px 24px; }
   .zaid-app .fixed.inset-0 form { padding: 24px; }
   .zaid-app .fixed.inset-0 h2 { font-size: 22px; }
@@ -256,7 +262,7 @@
     .zaid-app .zaid-main { padding: 26px 16px 44px; }
     .zaid-app .zaid-main.max-w-none { padding: 16px 12px; }
     .zaid-app .zaid-bid-nav { width: 100%; min-width: 0; }
-    .zaid-app .zaid-bid-nav > div { padding-bottom: 8px; border-bottom: 1px solid var(--z-line); }
+    .zaid-app .zaid-bid-nav > div { padding-bottom: 8px; }
     .zaid-app .zaid-bid-nav a { padding: 10px 12px; }
     .zaid-app .zaid-bid-layout { gap: 20px; }
     .zaid-app :is(input, select, textarea):not(.light-doc *) { font-size: 16px; }
@@ -278,7 +284,7 @@
     .zaid-app :is(.zaid-timeclock, .zaid-receipts, .zaid-actuals, .zaid-jobschedule) > form { padding: 20px; }
     .zaid-app :is(.zaid-receipts, .zaid-field) > .border-2 { padding: 20px; }
     .zaid-app .zaid-reports > .grid { gap: 16px; }
-    .zaid-app .zaid-planroom { height: calc(100dvh - 154px); }
+    .zaid-app .zaid-planroom { height: calc(100svh - 154px); }
     .zaid-app .zaid-planroom h1 { font-size: 20px; }
     .zaid-app .fixed.inset-0 { padding: 12px; }
     .zaid-app .fixed.inset-0 form { padding: 20px; }

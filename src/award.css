@@ -1,6 +1,6 @@
 /* Awarded contract and its signed paperwork, together in one card. Screen only. */
 @media screen {
-  .award-card { border:1px solid var(--z-line); border-radius:8px; background:var(--z-paper); }
+  .award-card { border:0; border-radius:8px; background:var(--z-paper); }
   .zaid-app .award-contract, .zaid-app .award-documents { min-width:0; margin:0; padding:20px 24px 24px; }
   .award-contract { scroll-margin-top:80px; }
   .award-head { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:36px; }
@@ -12,8 +12,8 @@
   .award-lines > div { display:flex; justify-content:space-between; gap:16px; padding:8px 0; border-top:1px solid var(--z-line); }
   .award-lines dt { min-width:0; color:var(--z-muted); overflow-wrap:anywhere; }
   .award-lines dd { flex:none; margin:0; font-variant-numeric:tabular-nums; }
-  .award-saved { margin:10px 0 0; color:#047857; font-size:14px; }
-  .dark .award-saved { color:#6ee7b7; }
+  .award-saved { margin:10px 0 0; color:#4c3e30; font-size:14px; }
+  .dark .award-saved { color:#bdab98; }
 
   .award-form { display:grid; gap:16px; min-width:0; margin:14px 0 0; padding:0; border:0; }
   .award-field { display:grid; gap:6px; font-size:14px; }
@@ -31,7 +31,7 @@
   .award-total strong { font-size:20px; font-variant-numeric:tabular-nums; }
   .award-actions { display:flex; flex-wrap:wrap; gap:10px; }
 
-  .award-contract + .award-documents { border-top:1px solid var(--z-line); }
+  .award-contract + .award-documents { }
   .zaid-app .award-documents h2 { margin:0; font-family:inherit; font-size:15px; font-weight:600; letter-spacing:0; line-height:36px; text-transform:none; }
   .zaid-app .award-documents > div:first-child { margin:0 0 6px; }
   .zaid-app .award-documents > div:last-child:not(.border-emerald-600) { padding:0; border-color:transparent; background:transparent; }
@@ -42,7 +42,7 @@
 
   @media(min-width:1000px) {
     .award-card:has(> .award-contract) { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); }
-    .award-contract + .award-documents { border-top:0; border-left:1px solid var(--z-line); }
+    .award-contract + .award-documents { border-top:0; }
   }
   @media(max-width:640px) {
     .zaid-app .award-contract, .zaid-app .award-documents { padding:16px; }

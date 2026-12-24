@@ -109,7 +109,7 @@ function JobRow({ job }: {job: CompletedJob}) {
     <button className="profit-job-row" type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
       <span className="profit-project">
         <UiIcon name={expanded ? 'down' : 'right'} />
-        <span><strong>{job.bid.name}</strong><small>{job.bid.job_number} · {job.contractor} · {dateLabel(job.completedOn)}</small></span>
+        <span><strong>{job.bid.name}</strong><small><span className="code-text">{job.bid.job_number}</span> · {job.contractor} · {dateLabel(job.completedOn)}</small></span>
       </span>
       <span data-label="Job value">{fmtMoney(job.revenue)}</span>
       <span data-label="Costs recorded">{fmtMoney(job.recordedCost)}</span>

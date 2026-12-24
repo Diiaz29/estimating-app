@@ -52,7 +52,7 @@
     .zaid-app .team-signature-layout > .team-signature-preview { max-width:224px; }
     .zaid-app .zaid-team .input,
     .zaid-app .zaid-team > section > .rounded-lg input { font-size:16px; }
-    .zaid-app .team-role-options { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); width:100%; gap:4px; }
+    .zaid-app .team-role-options { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); width:100%; gap:4px; }
     .zaid-app .team-role-options > button { min-width:0; padding:9px 3px; font-size:12px; }
     .zaid-app .team-member-row > span { white-space:normal; overflow-wrap:anywhere; }
     .zaid-app .zaid-team > section > .rounded-lg label:has(select) { flex-wrap:wrap; }

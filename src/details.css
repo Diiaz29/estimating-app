@@ -1,6 +1,6 @@
 /* Bid and job Details page: one titled card per subject. Screen only. */
 @media screen {
-  .zaid-app .detail-card { min-width:0; margin:0; padding:20px 24px 24px; border:1px solid var(--z-line); border-radius:8px; background:var(--z-paper); scroll-margin-top:80px; }
+  .zaid-app .detail-card { min-width:0; margin:0; padding:20px 24px 24px; border:0; border-radius:8px; background:var(--z-paper); scroll-margin-top:80px; }
   .zaid-app .zaid-biddetail .detail-card h2 { margin:0; font-size:18px; font-weight:600; line-height:36px; }
   .detail-head { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:36px; }
   .detail-note { max-width:65ch; margin:0; color:var(--z-muted); font-size:14px; }
@@ -24,15 +24,15 @@
   .detail-contractors li { display:flex; flex-wrap:wrap; align-items:center; gap:0 14px; min-height:48px; border-bottom:1px solid var(--z-line); font-size:14px; }
   .detail-contractors li > a { flex:1 1 140px; min-width:0; padding:8px 0; color:var(--z-ink); font-weight:500; overflow-wrap:anywhere; }
   .detail-contractors li > a:hover { text-decoration:underline; }
-  .detail-won { display:inline-flex; align-items:center; gap:5px; color:#047857; font-weight:600; }
-  .dark .detail-won { color:#6ee7b7; }
+  .detail-won { display:inline-flex; align-items:center; gap:5px; color:#4c3e30; font-weight:600; }
+  .dark .detail-won { color:#bdab98; }
   .detail-won svg { width:15px; height:15px; }
   .zaid-app .detail-quiet { min-height:36px; padding:0 4px; border:0; background:none; color:var(--z-muted); font-size:14px; text-decoration:underline; text-underline-offset:3px; }
   .zaid-app .detail-quiet:hover:not(:disabled) { color:var(--z-ink); }
   .detail-add { display:flex; flex-wrap:wrap; align-items:flex-end; gap:10px; margin-bottom:12px; }
   .detail-add > .detail-field { flex:1 1 200px; }
 
-  .detail-footer { padding-top:16px; border-top:1px solid var(--z-line); }
+  .detail-footer { padding-top:16px; }
   .detail-footer > div { display:flex; flex-wrap:wrap; gap:12px; }
   .zaid-app .detail-delete { margin-left:auto; color:#b91c1c; }
   .dark .zaid-app .detail-delete, .zaid-app.dark .detail-delete { color:#fca5a5; }

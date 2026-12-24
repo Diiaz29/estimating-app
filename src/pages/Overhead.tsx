@@ -286,7 +286,7 @@ function ItemRow({
         onBlur={() => name !== item.name && onPatch({ name })}
         placeholder="Rent / Brandon salary / Trucks…"
         autoFocus={item.name === ''}
-        className="min-w-0 flex-1 basis-48 rounded border border-slate-200 px-2 py-1.5 text-sm focus:border-slate-800 focus:outline-none"
+        className="min-w-0 flex-1 basis-48 rounded border border-slate-200 px-2 py-1.5 text-sm focus:border-slate-800"
       />
       <div className="flex items-center gap-1">
         <span className="text-xs text-slate-400">$</span>
@@ -299,7 +299,7 @@ function ItemRow({
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
           onBlur={() => Number(amount || 0) !== Number(item.amount) && onPatch({ amount: Number(amount || 0) })}
-          className="w-28 rounded border border-slate-200 px-2 py-1.5 text-right text-sm tabular-nums focus:border-slate-800 focus:outline-none"
+          className="w-28 rounded border border-slate-200 px-2 py-1.5 text-right text-sm tabular-nums focus:border-slate-800"
         />
       </div>
       <div className="flex gap-1">

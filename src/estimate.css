@@ -2,7 +2,7 @@
 @media screen {
   .zaid-app .zaid-estimate .bid-review-panel { margin:0; padding:10px 12px 10px 20px; }
   .zaid-app .estimate-section-tabs button > span { margin-left:6px; color:var(--z-muted); font-size:12px; font-variant-numeric:tabular-nums; }
-  .zaid-app .estimate-section-tabs button > .estimate-tab-flag { padding:2px 7px; border-radius:4px; background:#f7e3bd; color:#6b3d00; font-weight:600; }
+  .zaid-app .estimate-section-tabs button > .estimate-tab-flag { padding:2px 7px; border-radius:4px; background:#f7dabd; color:#6b3600; font-weight:600; }
   .estimate-save-state { flex:none; display:flex; align-items:center; gap:6px; margin:0; color:var(--z-muted); font-size:13px; white-space:nowrap; }
 
   /* Room list */
@@ -11,8 +11,8 @@
   .zaid-app .estimate-area-nav button > .room-nav-name { grid-column:1/-1; color:var(--z-ink); font-size:14px; overflow-wrap:anywhere; }
   .zaid-app .estimate-area-nav button > .room-nav-price { color:var(--z-ink); font-size:13px; font-variant-numeric:tabular-nums; }
   .zaid-app .estimate-area-nav button > small { margin:0; font-size:12px; }
-  .room-nav-flag { margin-left:5px; color:#9a5b00; }
-  .dark .room-nav-flag { color:#eac378; }
+  .room-nav-flag { margin-left:5px; color:#9a4d00; }
+  .dark .room-nav-flag { color:#eab178; }
   .zaid-app .estimate-area-nav .room-nav-add { display:block; margin-top:8px; border:1px dashed var(--z-control); font-weight:600; text-align:center; }
   .zaid-app .estimate-area-nav .room-nav-add:hover { background:var(--z-soft); }
 
@@ -29,7 +29,7 @@
   .zaid-app .zaid-bid-layout .room-fields label > input:not([type=checkbox]) { min-height:36px; padding:6px 8px; border:1px solid var(--z-control); border-radius:5px; font-size:14px; }
   .zaid-app .zaid-bid-layout .room-option { min-height:36px; color:var(--z-ink); cursor:pointer; }
   .zaid-app .zaid-bid-layout .room-option > input { width:18px; height:18px; min-height:0; accent-color:var(--z-accent); }
-  .room-co { padding:4px 10px; border-radius:4px; background:#f7e3bd; color:#6b3d00; font-weight:600; }
+  .room-co { padding:4px 10px; border-radius:4px; background:#f7dabd; color:#6b3600; font-weight:600; }
   .room-tools { gap:4px; }
   .zaid-app .room-settings .room-tools button { font-weight:400; display:inline-flex; align-items:center; gap:5px; min-height:36px; padding:0 8px; border-radius:5px; color:var(--z-muted); font-size:13px; }
   .zaid-app .room-settings .room-tools button:hover { background:var(--z-soft); color:var(--z-ink); }
@@ -40,11 +40,11 @@
   .zaid-app .zaid-bid-layout .takeoff-area .estimate-items-table td { padding-top:9px; padding-bottom:9px; }
   .zaid-app .estimate-items-table tbody tr:hover { background:color-mix(in srgb, var(--z-soft) 45%, transparent); }
   .line-category { display:block; color:var(--z-muted); font-size:12px; line-height:18px; }
-  .room-empty { margin:0; padding:20px 0; border-block:1px solid var(--z-line); color:var(--z-muted); font-size:14px; }
+  .room-empty { margin:0; padding:20px 0; color:var(--z-muted); font-size:14px; }
   .room-add { padding:16px 0; }
   .zaid-app .room-add > .room-add-main { border-color:var(--z-accent); background:var(--z-soft); }
   .zaid-app .room-add > .room-add-main:hover { background:var(--z-hover); }
-  .room-settings { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; padding-top:10px; border-top:1px solid var(--z-line); color:var(--z-muted); font-size:13px; }
+  .room-settings { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; padding-top:10px; color:var(--z-muted); font-size:13px; }
   .zaid-app .room-settings button { display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:0 10px; border-radius:5px; color:var(--z-ink); font-size:13px; font-weight:600; }
   .zaid-app .room-settings button:is(:hover,[aria-expanded=true]) { background:var(--z-soft); }
   .room-settings em { padding:1px 6px; border-radius:4px; background:var(--z-soft); color:var(--z-muted); font-size:12px; font-style:normal; font-weight:400; }
@@ -54,12 +54,12 @@
   .room-panel { margin-top:10px; padding:14px 16px 16px; border-radius:6px; background:var(--z-soft); }
   .room-panel-help { margin:0 0 10px; color:var(--z-muted); font-size:13px; }
   .estimate-field-label { color:var(--z-muted); font-size:13px; }
-  .estimate-field-label.is-missing { color:#8a4b00; font-weight:600; }
-  .dark .estimate-field-label.is-missing { color:#eac378; }
+  .estimate-field-label.is-missing { color:#8a4500; font-weight:600; }
+  .dark .estimate-field-label.is-missing { color:#eab178; }
 
   /* The other sections */
   .zaid-app .estimate-section-content > .estimate-panel { padding:0; border:0; border-radius:0; background:transparent; }
-  .estimate-panel-head { padding-bottom:14px; border-bottom:1px solid var(--z-line); }
+  .estimate-panel-head { padding-bottom:14px; }
   .estimate-panel-head + .grid { margin-top:16px; }
   .zaid-app .estimate-panel-head h2 { margin:0; padding:0; font-size:20px; font-weight:600; line-height:1.3; }
   .estimate-panel-head p { max-width:72ch; margin:4px 0 0; color:var(--z-muted); font-size:14px; line-height:21px; text-wrap:pretty; }
@@ -72,14 +72,13 @@
 
   /* Totals */
   .zaid-app .estimate-summary-panel { scroll-margin-top:80px; }
-  .zaid-app .estimate-summary-panel:focus { outline:none; }
-  .estimate-summary-private { margin:0 0 12px; padding-top:14px; border-top:1px solid var(--z-line); color:var(--z-muted); font-size:12px; }
+  .estimate-summary-private { margin:0 0 12px; padding-top:14px; color:var(--z-muted); font-size:12px; }
   .zaid-app .estimate-summary-panel .estimate-math-link { display:flex; margin-top:4px; }
 
   .estimate-dock { position:sticky; bottom:12px; z-index:15; display:grid; gap:8px; pointer-events:none; }
   .zaid-app .zaid-estimate > .estimate-dock { margin-top:12px; }
   .estimate-dock > * { pointer-events:auto; }
-  .estimate-undo { display:flex; align-items:center; gap:8px; width:fit-content; max-width:100%; margin-inline:auto; padding:8px 8px 8px 16px; border:1px solid var(--z-control); border-radius:8px; background:var(--z-paper); box-shadow:0 8px 24px rgb(23 27 30 / .16); font-size:14px; }
+  .estimate-undo { display:flex; align-items:center; gap:8px; width:fit-content; max-width:100%; margin-inline:auto; padding:8px 8px 8px 16px; border:1px solid var(--z-control); border-radius:8px; background:var(--z-paper); box-shadow:0 8px 24px rgb(var(--z-shadow) / .16); font-size:14px; }
   .estimate-undo > span { min-width:0; margin-right:8px; overflow-wrap:anywhere; }
   .zaid-app .estimate-undo-close { display:grid; place-items:center; width:36px; height:36px; border-radius:5px; color:var(--z-muted); }
   .zaid-app .estimate-phone-total { display:none; }
@@ -94,7 +93,7 @@
     .zaid-app .estimate-area-nav .room-nav-add { min-width:0; margin:0; align-self:stretch; }
     .estimate-dock { bottom:8px; }
     .estimate-workspace :is(input,select,textarea,button) { scroll-margin-bottom:80px; }
-    .zaid-app .estimate-phone-total { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; min-height:52px; padding:8px 16px; border-radius:8px; background:var(--z-accent); color:var(--z-on-accent); box-shadow:0 8px 24px rgb(23 27 30 / .2); text-align:left; }
+    .zaid-app .estimate-phone-total { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; min-height:52px; padding:8px 16px; border-radius:8px; background:var(--z-accent); color:var(--z-on-accent); box-shadow:0 8px 24px rgb(var(--z-shadow) / .2); text-align:left; }
     .estimate-phone-total > span { font-size:13px; line-height:18px; }
     .estimate-phone-total small { display:block; font-size:12px; text-decoration:underline; text-underline-offset:3px; }
     .estimate-phone-total strong { font-size:19px; font-variant-numeric:tabular-nums; }

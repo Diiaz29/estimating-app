@@ -295,7 +295,7 @@ export default function Actuals() {
       </section>
 
       <div className="overflow-x-auto rounded-lg border-2 border-slate-800 bg-white">
-        <table className="w-full text-sm">
+        <table className="actuals-compare w-full text-sm">
           <thead>
             <tr className="border-b-2 border-slate-800 text-left font-mono text-[10px] uppercase tracking-wider text-slate-400">
               <th className="px-4 py-2 font-medium">Cost</th>
@@ -318,7 +318,7 @@ export default function Actuals() {
               <td className="px-2 py-2 text-right tabular-nums">{fmtMoney(estTotal)}</td>
               <td className="px-2 py-2 text-right tabular-nums">{anyEntered ? fmtMoney(actTotal) : '—'}</td>
               <td className={`px-4 py-2 text-right tabular-nums ${!anyEntered ? '' : actTotal > estTotal ? 'text-red-600' : 'text-emerald-700'}`}>
-                {anyEntered ? fmtMoney(actTotal - estTotal) : ''}
+                {anyEntered ? gap(actTotal - estTotal, 'over', 'under') : ''}
               </td>
             </tr>
             {/* the money story stays with real admins — office only works the cost side */}
@@ -337,10 +337,10 @@ export default function Actuals() {
                   <td className="px-4 py-2">Profit</td>
                   <td className="px-2 py-2 text-right tabular-nums">{fmtMoney(estProfit)}</td>
                   <td className={`px-2 py-2 text-right tabular-nums ${!anyEntered ? '' : actProfit != null && actProfit < 0 ? 'text-red-600' : ''}`}>
-                    {anyEntered ? fmtMoney(actProfit) : '—'}
+                    {anyEntered ? <>{fmtMoney(actProfit)}{actProfit != null && actProfit < 0 && ' loss'}</> : '—'}
                   </td>
                   <td className={`px-4 py-2 text-right tabular-nums ${!anyEntered ? '' : actProfit != null && estProfit != null && actProfit < estProfit ? 'text-red-600' : 'text-emerald-700'}`}>
-                    {anyEntered && actProfit != null && estProfit != null ? fmtMoney(actProfit - estProfit) : ''}
+                    {anyEntered && actProfit != null && estProfit != null ? gap(actProfit - estProfit, 'more', 'less') : ''}
                   </td>
                 </tr>
                 <tr className="border-t border-slate-200 text-xs text-slate-500">
@@ -542,7 +542,7 @@ function ReceiptsSection({
                   <select
                     value={r.category}
                     onChange={(e) => void patchReceipt(r, { category: e.target.value as Receipt['category'] })}
-                    className="rounded border border-slate-200 bg-slate-50 px-1 py-0.5 font-mono text-[10px] uppercase tracking-wider text-slate-500 focus:border-slate-800 focus:outline-none"
+                    className="rounded border border-slate-200 bg-slate-50 px-1 py-0.5 font-mono text-[10px] uppercase tracking-wider text-slate-500 focus:border-slate-800"
                   >
                     {RECEIPT_CATEGORIES.map((c) => (
                       <option key={c} value={c}>{c}</option>
@@ -552,14 +552,14 @@ function ReceiptsSection({
                     defaultValue={r.note ?? ''}
                     placeholder={r.file_path.split('/').pop()}
                     onBlur={(e) => (e.target.value || null) !== r.note && void patchReceipt(r, { note: e.target.value || null })}
-                    className="min-w-0 flex-1 rounded border border-transparent px-1.5 py-0.5 text-sm hover:border-slate-200 focus:border-slate-800 focus:outline-none"
+                    className="min-w-0 flex-1 rounded border border-transparent px-1.5 py-0.5 text-sm hover:border-slate-200 focus:border-slate-800"
                   />
                   <input
                     type="date"
                     defaultValue={r.receipt_date ?? ''}
                     onBlur={(e) => (e.target.value || null) !== r.receipt_date && void patchReceipt(r, { receipt_date: e.target.value || null })}
                     title="Date on the receipt"
-                    className="w-36 rounded border border-transparent px-1 py-0.5 font-mono text-xs text-slate-500 hover:border-slate-200 focus:border-slate-800 focus:outline-none"
+                    className="w-36 rounded border border-transparent px-1 py-0.5 font-mono text-xs text-slate-500 hover:border-slate-200 focus:border-slate-800"
                   />
                   <span className="flex items-center gap-0.5">
                     <span className="text-xs text-slate-400">$</span>
@@ -571,7 +571,7 @@ function ReceiptsSection({
                         const v = e.target.value === '' ? null : Number(e.target.value)
                         if (v !== (r.amount == null ? null : Number(r.amount))) void patchReceipt(r, { amount: v })
                       }}
-                      className="w-24 rounded border border-slate-200 px-1.5 py-0.5 text-right text-sm tabular-nums focus:border-slate-800 focus:outline-none"
+                      className="w-24 rounded border border-slate-200 px-1.5 py-0.5 text-right text-sm tabular-nums focus:border-slate-800"
                     />
                   </span>
                   <button onClick={() => void view(r)} className="text-xs text-slate-500 underline decoration-dotted hover:text-slate-900">
@@ -634,6 +634,11 @@ function HoursField({ label, estimated, manual, logged, disabled, onSave }: {
   </div>
 }
 
+/** A difference in words, so it doesn't lean on color or a minus sign. */
+function gap(amount: number, above: string, below: string): string {
+  return Math.abs(amount) < 0.005 ? 'Even' : `${fmtMoney(Math.abs(amount))} ${amount > 0 ? above : below}`
+}
+
 function Row({
   label, est, actual, money, estMoney, actualMoney, fromReceipts, calculated, onSave,
 }: {
@@ -678,13 +683,13 @@ function Row({
             }}
             onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
             placeholder="—"
-            className="w-28 rounded-md border border-slate-300 px-2 py-1 text-right text-sm tabular-nums focus:border-slate-800 focus:outline-none"
+            className="w-28 rounded-md border border-slate-300 px-2 py-1 text-right text-sm tabular-nums focus:border-slate-800"
           />
         )}
         {actualMoney != null && <div className="text-xs text-slate-400">{fmtMoney(actualMoney)}</div>}
       </td>
       <td className={`px-4 py-2 text-right tabular-nums ${diff == null ? '' : diff > 0 ? 'text-red-600' : 'text-emerald-700'}`}>
-        {diff == null ? '' : fmtMoney(diff)}
+        {diff == null ? '' : gap(diff, 'over', 'under')}
       </td>
     </tr>
   )

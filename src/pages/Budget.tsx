@@ -155,7 +155,7 @@ export default function Budget() {
         {/* Title block */}
         <header className="border-b-4 border-slate-900 pb-2">
           <div className="flex items-baseline gap-3">
-            <span className="font-mono text-sm text-slate-500">{bid.job_number}</span>
+            <span className="code-text text-sm text-slate-500">{bid.job_number}</span>
             <h2 className="text-xl font-bold tracking-tight">{bid.name}</h2>
             <span className="ml-auto font-mono text-[10px] uppercase tracking-widest text-slate-500">
               Budget · {today}

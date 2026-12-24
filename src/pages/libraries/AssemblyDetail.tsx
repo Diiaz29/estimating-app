@@ -156,7 +156,7 @@ export default function AssemblyDetail() {
         value={assembly.name}
         onChange={(e) => patch({ name: e.target.value })}
         disabled={!canEdit}
-        className="w-full border-0 border-b-2 border-slate-300 bg-transparent px-0 py-1 text-2xl font-semibold tracking-tight focus:border-slate-900 focus:outline-none disabled:border-transparent"
+        className="w-full border-0 border-b-2 border-slate-300 bg-transparent px-0 py-1 text-2xl font-semibold tracking-tight focus:border-slate-900 disabled:border-transparent"
       />
       {invalid.name && <p className="detail-field-error" role="alert">{invalid.name}</p>}
       </div>
@@ -258,7 +258,7 @@ export default function AssemblyDetail() {
         </div>
 
         <div className="overflow-x-auto rounded-lg border-2 border-slate-800 bg-white">
-          <table className="w-full text-sm">
+          <table className="phone-cards w-full text-sm">
             <thead>
               <tr className="border-b border-slate-200 text-left font-mono text-[10px] uppercase tracking-wider text-slate-400">
                 <th className="px-4 py-2 font-medium">Material / finish slot</th>
@@ -283,7 +283,7 @@ export default function AssemblyDetail() {
             </tbody>
             <tfoot>
               <tr className="border-t-2 border-slate-800">
-                <td colSpan={4} className="px-4 py-2 text-right font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                <td colSpan={4} className="is-wide px-4 py-2 text-right font-mono text-[10px] uppercase tracking-wider text-slate-400">
                   Material cost per {unitWord} {hasSlots && '(+ finish slots priced per job)'}
                 </td>
                 <td className="px-2 py-2 text-right font-semibold tabular-nums">{fmtCost(knownCost)}</td>
@@ -301,7 +301,7 @@ export default function AssemblyDetail() {
       {canEdit && (
         <div className="border-t border-slate-200 pt-4">
           {removeError && <p role="alert" className="mb-3 text-sm text-red-700">{removeError}</p>}
-          <button disabled={busy} onClick={() => setConfirmDelete(true)} className="text-xs text-red-500 hover:text-red-700 hover:underline">
+          <button disabled={busy} onClick={() => setConfirmDelete(true)} className="text-xs text-red-700 hover:text-red-700 hover:underline">
             Remove this assembly
           </button>
         </div>
@@ -364,7 +364,7 @@ function BomRow({
 
   return (
     <tr className="border-t border-slate-100">
-      <td className="px-4 py-1.5">
+      <td className="is-wide px-4 py-1.5">
         {canEdit ? (
           <select value={sourceValue} onChange={(e) => changeSource(e.target.value)} className="input mt-0 py-1.5">
             <optgroup label="Finish slots (assigned per job)">
@@ -388,33 +388,35 @@ function BomRow({
           row.material?.name ?? row.label
         )}
       </td>
-      <td className="px-2 py-1.5 text-right">
+      <td data-label="Quantity" className="px-2 py-1.5 text-right">
         <input
+          aria-label="Quantity"
           type="number" step="any" min="0"
           value={qty}
           onChange={(e) => setQty(e.target.value)}
           onBlur={() => Number(qty) !== Number(row.qty) && onSave({ qty: Number(qty) })}
           disabled={!canEdit}
-          className="w-20 rounded-md border border-slate-200 px-1.5 py-1 text-right text-sm focus:border-slate-800 focus:outline-none disabled:border-transparent disabled:bg-transparent"
+          className="w-20 rounded-md border border-slate-200 px-1.5 py-1 text-right text-sm focus:border-slate-800 disabled:border-transparent disabled:bg-transparent"
         />
       </td>
-      <td className="px-2 py-1.5 text-right">
+      <td data-label="Waste %" className="px-2 py-1.5 text-right">
         <input
+          aria-label="Waste percent"
           type="number" step="any" min="0"
           value={waste}
           onChange={(e) => setWaste(e.target.value)}
           onBlur={() => Number(waste) / 100 !== Number(row.waste_pct) && onSave({ waste_pct: Number(waste) / 100 })}
           disabled={!canEdit}
-          className="w-16 rounded-md border border-slate-200 px-1.5 py-1 text-right text-sm focus:border-slate-800 focus:outline-none disabled:border-transparent disabled:bg-transparent"
+          className="w-16 rounded-md border border-slate-200 px-1.5 py-1 text-right text-sm focus:border-slate-800 disabled:border-transparent disabled:bg-transparent"
         />
       </td>
-      <td className="px-2 py-1.5 text-right text-xs text-slate-500 tabular-nums whitespace-nowrap">
+      <td data-label="Unit cost" className="px-2 py-1.5 text-right text-xs text-slate-500 tabular-nums whitespace-nowrap">
         {row.slot ? 'per job' : fmtCost(unitCost)}
       </td>
-      <td className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap">{row.slot ? '—' : fmtCost(lineCost)}</td>
+      <td data-label="Line cost" className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap">{row.slot ? '—' : fmtCost(lineCost)}</td>
       <td className="px-3 py-1.5 text-right">
         {canEdit && (
-          <button onClick={onRemove} className="text-xs text-slate-300 hover:text-red-600">
+          <button onClick={onRemove} aria-label="Remove row" className="text-xs text-slate-300 hover:text-red-600">
             ×
           </button>
         )}

@@ -243,7 +243,7 @@ export default function OrderSheet() {
     <div className="zaid-page zaid-ordersheet space-y-5">
       <div className="flex flex-wrap items-center gap-3">
         <Link to={`/bids/${bid.id}`} className="print-title text-sm text-slate-500 hover:text-slate-900">
-          <UiIcon name="left" /> {bid.job_number}
+          <UiIcon name="left" /> <span className="code-text">{bid.job_number}</span>
         </Link>
         <h1 className="print-title min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">
           {bid.name} — order sheet
@@ -276,7 +276,7 @@ export default function OrderSheet() {
           <section key={supplier}>
             <h2 className="mb-2 font-mono text-[11px] uppercase tracking-widest text-slate-500">{supplier}</h2>
             <div className="overflow-x-auto rounded-lg border-2 border-slate-800 bg-white">
-              <table className="w-full text-sm">
+              <table className="phone-cards w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 text-left font-mono text-[10px] uppercase tracking-wider text-slate-400">
                     <th className="w-10 px-3 py-2"></th>
@@ -296,7 +296,7 @@ export default function OrderSheet() {
                     const tracked = ordered && !checked
                     return (
                       <tr key={r.key} className={`border-t border-slate-100 ${ordered ? 'bg-emerald-50/60' : ''}`}>
-                        <td className="px-3 py-1.5">
+                        <td data-label="Ordered" className="px-3 py-1.5">
                           <input
                             type="checkbox"
                             aria-label={'Ordered ' + r.name}
@@ -307,17 +307,17 @@ export default function OrderSheet() {
                             title={tracked ? 'Update this purchase in Material orders' : checked ? 'Clear manual checkmark' : 'Tick when ordered'}
                           />
                         </td>
-                        <td className="px-2 py-1.5">
+                        <td className="is-wide px-2 py-1.5">
                           <span className={ordered ? 'text-slate-400 line-through' : ''}>{r.name}</span>
                           {info?.detail && <small className="sheet-detail print:hidden">{info.checkedShort && <strong>Review quantity · </strong>}{info.detail}</small>}
                         </td>
-                        <td className="px-2 py-1.5 text-right text-xs text-slate-400 tabular-nums">
+                        <td data-label="Need" className="px-2 py-1.5 text-right text-xs text-slate-400 tabular-nums">
                           {Math.round(r.rawQty * 100) / 100}
                         </td>
-                        <td className="px-2 py-1.5 text-right font-semibold tabular-nums">{r.buyQty}</td>
-                        <td className="px-2 py-1.5 text-xs text-slate-500">{r.unit}</td>
-                        <td className="px-2 py-1.5 text-right text-xs text-slate-500 tabular-nums">{fmtCost(r.unitCost)}</td>
-                        <td className="px-4 py-1.5 text-right tabular-nums">{r.total == null ? '—' : fmtMoney(r.total)}</td>
+                        <td data-label="Buy" className="px-2 py-1.5 text-right font-semibold tabular-nums">{r.buyQty}</td>
+                        <td data-label="Unit" className="px-2 py-1.5 text-xs text-slate-500">{r.unit}</td>
+                        <td data-label="Unit cost" className="px-2 py-1.5 text-right text-xs text-slate-500 tabular-nums">{fmtCost(r.unitCost)}</td>
+                        <td data-label="Total" className="px-4 py-1.5 text-right tabular-nums">{r.total == null ? '—' : fmtMoney(r.total)}</td>
                       </tr>
                     )
                   })}

@@ -43,11 +43,11 @@ export default function BidReviewPanel({ bidId, review, history = [], assignedEs
     </div>
     {noteCount > 0 && <details key={bidId} className="review-note-history">
       <summary>Review notes <span className="review-count">{noteCount}</span></summary>
-      {standaloneNote && <p className="review-history-note">{standaloneNote}</p>}
+      {standaloneNote && <p className="review-history-note quoted">{standaloneNote}</p>}
       <p>Check these earlier requests against the current submission.</p>
       <ol>{history.map(entry => <li key={entry.review_version}>
         <div className="review-note-meta"><strong>{entry.revision_number !== null ? `Returned R${entry.revision_number}` : 'Internal review — changes requested'}</strong><span>{entry.reviewer_name} · <time dateTime={entry.reviewed_at}>{new Date(entry.reviewed_at).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</time></span>{entry.revision_id && <Link className="review-revision-link" to={`/bids/${bidId}/revisions/${entry.revision_id}`}>View reviewed estimate</Link>}</div>
-        <p className="review-history-note">{entry.note}</p>
+        <p className="review-history-note quoted">{entry.note}</p>
       </li>)}</ol>
     </details>}
     {admin && review?.stage === 'changes_requested' && <p role="status">You can send review notes without resubmitting. A new submission is required before approval or signing.</p>}
