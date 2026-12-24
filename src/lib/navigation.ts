@@ -1,4 +1,4 @@
-export type MenuIcon = 'more' | 'home' | 'register' | 'briefcase' | 'calendar' | 'clock' | 'cart' | 'building'
+export type MenuIcon = 'more' | 'home' | 'register' | 'briefcase' | 'calendar' | 'clock' | 'receipt' | 'cart' | 'building'
 export interface MenuPage { to: string; label: string }
 export interface MenuItem { label: string; icon: MenuIcon; pages: MenuPage[] }
 
@@ -10,10 +10,10 @@ export function mainMenu({ isAdmin, isOffice, changeList }: { isAdmin: boolean; 
     { label: 'Jobs', icon: 'briefcase', pages: [{ to: '/jobs', label: 'Jobs' }] },
     { label: 'Calendar', icon: 'calendar', pages: [{ to: '/schedule', label: 'Calendar' }] },
     { label: 'Time', icon: 'clock', pages: [{ to: '/time', label: 'Time' }] },
+    { label: 'Receipts', icon: 'receipt', pages: [{ to: '/receipts', label: 'Receipts' }] },
     { label: 'Purchasing', icon: 'cart', pages: [
       { to: '/material-orders', label: 'Material orders' },
       { to: '/material-orders?section=inventory', label: 'Shop inventory' },
-      { to: '/receipts', label: 'Receipts' },
     ] },
     { label: 'Company', icon: 'building', pages: [
       { to: '/contractors', label: 'Contractors' },
@@ -84,10 +84,10 @@ export function phoneMenu({ changeList }: { changeList: boolean }): MenuItem[] {
     { label: 'Jobs', icon: 'briefcase', pages: [{ to: '/jobs', label: 'Jobs' }, { to: '/bids', label: 'Bids' }] },
     { label: 'Calendar', icon: 'calendar', pages: [{ to: '/schedule', label: 'Calendar' }] },
     { label: 'Time', icon: 'clock', pages: [{ to: '/time', label: 'Time' }] },
+    { label: 'Receipts', icon: 'receipt', pages: [{ to: '/receipts', label: 'Receipts' }] },
     { label: 'More', icon: 'more', pages: [
       { to: '/more', label: 'More' },
       { to: '/material-orders', label: 'Material orders' },
-      { to: '/receipts', label: 'Receipts' },
       { to: '/contractors', label: 'Contractors' },
       ...(changeList ? [{ to: '/changes', label: 'Notes & plans' }] : []),
       { to: '/account', label: 'My profile' },

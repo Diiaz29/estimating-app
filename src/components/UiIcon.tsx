@@ -1,4 +1,4 @@
-type IconName = 'more' | 'warning' | 'copy' | 'check' | 'pen' | 'star' | 'close' | 'up' | 'down' | 'left' | 'right' | 'phone' | 'download' | 'calendar' | 'clock' | 'people' | 'settings' | 'gear' | 'dashboard' | 'folder' | 'register' | 'sort' | 'sun' | 'moon' | 'contrast' | 'home' | 'briefcase' | 'cart' | 'building'
+type IconName = 'more' | 'warning' | 'copy' | 'check' | 'pen' | 'star' | 'close' | 'up' | 'down' | 'left' | 'right' | 'phone' | 'download' | 'calendar' | 'clock' | 'people' | 'settings' | 'gear' | 'dashboard' | 'folder' | 'register' | 'sort' | 'sun' | 'moon' | 'contrast' | 'home' | 'briefcase' | 'cart' | 'building' | 'receipt'
 
 export default function UiIcon({ name }: { name: IconName }) {
   const paths: Record<IconName, string> = {
@@ -6,6 +6,7 @@ export default function UiIcon({ name }: { name: IconName }) {
     home: 'm4 11 8-7 8 7v9h-5v-6H9v6H4v-9Z',
     briefcase: 'M4 8h16v12H4V8Zm5 0V4h6v4M4 13h16',
     cart: 'M3 5h3l2 10h10l2-7H7m2 11v.1m8-.1v.1',
+    receipt: 'M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2V3Zm4 5h6m-6 4h6',
     building: 'M5 20V5h9v15m0-10h5v10M8 9h3m-3 4h3M3 20h18',
     gear: 'M9.5 2h5l.5 2.5 2 1.2 2.5-.8L22 9.2 20 11v2l2 1.8-2.5 4.3-2.5-.8-2 1.2-.5 2.5h-5L9 19.5l-2-1.2-2.5.8L2 14.8 4 13v-2L2 9.2l2.5-4.3 2.5.8 2-1.2L9.5 2Zm2.5 6a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z',
     contrast: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z',
