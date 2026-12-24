@@ -1,4 +1,4 @@
-/* Proposal page. The watermark also prints; everything else is screen only. */
+/* Proposal and change order pages. The watermark also prints; everything else is screen only. */
 .proposal-doc { position:relative; }
 .proposal-watermark { position:absolute; inset:300px 0 auto; z-index:1; pointer-events:none; text-align:center; font-size:84px; font-weight:700; line-height:1; letter-spacing:.04em; color:rgb(146 64 14 / .13); transform:rotate(-24deg); -webkit-print-color-adjust:exact; print-color-adjust:exact; }
 .proposal-watermark.is-long { font-size:56px; white-space:nowrap; }
@@ -19,6 +19,8 @@
   .proposal-options { display:flex; flex-wrap:wrap; gap:16px 24px; padding:16px 20px; border-top:1px solid var(--z-line); }
   .proposal-options > label { flex:0 1 270px; min-width:0; color:var(--z-muted); font-size:14px; }
   .zaid-app .proposal-options select { display:block; width:100%; margin:4px 0 0; color:var(--z-ink); }
+  .proposal-options > .change-order-reason { flex:2 1 420px; }
+  .zaid-app .proposal-options textarea { display:block; width:100%; margin:4px 0 0; color:var(--z-ink); }
   .proposal-options small { display:block; margin-top:4px; color:var(--z-muted); font-size:13px; line-height:1.45; }
   .proposal-options > .proposal-check { flex:1 1 280px; display:flex; align-items:flex-start; gap:10px; padding-top:24px; color:var(--z-ink); cursor:pointer; }
   .zaid-app .proposal-check input { flex:none; width:18px; height:18px; min-height:0; margin:3px 0 0; accent-color:var(--z-accent); }
