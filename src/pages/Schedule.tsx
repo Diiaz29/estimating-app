@@ -83,6 +83,25 @@ export default function Schedule() {
     return () => { cancelled = true }
   }, [reload, previewKey])
 
+  // Today links here to add a job's first dates, or to move one that has passed.
+  const addFor = search.get('add')
+  const openFor = search.get('event')
+  useEffect(() => {
+    if (loading || loadError || (!addFor && !openFor)) return
+    const event = events.find(row => row.id === openFor)
+    if (event) {
+      const day = parseDay(event.event_date)
+      setMonth(new Date(day.getFullYear(), day.getMonth(), 1))
+      setError(null)
+      setEditor({ ...event })
+    } else if (canSchedule && jobs.some(job => job.id === addFor)) {
+      setDateJob(addFor!)
+      setJobDateError(null)
+      setAddingJobDates(true)
+    }
+    setSearch({}, { replace: true })
+  }, [loading, loadError, addFor, openFor, events, jobs, canSchedule, setSearch])
+
   const colorFor = (id: string | null) => id && jobs.some(job => job.id === id) ? JOB_COLORS[jobs.findIndex(job => job.id === id) % JOB_COLORS.length] : '#534741'
   const visible = sortEvents(events.filter(event => selectedKinds.includes(event.kind) && (event.bid_id ? selectedJobs.length === 0 || selectedJobs.includes(event.bid_id) : includeGeneral && selectedJobs.length === 0)))
   const filtered = selectedJobs.length > 0 || !includeGeneral || selectedKinds.length !== 3
@@ -246,7 +265,7 @@ export default function Schedule() {
           <p>Ready to ship is based on estimated build time starting today, using your shop crew size and working days. Install is one week later. {phone ? 'Open' : 'Drag'} either event to adjust it.</p>
         </fieldset>
         {jobDateError && <p role="alert">{jobDateError}</p>}
-        <div className="team-calendar-form-actions"><button type="button" className="index-secondary" disabled={busy} onClick={() => setAddingJobDates(false)}>Cancel</button><button className="index-primary" disabled={busy || !dateJob}>{busy ? 'Adding dates…' : 'Add both dates'}</button></div>
+        <div className="team-calendar-form-actions"><button type="button" className="index-secondary" disabled={busy} onClick={() => setAddingJobDates(false)}>Cancel</button><button type="button" className="index-secondary" disabled={busy || !dateJob} onClick={() => { setAddingJobDates(false); open({ ...blank(toDay(new Date())), bid_id: dateJob, kind: 'install', title: EVENT_KINDS.install }) }}>Pick a date myself</button><button className="index-primary" disabled={busy || !dateJob}>{busy ? 'Adding dates…' : 'Add both dates'}</button></div>
       </form>
     </Modal>}
     {editor && <Modal title={events.some(event => event.id === editor.id) ? 'Event details' : 'Add event'} onClose={() => { if (!busy) setEditor(null) }} className="team-calendar-modal">
