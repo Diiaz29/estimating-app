@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { readAll } from './readAll'
+import { loadOpenCharges, type CardCharge } from './cardCharges'
 import type { CalendarEvent } from './calendar'
 import type { OpenRequest } from './todo'
 import type { ReviewStage } from './bidReview'
 
 const EMPTY = {
-  requests: [] as OpenRequest[], events: [] as CalendarEvent[], holidays: new Set<string>(),
+  charges: [] as CardCharge[], requests: [] as OpenRequest[], events: [] as CalendarEvent[], holidays: new Set<string>(),
   stages: new Map<string, ReviewStage>(), estimators: new Map<string, string | null>(),
 }
 
@@ -25,8 +26,10 @@ export function useToday(from: string, to: string, { canEdit, canSchedule }: { c
       part('holidays', readAll<{ day: string }>((a, b) => supabase!.from('holidays').select('day').order('day').range(a, b)), []),
       part('review status', canEdit ? readAll<{ bid_id: string; stage: ReviewStage }>((a, b) => supabase!.from('bid_reviews').select('bid_id,stage').order('bid_id').range(a, b)) : Promise.resolve([]), []),
       part('estimator assignments', canEdit ? readAll<{ bid_id: string; estimator_id: string | null }>((a, b) => supabase!.from('bid_estimator_assignments').select('bid_id,estimator_id').order('bid_id').range(a, b)) : Promise.resolve([]), []),
-    ]).then(([requests, events, holidays, stages, estimators]) => {
-      if (current) setState({ requests, events, holidays: new Set(holidays.map(h => h.day)),
+      // only people who can file a receipt are asked for one
+      part('card charges', canSchedule ? loadOpenCharges().then(open => open.charges) : Promise.resolve([]), []),
+    ]).then(([requests, events, holidays, stages, estimators, charges]) => {
+      if (current) setState({ charges, requests, events, holidays: new Set(holidays.map(h => h.day)),
         stages: new Map(stages.map(s => [s.bid_id, s.stage])), estimators: new Map(estimators.map(e => [e.bid_id, e.estimator_id])), loading: false, failed })
     })
     return () => { current = false }

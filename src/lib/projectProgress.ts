@@ -24,7 +24,7 @@ export interface NextStep {
   action?: string
 }
 
-const STEP_TEXT: Record<Exclude<TodoKind, 'order' | 'price' | 'review'>, string> = {
+const STEP_TEXT: Record<Exclude<TodoKind, 'order' | 'price' | 'review' | 'receipt'>, string> = {
   returned: 'Make the requested changes',
   send: 'Send the signed proposal',
   'follow-up': 'Follow up with the customer',
@@ -39,6 +39,7 @@ function describe(todo: Todo, bid: Bid, canEdit: boolean): NextStep {
     return { to: step.to, action: step.action, text: bid.status === 'received' ? 'Start pricing' : 'Finish the estimate and submit it for review' }
   }
   if (todo.kind === 'review') return { ...step, text: todo.action === 'Open proposal' ? 'Sign the approved proposal' : 'Review the submitted estimate' }
+  if (todo.kind === 'receipt') return { ...step, text: todo.title }
   if (todo.kind === 'order') return { ...step, text: `Order materials: ${todo.detail}` }
   return { ...step, text: STEP_TEXT[todo.kind] }
 }
@@ -47,7 +48,7 @@ function describe(todo: Todo, bid: Bid, canEdit: boolean): NextStep {
 export type JobDate = Pick<CalendarEvent, 'kind' | 'event_date' | 'end_date'>
 const lastDay = (date: JobDate) => date.end_date ?? date.event_date
 
-export interface ProjectStepInput extends Omit<TodoInput, 'bids' | 'archived' | 'unconfirmed'> {
+export interface ProjectStepInput extends Omit<TodoInput, 'bids' | 'archived' | 'unconfirmed' | 'charges'> {
   bid: Bid
   archived: boolean
   awardMissing: boolean
@@ -60,7 +61,8 @@ export function projectNextStep(input: ProjectStepInput): NextStep | null {
   const { bid, role, today } = input
   if (input.archived) return { text: 'Archived. Restore it from Details to work on it again.' }
   if (bid.status === 'lost' || bid.completed_at) return null
-  const [todo] = buildTodos({ ...input, bids: [bid], archived: new Set(), unconfirmed: bid.status === 'won' && input.awardMissing ? [bid] : [] })
+  // a card charge has no job until its receipt is filed
+  const [todo] = buildTodos({ ...input, charges: [], bids: [bid], archived: new Set(), unconfirmed: bid.status === 'won' && input.awardMissing ? [bid] : [] })
   if (todo) return describe(todo, bid, role.canEdit)
 
   if (bid.status === 'received' || bid.status === 'working') {

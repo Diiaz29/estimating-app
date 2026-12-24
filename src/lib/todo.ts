@@ -3,10 +3,11 @@ import { followUpSummary, type FollowUp } from './proposalFollowUps'
 import { eventOnDay, EVENT_KINDS, type CalendarEvent } from './calendar'
 import { isWorkday, toDay } from './schedule'
 import { profileName } from './profileName'
+import { chargesFor, chargeSummary, type CardCharge } from './cardCharges'
 import type { Bid } from './types'
 
 export interface OpenRequest { id: string; bid_id: string | null; title: string; quantity: number; unit: string; created_at: string }
-export type TodoKind = 'review' | 'returned' | 'send' | 'follow-up' | 'price' | 'order' | 'award'
+export type TodoKind = 'review' | 'returned' | 'send' | 'follow-up' | 'price' | 'order' | 'award' | 'receipt'
 export interface Todo {
   key: string
   kind: TodoKind
@@ -52,11 +53,13 @@ export interface TodoInput {
   history: Map<string, FollowUp[]>
   followupDays: number
   requests: OpenRequest[]
+  /** card charges with no receipt yet */
+  charges: CardCharge[]
   /** active jobs with no recorded contract */
   unconfirmed: Bid[]
 }
 
-/** Everything waiting on this person, the most overdue first. */
+/** Everything waiting on this person: missing receipts, then the most overdue first. */
 export function buildTodos(input: TodoInput): Todo[] {
   const { today, role, userId, stages } = input
   const todos: Todo[] = []
@@ -116,12 +119,23 @@ export function buildTodos(input: TodoInput): Todo[] {
     }
   }
 
+  // One line for all of them: a full statement would otherwise bury everything else.
+  const charges = chargesFor(input.charges, userId, role.isAdmin)
+  if (charges.length) {
+    const oldest = charges.reduce((min, c) => c.created_at < min ? c.created_at : min, charges[0].created_at)
+    todos.push({ key: 'receipts', kind: 'receipt', bidId: null, title: charges.length === 1 ? `Upload the receipt for ${charges[0].merchant}` : `Upload ${charges.length} missing receipts`,
+      detail: chargeSummary(charges), action: charges.length === 1 ? 'Upload receipt' : 'Upload receipts', to: '/receipts#card-charges',
+      when: `Waiting since ${shortDay(oldest)}`, due: true, at: Date.parse(oldest) })
+  }
+
   if (role.canEdit) for (const job of input.unconfirmed) {
     todos.push({ key: `award-${job.id}`, kind: 'award', title: `Record the contract for ${job.name}`, action: 'Record contract',
       to: `/bids/${job.id}#awarded-contract`, when: 'No due date', due: false, at: Infinity, bidId: job.id })
   }
 
-  return todos.sort((a, b) => Number(b.due) - Number(a.due) || (a.at === b.at ? a.title.localeCompare(b.title) : a.at - b.at))
+  // Missing receipts lead, so a long list of late bids never hides them.
+  const first = (t: Todo) => Number(t.kind === 'receipt')
+  return todos.sort((a, b) => first(b) - first(a) || Number(b.due) - Number(a.due) || (a.at === b.at ? a.title.localeCompare(b.title) : a.at - b.at))
 }
 
 export interface AgendaDay { day: string; entries: { key: string; text: string; to: string }[] }
