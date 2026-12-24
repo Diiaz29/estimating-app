@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Navigate, useSearchParams } from 'react-router-dom'
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { savesSettled } from '../lib/autosave'
 import { useAuth } from '../lib/auth'
@@ -29,6 +29,7 @@ export default function Bids() {
   const [gcLinks, setGcLinks] = useState<GcLink[]>([])
   const [error, setError] = useState<string | null>(null)
   const [showNew, setShowNew] = useState(false)
+  const navigate = useNavigate()
   const [params] = useSearchParams()
   const filter = (params.get('status') as BidStatus | null) ?? null
   const [followupDays, setFollowupDays] = useState(7)
@@ -113,10 +114,7 @@ export default function Bids() {
           customers={customers}
           existingNumbers={(bids ?? []).map((b) => b.job_number)}
           onClose={() => setShowNew(false)}
-          onCreated={() => {
-            setShowNew(false)
-            void load()
-          }}
+          onCreated={newId => navigate(`/bids/${newId}`)}
         />
       )}
     </div>

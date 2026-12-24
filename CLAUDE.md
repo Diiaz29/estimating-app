@@ -34,6 +34,9 @@ them by key. When adding a pricing behavior, add a setting — don't inline a co
 - `src/components/*` — shared UI (Layout, LibraryBits with staleness badges, ConfirmDialog, etc.).
 - `supabase/migrations/*` — ordered SQL (0001–0017). Each adds tables + RLS. Add new migrations,
   never edit applied ones.
+- `supabase/functions/read-plans` — reads a plan set for the New bid form and works out the drive from the shop. The
+  browser (`src/lib/readPlans.ts`) opens the PDF and sends text plus a few sheet pictures; nothing is saved until the
+  person creates the bid. Deploy it separately from the site.
 - `supabase/functions/{create-user,delete-user}` — admin-only Edge Functions (service-role) behind
   the Team page.
 

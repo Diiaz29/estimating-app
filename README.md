@@ -59,6 +59,7 @@ Requires Node 20+ (developed on Node 26).
    supabase functions deploy create-user
    supabase functions deploy delete-user
    ```
+   `read-receipt` and `read-plans` (New bid from a set of plans) also need the `ANTHROPIC_API_KEY` secret.
 
 5. **Run the dev server**
    ```bash

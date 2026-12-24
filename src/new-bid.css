@@ -1,0 +1,42 @@
+/* New bid dialog: plans in at the top, the bid they fill in below. Screen only. */
+@media screen {
+  .zaid-app .app-modal.new-bid { width:min(680px, calc(100vw - 24px)); }
+  .new-bid-fields { display:grid; gap:24px; min-width:0; margin:0; padding:4px 20px 20px; border:0; }
+  .new-bid-label { margin:0; color:var(--z-muted); font-size:14px; }
+  .new-bid .detail-field > small { overflow-wrap:anywhere; }
+
+  .plan-drop { padding:16px; border:1px dashed var(--z-control); border-radius:8px; background:var(--z-canvas); transition:background-color 160ms var(--z-ease), border-color 160ms var(--z-ease); }
+  .plan-drop.is-over { border-color:var(--z-accent); background:var(--z-soft); }
+  .plan-drop-ask { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px 20px; }
+  .plan-drop-ask p { flex:1 1 240px; margin:0; font-size:14px; line-height:1.5; }
+  .plan-drop-ask :is(strong,span) { display:block; }
+  .plan-drop-ask strong { font-size:16px; font-weight:600; }
+  .plan-drop-ask span { color:var(--z-muted); }
+  .plan-drop-ask label { cursor:pointer; white-space:nowrap; }
+  .plan-drop ul { margin:12px 0 0; padding:0; list-style:none; }
+  .plan-drop li { display:flex; align-items:center; gap:8px; font-size:14px; }
+  .plan-drop li > span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .plan-drop li button { display:grid; place-items:center; flex:none; width:44px; height:44px; margin:-4px -8px -4px 0; color:var(--z-muted); }
+  .plan-drop-status { display:flex; align-items:flex-start; gap:10px; margin:0; font-size:14px; line-height:1.5; }
+  .plan-drop-status:not(:empty) { margin-top:12px; }
+  .plan-drop-status > svg { flex:none; margin-top:3px; }
+  .plan-drop-status > i { flex:none; width:16px; height:16px; margin-top:2px; border:2px solid var(--z-control); border-top-color:var(--z-accent); border-radius:50%; animation:plan-reading 900ms linear infinite; }
+  @keyframes plan-reading { to { transform:rotate(1turn); } }
+  @media(prefers-reduced-motion:reduce) { .plan-drop-status > i { animation:none; } }
+
+  .new-bid-rooms { margin:8px 0 0; padding:0; list-style:none; }
+  .new-bid-rooms label { display:flex; gap:12px; padding:10px 0; font-size:14px; line-height:1.5; cursor:pointer; }
+  .zaid-app .new-bid-rooms input { flex:none; width:18px; height:18px; min-height:0; margin:2px 0 0; }
+  .new-bid-rooms strong { font-weight:600; }
+  .new-bid-rooms em { margin-left:8px; color:var(--z-muted); font-style:normal; }
+  .new-bid-rooms small { display:block; color:var(--z-muted); font-size:13px; }
+
+  .new-bid-end { position:sticky; bottom:0; background:var(--z-paper); }
+  .new-bid-end .app-modal-actions { padding:16px 20px; }
+  .new-bid-error { margin:0; padding:12px 20px 0; color:#b91c1c; font-size:14px; line-height:1.5; }
+  .dark .new-bid-error { color:#fca5a5; }
+  @media(max-width:640px) {
+    .new-bid .rounded-full { min-height:44px; }
+    .new-bid-end .app-modal-actions > button { flex:1; }
+  }
+}
