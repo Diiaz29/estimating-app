@@ -48,7 +48,7 @@ const PREVIEW_KEY = 'card-charges-preview'
 const previewCharges = () => JSON.parse(localStorage.getItem(PREVIEW_KEY) || '[]') as CardCharge[]
 const setPreviewCharges = (charges: CardCharge[]) => localStorage.setItem(PREVIEW_KEY, JSON.stringify(charges))
 const isPreview = async () => import.meta.env.DEV
-  && (await supabase!.from('card_charges').select('id').limit(1)).error?.code === 'PGRST205'
+  && ['PGRST205', '42P01'].includes((await supabase!.from('card_charges').select('id').limit(1)).error?.code ?? '')
 
 /** Charges still waiting for a receipt, oldest first. */
 export async function loadOpenCharges(): Promise<{ charges: CardCharge[]; preview: boolean }> {
