@@ -1,3 +1,6 @@
+import CardCharges, { type ChargePerson } from '../components/CardCharges'
+import { loadOpenCharges, type CardCharge } from '../lib/cardCharges'
+import { profileName } from '../lib/profileName'
 import LoadError from '../components/LoadError'
 import SaveFeedback from '../components/SaveFeedback'
 import { useReceiptQuickBooks } from '../lib/useReceiptQuickBooks'
@@ -48,6 +51,9 @@ interface Receipt {
   payment_method_id: string | null
   needs_card_review: boolean
   uploaded_by: string | null
+  charge_id?: string | null
+  /** who it is for; empty = whoever uploaded it */
+  purchased_by?: string | null
   created_at: string
 }
 
@@ -82,6 +88,7 @@ interface Pending {
   read: { state: 'reading' | 'read' | 'failed'; detail?: string }
   found?: { date: string | null; total: number | null; merchant: string | null; cardId: string | null }
   applied: boolean // pushed into the form yet?
+  charge?: CardCharge // the card charge this receipt answers
 }
 /** "$1,234.5" → 1234.5; "" → null; junk → NaN */
 const parseMoney = (s: string): number | null => {
@@ -113,7 +120,7 @@ async function shrinkImage(file: File): Promise<File> {
 /** Company-wide receipt inbox: upload against any job; every receipt lands on
  *  that job's Actuals tab (same table). Sorted by job → category → date. */
 export default function Receipts() {
-  const { session, isOffice, isAdmin } = useAuth()
+  const { session, isOffice, isAdmin, canSchedule } = useAuth()
   const phone = usePhone()
   // anyone signed in can file a receipt (installers buy things too);
   // office/admin see everyone's and reconcile by card
@@ -149,11 +156,20 @@ export default function Receipts() {
   const [company, setCompany] = useState<Record<string, string>>({})
   const [logoOk, setLogoOk] = useState(true)
 
+  // card charges the office entered that still need a receipt
+  const [charges, setCharges] = useState<CardCharge[]>([])
+  const [chargesPreview, setChargesPreview] = useState(false)
+  const [chargesError, setChargesError] = useState<string | null>(null)
+  const [people, setPeople] = useState<ChargePerson[]>([])
+  const intake = useRef<HTMLDivElement>(null)
+
   // upload form
   const [jobId, setJobId] = useState('')
+  const jobGuessed = useRef(false)
   const [isOverhead, setIsOverhead] = useState(false)
   const [overheadCat, setOverheadCat] = useState('')
   const [methodId, setMethodId] = useState('')
+  const [personId, setPersonId] = useState('') // who the receipt is for (office/admin choose)
   const [category, setCategory] = useState<Receipt['category']>('materials')
   const [amount, setAmount] = useState('')
   const [note, setNote] = useState('')
@@ -168,8 +184,18 @@ export default function Receipts() {
   const current = pending[0]
   useUnsavedWarning(pending.length > 0 || uploading || savingReceipt)
 
+  async function loadCharges() {
+    try {
+      const { charges: open, preview } = await loadOpenCharges()
+      setCharges(open)
+      setChargesPreview(preview)
+      setChargesError(null)
+    } catch (e) { setChargesError(errorMessage(e)) }
+  }
+
   async function load() {
     setLoadError(null)
+    void loadCharges()
     try {
       const [jobRes, recRes, catRes, pmRes] = await Promise.all([
         supabase!.from('bids').select('*').eq('status', 'won').order('job_number'),
@@ -180,7 +206,9 @@ export default function Receipts() {
       requireLoaded({ jobs: jobRes, receipts: recRes, categories: catRes, cards: pmRes })
       const rows = jobRes.data as Bid[]
       setJobs(rows)
-      setJobId((cur) => cur || rows.find((j) => !j.completed_at)?.id || rows[0]?.id || '')
+      // only a first guess: a receipt for a card charge leaves the job open until someone picks it
+      if (!jobGuessed.current) setJobId(rows.find((j) => !j.completed_at)?.id || rows[0]?.id || '')
+      jobGuessed.current = true
       setReceipts((recRes.data ?? []) as Receipt[])
       const cats = (catRes.data ?? []) as OverheadCategory[]
       setOhCats(cats)
@@ -199,6 +227,15 @@ export default function Receipts() {
   // default; several → pick. Office/admin always get the full list.
   const myId = session?.user.id ?? ''
   const myCards = activeMethods.filter((m) => m.owner_id === myId)
+  // An admin's receipt is their own unless they say otherwise. The office mostly
+  // files for other people, so it has to choose.
+  const defaultPerson = isOffice ? '' : myId
+  const person = personId || defaultPerson
+  function pickCard(id: string) {
+    setMethodId(id)
+    const owner = methods.find((m) => m.id === id)?.owner_id
+    if (owner) setPersonId(owner)
+  }
   const pickerCards = reconciles ? activeMethods : myCards
   const showPicker = pickerCards.length > 1 || (reconciles && pickerCards.length > 0)
   const noCard = !reconciles && myCards.length === 0
@@ -212,10 +249,17 @@ export default function Receipts() {
   useEffect(() => {
     void load()
   }, [])
+  useEffect(() => {
+    if (!reconciles) return
+    void supabase!.from('profiles').select('id,email,first_name,last_name,role').then(({ data, error }) => {
+      if (error) setChargesError(error.message)
+      else setPeople((data as ChargePerson[]).sort((a, b) => profileName(a).localeCompare(profileName(b))))
+    })
+  }, [reconciles])
 
   // Step 1: drop/choose files → upload to storage and read them. Nothing is
   // filed yet; each file waits in `pending` until the uploader hits Save.
-  async function stageFiles(files: File[]) {
+  async function stageFiles(files: File[], charge?: CardCharge) {
     // phone cameras sometimes hand over a file with no type at all — go by the name then
     const looksLikeReceipt = (f: File) =>
       /^image\//.test(f.type) || f.type === 'application/pdf' || (!f.type && /\.(jpe?g|png|heic|heif|webp|pdf)$/i.test(f.name))
@@ -241,7 +285,7 @@ export default function Receipts() {
         const key = `${Date.now()}_${Math.random()}`
         setPending((p) => [
           ...p,
-          { key, path, name: raw.name || 'photo', previewUrl: URL.createObjectURL(file), isPdf: file.type === 'application/pdf', read: { state: 'reading' }, applied: false },
+          { key, path, name: raw.name || 'photo', previewUrl: URL.createObjectURL(file), isPdf: file.type === 'application/pdf', read: { state: 'reading' }, applied: false, charge },
         ])
         void readPending(key, path)
       }
@@ -279,6 +323,23 @@ export default function Receipts() {
     })
   }
 
+  // A receipt for a card charge starts from what the office entered; only the
+  // job is left to pick, so it is never filed under the wrong one by default.
+  useEffect(() => {
+    const charge = current?.charge
+    if (!charge) return
+    setIsOverhead(false)
+    setJobId('')
+    setAmount(Number(charge.amount).toFixed(2))
+    setNote([charge.merchant, charge.note].filter(Boolean).join(', '))
+    setDate(charge.charged_on)
+    setDateTouched(false)
+    setMethodId(charge.payment_method_id ?? (myCards.length === 1 ? myCards[0].id : ''))
+    setPersonId(charge.assigned_to ?? '')
+    intake.current?.scrollIntoView({ block: 'start' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current?.key])
+
   // When the file at the front of the queue has been read, drop what it found
   // into the form — but never over something the uploader already typed.
   useEffect(() => {
@@ -286,9 +347,10 @@ export default function Receipts() {
     const f = current.found
     if (f) {
       if (f.date && !dateTouched) setDate(f.date)
-      if (f.total != null && amount === '') setAmount(f.total.toFixed(2))
-      if (f.merchant && note.trim() === '') setNote(f.merchant)
-      if (f.cardId && !methodId) setMethodId(f.cardId)
+      const fill = !current.charge
+      if (fill && f.total != null && amount === '') setAmount(f.total.toFixed(2))
+      if (fill && f.merchant && note.trim() === '') setNote(f.merchant)
+      if (fill && f.cardId && !methodId) pickCard(f.cardId)
     }
     setPending((p) => p.map((x) => (x.key === current.key ? { ...x, applied: true } : x)))
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -298,6 +360,7 @@ export default function Receipts() {
     setAmount('')
     setNote('')
     setMethodId(myCards.length === 1 ? myCards[0].id : '')
+    setPersonId('')
   }
 
   function dropCurrent() {
@@ -309,7 +372,7 @@ export default function Receipts() {
 
   // Step 2: the uploader checked the numbers → file the receipt for real.
   async function saveCurrent() {
-    if (!current || savingReceipt || saves.pending || (!isOverhead && !jobId)) return
+    if (!current || savingReceipt || saves.pending || (!isOverhead && !jobId) || !person) return
     const parsedAmount = parseMoney(amount)
     if (parsedAmount != null && !Number.isFinite(parsedAmount)) { setError('Enter a valid receipt amount.'); return }
     setSavingReceipt(true)
@@ -328,8 +391,10 @@ export default function Receipts() {
         note: note.trim() || null,
         receipt_date: date || null,
         uploaded_by: session?.user.email ?? null,
+        purchased_by: person,
+        ...(current.charge && { charge_id: current.charge.id }),
       })
-      if (error) return setError(error.message)
+      if (error) return setError(current.charge && error.code === '23505' ? 'Someone already added a receipt for this charge. Discard this one, or check the list below.' : error.message)
       // jump to the month it landed in so the new row is on screen
       if (date && month !== 'all') setMonth(date.slice(0, 7))
       dropCurrent()
@@ -359,6 +424,13 @@ export default function Receipts() {
         throw e
       }
     })
+  }
+
+  async function settleCharge(charge: CardCharge, r: Receipt) {
+    // the charge also tells which card it went on
+    const card = !r.payment_method_id && charge.payment_method_id ? { payment_method_id: charge.payment_method_id, needs_card_review: false } : {}
+    await checkedWrite(supabase!.from('receipts').update({ charge_id: charge.id, ...card }).eq('id', r.id).select('id').single())
+    await load()
   }
 
   async function view(r: Receipt) {
@@ -412,8 +484,11 @@ export default function Receipts() {
 
   async function remove(r: Receipt) {
     setRemoving(null)
-    await supabase!.storage.from('receipts').remove([r.file_path])
-    await supabase!.from('receipts').delete().eq('id', r.id)
+    try {
+      // the record first: a refused delete must not leave a receipt without its file
+      await checkedWrite(supabase!.from('receipts').delete().eq('id', r.id).select('id').single())
+      await supabase!.storage.from('receipts').remove([r.file_path])
+    } catch (e) { setError(`The receipt was not deleted. ${errorMessage(e)}`) }
     void load()
   }
 
@@ -423,7 +498,7 @@ export default function Receipts() {
   // "paid with" filter narrows both lists (for card statement reconciliation).
   // Sorted here (not just by the query) so a row moves as soon as its date is edited.
   const visible = useMemo(() => {
-    const mine = reconciles ? receipts : receipts.filter((r) => r.uploaded_by === session?.user.email)
+    const mine = reconciles ? receipts : receipts.filter((r) => (r.purchased_by ? r.purchased_by === myId : r.uploaded_by === session?.user.email))
     const byCard = filterMethod ? mine.filter((r) => r.payment_method_id === filterMethod) : mine
     const byJob =
       filterJob === 'overhead' ? byCard.filter((r) => r.is_overhead) : filterJob ? byCard.filter((r) => r.bid_id === filterJob) : byCard
@@ -438,7 +513,7 @@ export default function Receipts() {
     }).sort(
       (a, b) => (b.receipt_date ?? '').localeCompare(a.receipt_date ?? '') || b.created_at.localeCompare(a.created_at),
     )
-  }, [receipts, filterMethod, filterJob, month, reconciles, session?.user.email, jobById, showCompleted, reviewFilter, quickBooks.marks, quickBooks.loading, quickBooks.error])
+  }, [receipts, filterMethod, filterJob, month, reconciles, myId, session?.user.email, jobById, showCompleted, reviewFilter, quickBooks.marks, quickBooks.loading, quickBooks.error])
 
   // Split a list into overhead → category and job → category → receipts
   // (rows arrive date-sorted from the query).
@@ -510,7 +585,8 @@ export default function Receipts() {
   const filteredTotal = visible.reduce((s, r) => s + Number(r.amount ?? 0), 0)
 
   // ---- report: date range + people + jobs (overhead is a pseudo-job) ----
-  const repPeopleAll = [...new Set(receipts.map((r) => r.uploaded_by ?? 'unknown'))].sort()
+  const personOf = (r: Receipt) => people.find((p) => p.id === r.purchased_by)?.email ?? r.uploaded_by ?? 'unknown'
+  const repPeopleAll = [...new Set(receipts.map(personOf))].sort()
   const repJobsAll = [
     ...(receipts.some((r) => r.is_overhead) ? ['overhead'] : []),
     ...[...new Set(receipts.filter((r) => r.bid_id).map((r) => r.bid_id!))].filter((id) => jobById.has(id)),
@@ -525,14 +601,14 @@ export default function Receipts() {
       .filter((r) => {
         const d = r.receipt_date ?? r.created_at.slice(0, 10)
         if (d < repFrom || d > repTo) return false
-        if (repPeople.length > 0 && !repPeople.includes(r.uploaded_by ?? 'unknown')) return false
+        if (repPeople.length > 0 && !repPeople.includes(personOf(r))) return false
         const key = r.is_overhead ? 'overhead' : r.bid_id ?? ''
         if (repJobs.length > 0 && !repJobs.includes(key)) return false
         if (!r.is_overhead && !(r.bid_id && jobById.has(r.bid_id))) return false
         return true
       })
       .sort((a, b) => (a.receipt_date ?? '').localeCompare(b.receipt_date ?? ''))
-  }, [receipts, repFrom, repTo, repPeople, repJobs, jobById])
+  }, [receipts, repFrom, repTo, repPeople, repJobs, jobById, people]) // eslint-disable-line react-hooks/exhaustive-deps
   // grouped job → rows, overhead last
   const reportGroups = useMemo(() => {
     const m = new Map<string, Receipt[]>()
@@ -549,6 +625,19 @@ export default function Receipts() {
   }, [report, jobById])
   const reportTotal = report.reduce((s, r) => s + Number(r.amount ?? 0), 0)
   const repRangeLabel = `${fmtDay(repFrom)} — ${fmtDay(repTo)}`
+
+  function personSelect(r: Receipt) {
+    if (!reconciles) return null
+    const value = r.purchased_by ?? people.find((p) => p.email === r.uploaded_by)?.id ?? ''
+    return (
+      <select aria-label={`Who it is for: ${r.note || r.receipt_date}`} title="Who it is for" value={value}
+        onChange={(e) => void patch(r, { purchased_by: e.target.value })}
+        className="order-5 min-w-0 flex-1 basis-[38%] rounded border border-slate-200 bg-slate-50 px-2 py-2 text-xs text-slate-500 focus:border-slate-800 sm:max-w-[9rem] sm:flex-none sm:basis-auto sm:px-1 sm:py-0.5 sm:text-[10px]">
+        {!value && <option value="">who for…</option>}
+        {people.map((p) => <option key={p.id} value={p.id}>{profileName(p)}</option>)}
+      </select>
+    )
+  }
 
   function quickBooksCheckbox(r: Receipt) {
     if (!reconciles) return null
@@ -660,6 +749,7 @@ export default function Receipts() {
                           <span className="order-5 text-[10px] text-slate-400">{methodName(r.payment_method_id)}</span>
                         )
                       )}
+                      {personSelect(r)}
                       <button onClick={() => void view(r)} className="order-2 ml-auto px-1 py-2 text-sm text-slate-500 underline decoration-dotted hover:text-slate-900 sm:order-6 sm:ml-0 sm:px-0 sm:py-0 sm:text-xs">
                         view
                       </button>
@@ -797,6 +887,7 @@ export default function Receipts() {
                                 <span className="order-5 text-[10px] text-slate-400">{methodName(r.payment_method_id)}</span>
                               )
                             )}
+                            {personSelect(r)}
                             <button onClick={() => void view(r)} className="order-2 ml-auto px-1 py-2 text-sm text-slate-500 underline decoration-dotted hover:text-slate-900 sm:order-6 sm:ml-0 sm:px-0 sm:py-0 sm:text-xs">
                               view
                             </button>
@@ -824,6 +915,14 @@ export default function Receipts() {
   }
   const missingAmount = visible.filter(r => r.amount == null && !r.is_overhead).length
 
+  // the job name may belong to a finished job, or the receipt to no job at all
+  const placeOf = (r: Receipt) => r.is_overhead ? 'overhead' : jobById.get(r.bid_id ?? '')?.name ?? 'another job'
+  const cardCharges = <CardCharges charges={charges} error={chargesError} retry={() => void loadCharges()} preview={chargesPreview}
+    receipts={receipts} cards={methods} people={people} placeOf={placeOf} canAdd={reconciles} canUpload={canSchedule || isOffice} uploading={uploading}
+    onFile={(charge, file) => void stageFiles([file], charge)} onUse={settleCharge} />
+  // the total printed on the receipt, when it is not what the card was charged
+  const chargeDiffers = current?.charge && current.found?.total != null && Math.round(current.found.total * 100) !== Math.round(Number(current.charge.amount) * 100)
+
   if (loadError) return <LoadError error={loadError} retry={() => void load()} subject="receipts" />
   if (loading) return <p role="status">Loading receipts…</p>
 
@@ -843,7 +942,10 @@ export default function Receipts() {
         </p>
       </div>
 
+      {phone && cardCharges}
+
       <div
+        ref={intake}
         onDragOver={(e) => {
           e.preventDefault()
           setDragging(true)
@@ -883,6 +985,8 @@ export default function Receipts() {
                   Couldn't read this one — fill in the fields below by hand, then save.
                 </p>
               )}
+              {current.charge && <p className="mt-1 text-xs text-slate-700">For the {current.charge.merchant} charge of {fmtMoney(Number(current.charge.amount))}. Pick the job, then save.</p>}
+              {chargeDiffers && <p className="mt-1 text-xs text-amber-800">This receipt says {fmtMoney(current.found!.total!)}, not {fmtMoney(Number(current.charge!.amount))}. Check that it is the right one.</p>}
               {pending.length > 1 && <p className="mt-1 text-[11px] text-slate-400">{pending.length - 1} more waiting after this one</p>}
             </div>
           </div>
@@ -927,6 +1031,7 @@ export default function Receipts() {
               <label className="block sm:col-span-2">
                 <span className="font-mono text-[10px] uppercase tracking-widest text-slate-500">Job</span>
                 <select value={jobId} onChange={(e) => setJobId(e.target.value)} className="input mt-0.5">
+                  {!jobId && <option value="">Choose the job</option>}
                   {jobs.filter((j) => !j.completed_at).map((j) => (
                     <option key={j.id} value={j.id}>
                       {j.job_number} — {j.name}
@@ -956,10 +1061,21 @@ export default function Receipts() {
             {showPicker && (
               <label className="block">
                 <span className="font-mono text-[10px] uppercase tracking-widest text-slate-500">Paid with</span>
-                <select value={methodId} onChange={(e) => setMethodId(e.target.value)} className="input mt-0.5">
+                <select value={methodId} onChange={(e) => pickCard(e.target.value)} className="input mt-0.5">
                   <option value="">— not set —</option>
                   {pickerCards.map((m) => (
                     <option key={m.id} value={m.id}>{m.name}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {reconciles && (
+              <label className="block">
+                <span className="font-mono text-[10px] uppercase tracking-widest text-slate-500">Who is it for</span>
+                <select value={person} onChange={(e) => setPersonId(e.target.value)} className="input mt-0.5">
+                  {!person && <option value="">Choose a person</option>}
+                  {people.map((p) => (
+                    <option key={p.id} value={p.id}>{profileName(p)}</option>
                   ))}
                 </select>
               </label>
@@ -1014,7 +1130,7 @@ export default function Receipts() {
               <>
                 <button
                   onClick={() => void saveCurrent()}
-                  disabled={savingReceipt || saves.pending > 0 || current.read.state === 'reading' || (!isOverhead && !jobId)}
+                  disabled={savingReceipt || saves.pending > 0 || current.read.state === 'reading' || (!isOverhead && !jobId) || !person}
                   className="flex-1 rounded-md bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-600 disabled:bg-slate-400 sm:flex-none sm:py-2"
                 >
                   {savingReceipt ? 'Saving…' : current.read.state === 'reading' ? 'Reading…' : 'Save receipt'}
@@ -1066,6 +1182,7 @@ export default function Receipts() {
         </div>
 
       {phone ? <PhoneReceipts receipts={receipts} jobs={jobs} /> : <div className="construction-receipt-records space-y-5">
+      {cardCharges}
       <SaveFeedback state={saves} retry={saves.queue.retry} explanation="" />
       {/* ---------- Expense report (office/admin) ---------- */}
       {reconciles && (
@@ -1182,7 +1299,7 @@ export default function Receipts() {
                               <td className="w-20 py-0.5 pr-2 font-mono text-[9px] uppercase text-slate-400">
                                 {r.is_overhead ? r.overhead_category ?? 'other' : r.category}
                               </td>
-                              <td className="hidden w-24 truncate py-0.5 pr-2 text-slate-500 sm:table-cell">{r.uploaded_by?.split('@')[0] ?? ''}</td>
+                              <td className="hidden w-24 truncate py-0.5 pr-2 text-slate-500 sm:table-cell">{personOf(r).split('@')[0]}</td>
                               <td className="hidden w-28 truncate py-0.5 pr-2 text-slate-500 sm:table-cell">{methodName(r.payment_method_id) ?? ''}</td>
                               <td className={`w-20 py-0.5 text-right tabular-nums ${r.amount == null ? 'text-amber-600' : ''}`}>
                                 {r.amount == null ? 'no amt' : fmtMoney(Number(r.amount))}

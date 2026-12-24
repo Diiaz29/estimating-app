@@ -71,7 +71,7 @@ export default function Dashboard() {
   }, [])
 
   const reviews = useReviewNotifications()
-  const records = useToday(day, weekEnd, { canEdit, canSchedule, canDate: canSchedule || isOffice })
+  const records = useToday(day, weekEnd, { canEdit, canSchedule, canDate: canSchedule || isOffice, canFile: canSchedule || isOffice })
   const sent = useMemo(() => (bids ?? []).filter(b => b.status === 'sent' && !archivedIds.has(b.id)), [bids, archivedIds])
   const feed = useProposalFollowUps(canManageBids ? sent.map(b => b.id) : [])
   const awards = useWonJobContracts(bids, seesMoney)
@@ -94,7 +94,7 @@ export default function Dashboard() {
     today, userId, role: { isAdmin, canEdit, canManageBids, canSchedule },
     bids, archived: archivedIds, estimators: records.estimators, reviews: reviews.items, stages: records.stages,
     // Reminder dates come from the history, so don't guess them when it is missing.
-    history: feed.history, followupDays, requests: records.requests,
+    history: feed.history, followupDays, requests: records.requests, charges: records.charges,
     unconfirmed: awardsReady ? jobs.filter(j => !awards.contracts.has(j.id)) : [],
   }).filter(t => t.kind !== 'follow-up' || !feed.error)
   const firstRows = phone ? 5 : FIRST_ROWS

@@ -1,0 +1,42 @@
+/* Card charges waiting for a receipt, on the Receipts page. Screen only. */
+@media screen {
+  .zaid-app .card-charges { border:0; border-radius:8px; background:var(--z-paper); padding:0; scroll-margin-top:84px; }
+  .zaid-app .zaid-receipts > .card-charges { margin-bottom:20px; }
+  .construction-receipt-intake { scroll-margin-top:84px; }
+  .card-charges > header { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:18px 20px; }
+  .zaid-app .card-charges h2 { margin:0; color:var(--z-ink); font-size:18px; font-weight:600; line-height:1.3; }
+  .card-charges > header p { margin:2px 0 0; color:var(--z-muted); font-size:14px; font-variant-numeric:tabular-nums; }
+  .card-charges > header button { flex:none; }
+  .card-charges-note { margin:0; padding:0 20px 16px; font-size:14px; color:var(--z-ink); }
+  .card-charges ul { list-style:none; margin:0; padding:0; }
+  .card-charges li { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:8px 20px; padding:14px 20px; border-top:1px solid var(--z-line); }
+  .card-charge-what strong { font-size:15px; font-weight:600; overflow-wrap:anywhere; }
+  .card-charge-what p { margin:2px 0 0; color:var(--z-muted); font-size:14px; overflow-wrap:anywhere; }
+  .card-charge-amount { font-size:15px; font-weight:600; text-align:right; font-variant-numeric:tabular-nums; }
+  .card-charge-actions { display:flex; align-items:center; gap:8px; }
+  .zaid-app .card-charge-actions label { display:inline-flex; align-items:center; min-height:40px; cursor:pointer; white-space:nowrap; }
+  .card-charge-actions label.is-busy { opacity:.6; }
+  .zaid-app .card-charge-remove { min-height:40px; padding:0 8px; border:0; border-radius:4px; background:transparent; color:var(--z-muted); font-size:13px; }
+  .zaid-app .card-charge-remove:hover { color:var(--z-ink); background:var(--z-soft); }
+  .card-charge-match { grid-column:1 / -1; display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0; padding:10px 12px; border-radius:6px; background:var(--z-soft); font-size:14px; }
+  .card-charge-match span { min-width:0; overflow-wrap:anywhere; }
+  .card-charge-match button { flex:none; }
+  .zaid-app .card-charge-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:16px; padding:18px 20px 20px; border-top:1px solid var(--z-line); }
+  .card-charge-form label { font-size:14px; min-width:0; }
+  .card-charge-form small { display:block; margin-top:4px; color:#a3291d; font-size:13px; }
+  .card-charge-hint { display:block; margin-top:4px; color:var(--z-muted); font-size:13px; }
+  .dark .card-charge-form small { color:#f0a196; }
+  .card-charge-form-foot { grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+  .card-charge-form-foot p { flex:1 1 220px; margin:0; font-size:14px; }
+  @media(max-width:640px) {
+    .card-charges li { grid-template-columns:minmax(0,1fr) auto; padding:14px 16px; }
+    .card-charge-actions { grid-column:1 / -1; }
+    .zaid-app .card-charge-actions label { flex:1; justify-content:center; min-height:44px; }
+    .zaid-app .card-charge-remove { min-height:44px; padding:0 12px; }
+    .card-charge-match { flex-direction:column; align-items:stretch; }
+    .zaid-app .card-charge-form { grid-template-columns:minmax(0,1fr); padding:16px; }
+    .zaid-app .card-charge-form-foot button { min-height:44px; }
+    .card-charges > header { padding:16px; }
+    .zaid-app .card-charges > header button { min-height:44px; }
+  }
+}

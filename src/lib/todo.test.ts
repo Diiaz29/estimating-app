@@ -16,7 +16,7 @@ const roles = {
   office: { isAdmin: false, canEdit: false, canManageBids: true, canSchedule: false },
   viewer: { isAdmin: false, canEdit: false, canManageBids: false, canSchedule: false },
 }
-const list = (role: keyof typeof roles, fields: Partial<TodoInput>) => buildTodos({ today, userId: 'me', role: roles[role], bids: [], archived: new Set(), estimators: new Map(), reviews: [], stages: new Map(), history: new Map(), followupDays: 7, requests: [], unconfirmed: [], ...fields })
+const list = (role: keyof typeof roles, fields: Partial<TodoInput>) => buildTodos({ today, userId: 'me', role: roles[role], bids: [], archived: new Set(), estimators: new Map(), reviews: [], stages: new Map(), history: new Map(), followupDays: 7, requests: [], charges: [], unconfirmed: [], ...fields })
 const titles = (...args: Parameters<typeof list>) => list(...args).map(t => t.title)
 
 describe('today list', () => {
@@ -51,6 +51,16 @@ describe('today list', () => {
     expect(titles('estimator', at_('signed'))).toEqual(['Send the proposal for b'])
     // An admin who dismissed the notification doesn't get told to price it instead.
     expect(titles('admin', { ...at_('ready'), reviews: [] })).toEqual([])
+  })
+  it('asks for missing receipts in one line, and only from whoever has them', () => {
+    const charge = (id: string, assigned_to: string | null, day = 21) => ({ id, assigned_to, merchant: id, amount: 84.1, charged_on: '2026-12-20', note: null, payment_method_id: null, created_at: at(day) })
+    const charges = [charge('Uline', 'me'), charge('Lowes', 'other'), charge('Nobody', null, 20)]
+    expect(titles('pm', { charges })).toEqual(['Upload the receipt for Uline'])
+    const [todo] = list('admin', { charges })
+    expect(todo).toMatchObject({ title: 'Upload 2 missing receipts', due: true, when: 'Waiting since Dec 20', to: '/receipts#card-charges' })
+    expect(todo.detail).toBe('Uline $84.10 on Dec 20; Nobody $84.10 on Dec 20')
+    expect(titles('admin', { charges: [charge('Lowes', 'other')] })).toEqual([])
+    expect(titles('admin', { charges: [charge('Uline', 'me')], bids: [bid('late', { due_at: at(1) })] })).toEqual(['Upload the receipt for Uline', 'Finish pricing late'])
   })
   it('groups material requests by job, for people who can order', () => {
     const request = (id: string, bid_id: string | null) => ({ id, bid_id, title: id, quantity: 2, unit: 'each', created_at: at(21) })
