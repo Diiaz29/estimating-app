@@ -3,6 +3,7 @@ import UiIcon from '../components/UiIcon'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { savesSettled } from '../lib/autosave'
 import { useAuth } from '../lib/auth'
 import type {
   Area, AreaFinishOverride, AreaMaterialOverride, Assembly, AssemblyMaterial, Bid, BidCustomer, BidFinish,
@@ -67,6 +68,7 @@ export default function ChangeOrderDoc() {
   useEffect(() => {
     setContractLoaded(false)
     ;(async () => {
+      await savesSettled()
       const [bidRes, coRes, areaRes, asmRes, bomRes, matRes, bfRes, ovrRes, setRes, gcRes, coTextRes] =
         await Promise.all([
           supabase!.from('bids').select('*').eq('id', id!).single(),

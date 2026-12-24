@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Navigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { savesSettled } from '../lib/autosave'
 import { useAuth } from '../lib/auth'
 import type { Bid, BidStatus, Customer } from '../lib/types'
 import NewBidForm from '../components/NewBidForm'
@@ -35,6 +36,7 @@ export default function Bids() {
   const showArchived = params.get('view') === 'archived'
 
   async function load() {
+    await savesSettled()
     setError(null)
     const [bidsRes, custRes, setRes, gcRes, archiveState] = await Promise.all([
       supabase!.from('bids').select('*').order('created_at', { ascending: false }),

@@ -1,6 +1,8 @@
 import Loading from '../components/Loading'
 import { errorMessage } from '../lib/loadResults'
-import { useUnsavedWarning } from '../lib/useSaveQueue'
+import { checkedWrite } from '../lib/saveQueue'
+import { useAutosave } from '../lib/useAutosave'
+import { savesSettled } from '../lib/autosave'
 import LoadError from '../components/LoadError'
 import { validateSettingDraft } from '../lib/settingValidation'
 import Overhead from './Overhead'
@@ -91,15 +93,21 @@ function TextRowsCard({ group, intro, multiline }: { group: string; intro: strin
   const [rows, setRows] = useState<TextSetting[] | null>(null)
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
-  const [saved, setSaved] = useState(false)
-  const [busy, setBusy] = useState(false)
-
   const [reload, setReload] = useState(0)
-  useUnsavedWarning(busy || !!rows?.some(t => drafts[t.key] !== undefined && drafts[t.key] !== t.value))
+  const { saver } = useAutosave(`text:${group}`, {
+    label: group === 'Terms' ? 'Terms' : 'Company details',
+    delay: 800,
+    write: async fields => {
+      for (const [key, value] of Object.entries(fields)) {
+        await checkedWrite(supabase!.from('text_settings').update({ value }).eq('key', key).select('key').single())
+      }
+    },
+    onDiscard: () => setReload(n => n + 1),
+  })
 
   useEffect(() => {
     setError(null)
-    supabase!
+    void savesSettled().then(() => supabase!
       .from('text_settings')
       .select('*')
       .eq('group_name', group)
@@ -109,71 +117,41 @@ function TextRowsCard({ group, intro, multiline }: { group: string; intro: strin
         else {
           const r = data as TextSetting[]
           setRows(r)
-          setDrafts(Object.fromEntries(r.map((t) => [t.key, t.value])))
+          setDrafts({ ...Object.fromEntries(r.map((t) => [t.key, t.value])), ...saver.drafts() as Record<string, string> })
         }
-      })
-  }, [group, reload])
+      }))
+  }, [group, reload, saver])
 
   if (error && !rows) return <LoadError error={error} retry={() => setReload(n => n + 1)} subject="text settings" />
   if (!rows) return <Loading />
 
-  const changed = rows.filter((t) => drafts[t.key] !== undefined && drafts[t.key] !== t.value)
-
-  async function save() {
-    setBusy(true)
-    setError(null)
-    setSaved(false)
-    try {
-      for (const t of changed) {
-        const { error } = await supabase!.from('text_settings').update({ value: drafts[t.key] }).eq('key', t.key).select('key').single()
-        if (error) {
-          setError(error.message)
-          setBusy(false)
-          return
-        }
-        setRows(prev => prev!.map(row => row.key === t.key ? { ...row, value: drafts[t.key] } : row))
-      }
-      setBusy(false)
-      setSaved(true)
-      setTimeout(() => setSaved(false), 2500)
-    } catch (e) { setError(errorMessage(e)) } finally { setBusy(false) }
+  function change(key: string, value: string) {
+    setDrafts(d => ({ ...d, [key]: value }))
+    saver.edit({ [key]: value })
   }
 
   return (
-    <div className="construction-settings-text-panel space-y-4">
+    <div className="construction-settings-text-panel space-y-4" onBlur={() => saver.leave()}>
       <p className="text-sm text-slate-500">{intro}</p>
-      {error && <p role="alert" className="text-sm text-red-600">Could not save all changes. Your remaining edits are still here. Try Save again. {error}</p>}
       {rows.map((t) => (
         <label key={t.key} className="block">
           <span className="font-mono text-[11px] uppercase tracking-widest text-slate-500">{t.label}</span>
           {multiline ? (
             <textarea
               rows={Math.max(6, drafts[t.key]?.split('\n').length ?? 6)}
-              disabled={busy}
               value={drafts[t.key] ?? ''}
-              onChange={(e) => setDrafts((d) => ({ ...d, [t.key]: e.target.value }))}
-              className={`input ${drafts[t.key] !== t.value ? 'border-amber-400 bg-amber-50' : ''}`}
+              onChange={(e) => change(t.key, e.target.value)}
+              className="input"
             />
           ) : (
             <input
-              disabled={busy}
               value={drafts[t.key] ?? ''}
-              onChange={(e) => setDrafts((d) => ({ ...d, [t.key]: e.target.value }))}
-              className={`input ${drafts[t.key] !== t.value ? 'border-amber-400 bg-amber-50' : ''}`}
+              onChange={(e) => change(t.key, e.target.value)}
+              className="input"
             />
           )}
         </label>
       ))}
-      <div className="flex items-center gap-2">
-        <button
-          onClick={() => void save()}
-          disabled={busy || changed.length === 0}
-          className="rounded-md bg-slate-900 px-4 py-1.5 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-40"
-        >
-          {busy ? 'Saving…' : 'Save'}
-        </button>
-        {saved && <span className="text-xs font-medium text-emerald-600">Saved ✓</span>}
-      </div>
     </div>
   )
 }
@@ -184,21 +162,37 @@ export default function Settings() {
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [active, setActive] = useState('Markups')
   const [error, setError] = useState<string | null>(null)
-  const [saved, setSaved] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [ratesDirty, setRatesDirty] = useState(false)
-
-  useUnsavedWarning(busy || !!settings?.some(s => drafts[s.key] !== undefined && (drafts[s.key].trim() === '' || Number(drafts[s.key]) !== settingToDisplay(Number(s.value), s.format))))
+  // The value each rate had when this page opened, so a slip can be put back.
+  const [before, setBefore] = useState<Record<string, number>>({})
+  const { saver, invalid } = useAutosave('settings', {
+    label: 'Settings',
+    // These steer every price, so a half-typed number is never used.
+    delay: null,
+    check: (key, value) => validateSettingDraft(String(value), key),
+    write: async fields => {
+      for (const [key, draft] of Object.entries(fields)) {
+        const setting = settings?.find(s => s.key === key)
+        if (!setting) throw new Error('Settings have not loaded yet.')
+        // Putting back the number shown restores the exact rate, not its rounded display.
+        const value = Number(draft) === settingToDisplay(before[key], setting.format) ? before[key] : settingFromDisplay(Number(draft), setting.format)
+        await checkedWrite(supabase!.from('settings').update({ value }).eq('key', key).select('key').single())
+        setSettings(previous => previous && previous.map(row => row.key === key ? { ...row, value } : row))
+      }
+    },
+    onDiscard: () => void load(),
+  })
 
   async function load() {
     setError(null)
     try {
+      await savesSettled()
       const { data, error } = await supabase!.from('settings').select('*').order('sort_order')
       if (error) setError(error.message)
       else {
         const rows = data as Setting[]
         setSettings(rows)
-        setDrafts(Object.fromEntries(rows.map((s) => [s.key, String(settingToDisplay(Number(s.value), s.format))])))
+        setBefore(previous => Object.keys(previous).length ? previous : Object.fromEntries(rows.map(s => [s.key, Number(s.value)])))
+        setDrafts({ ...Object.fromEntries(rows.map((s) => [s.key, String(settingToDisplay(Number(s.value), s.format))])), ...saver.drafts() as Record<string, string> })
       }
     } catch (e) { setError(errorMessage(e)) }
   }
@@ -230,36 +224,13 @@ export default function Settings() {
   if (error && !settings) return <LoadError error={error} retry={() => void load()} subject="settings" />
   if (!settings) return <Loading />
 
-  const changed = settings.filter(
-    (s) => drafts[s.key] !== undefined && (drafts[s.key].trim() === '' || Number(drafts[s.key]) !== settingToDisplay(Number(s.value), s.format)),
-  )
-
-  async function saveAll() {
-    const invalid = changed.find(s => validateSettingDraft(drafts[s.key], s.key))
-    if (invalid) { setError(`${invalid.label}: ${validateSettingDraft(drafts[invalid.key], invalid.key)}`); setActive(invalid.group_name); return }
-    setSaved(false)
-    setBusy(true)
-    setError(null)
-    try {
-      for (const s of changed) {
-        const value = settingFromDisplay(Number(drafts[s.key]), s.format)
-        const { error } = await supabase!.from('settings').update({ value }).eq('key', s.key).select('key').single()
-        if (error) {
-          setError(error.message)
-          setBusy(false)
-          return
-        }
-        setSettings(previous => previous!.map(row => row.key === s.key ? { ...row, value } : row))
-      }
-      setBusy(false)
-      setSaved(true)
-      setTimeout(() => setSaved(false), 2500)
-    } catch (e) { setError(errorMessage(e)) } finally { setBusy(false) }
+  function change(key: string, value: string) {
+    setDrafts(d => ({ ...d, [key]: value }))
+    saver.edit({ [key]: value })
   }
 
   const activeItems = grouped.find(([g]) => g === active)?.[1] ?? grouped[0]?.[1] ?? []
-  const dirtyGroups = new Set(changed.map((s) => s.group_name))
-  if (ratesDirty) dirtyGroups.add('Labor')
+  const problemGroups = new Set(settings.filter(s => invalid[s.key]).map(s => s.group_name))
 
   return (
     <div className="zaid-page zaid-settings space-y-5">
@@ -268,22 +239,11 @@ export default function Settings() {
           <h1 className="text-lg font-semibold tracking-tight">Settings</h1>
           <p className="mt-0.5 text-sm text-slate-500">
             Every rate, markup, and threshold the pricing engine uses. Nothing is hardcoded — change
-            it here, and every future estimate follows.
+            it here, and every future estimate follows. Changes save when you leave a box.
           </p>
-        </div>
-        <div className="ml-auto flex shrink-0 items-center gap-2">
-          {saved && <span className="text-xs font-medium text-emerald-600">Saved ✓</span>}
-          <button
-            onClick={() => void saveAll()}
-            disabled={busy || changed.length === 0}
-            className="rounded-md bg-slate-900 px-4 py-1.5 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-40"
-          >
-            {busy ? 'Saving…' : changed.length > 0 ? `Save ${changed.length} change${changed.length > 1 ? 's' : ''}` : 'Save'}
-          </button>
         </div>
       </div>
 
-      {error && <p role="alert" className="save-feedback save-failed">{error} Your edits are still here. Correct the value or try Save again.</p>}
       <div className="flex flex-col gap-5 sm:flex-row">
         {/* Category sidebar (horizontal chips on phones) */}
         <nav className="shrink-0 sm:w-44">
@@ -300,8 +260,8 @@ export default function Settings() {
                 }`}
               >
                 {group}
-                {dirtyGroups.has(group) && (
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-400" title="Unsaved changes" />
+                {problemGroups.has(group) && (
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-400" title="Needs a valid number" />
                 )}
               </button>
             ))}
@@ -311,19 +271,13 @@ export default function Settings() {
         {/* Selected category */}
         <div className="min-w-0 max-w-2xl flex-1 space-y-5">
           <div className={active === 'Labor' ? '' : 'hidden'}><HourlyCostRates
-            settings={Object.fromEntries(settings.map(row => [row.key, Number(row.value)]))} disabled={busy}
-            onDirtyChange={setRatesDirty}
+            settings={Object.fromEntries(settings.map(row => [row.key, Number(row.value)]))}
             onSave={async (labor, overhead) => {
-              setBusy(true)
-              try {
-                const { combined, share } = await writeHourlyCostRates(supabase!, labor, overhead)
-                setSettings(previous => previous!.map(row => row.key === 'cost_shop_rate' ? { ...row, value: combined } : row.key === 'cost_labor_share' ? { ...row, value: share } : row))
-                setDrafts(previous => ({ ...previous, cost_shop_rate: String(combined), cost_labor_share: String(share) }))
-              } finally { setBusy(false) }
+              const { combined, share } = await writeHourlyCostRates(supabase!, labor, overhead)
+              setSettings(previous => previous && previous.map(row => row.key === 'cost_shop_rate' ? { ...row, value: combined } : row.key === 'cost_labor_share' ? { ...row, value: share } : row))
             }} /></div>
           {active === 'Overhead' && <Overhead embedded onRateApplied={(rate, share) => {
             setSettings((previous) => previous!.map((setting) => setting.key === 'cost_shop_rate' ? { ...setting, value: rate } : setting.key === 'cost_labor_share' ? { ...setting, value: share } : setting))
-            setDrafts((previous) => ({ ...previous, cost_shop_rate: String(rate), cost_labor_share: String(share) }))
           }} />}
           {active === 'Company' && (
             <>
@@ -351,27 +305,38 @@ export default function Settings() {
           <div className={`overflow-hidden rounded-lg border-2 border-slate-800 bg-white ${active === 'Terms' || active === 'Overhead' || activeItems.length === 0 ? 'hidden' : ''}`}>
             {activeItems.map((s, i) => {
               const suffix = settingSuffix(s.format)
-              const isDirty = drafts[s.key]?.trim() === '' || Number(drafts[s.key]) !== settingToDisplay(Number(s.value), s.format)
+              const was = before[s.key]
+              const changed = was !== undefined && Number(s.value) !== was
+              const wasShown = String(settingToDisplay(was ?? 0, s.format))
               return (
                 <div
                   key={s.key}
                   className={`flex items-center gap-3 px-4 py-2.5 ${i > 0 ? 'border-t border-slate-100' : ''}`}
                 >
-                  <label htmlFor={`setting-${s.key}`} className="min-w-0 flex-1 text-sm">{s.label}</label>
+                  <div className="min-w-0 flex-1 text-sm">
+                    <label htmlFor={`setting-${s.key}`}>{s.label}</label>
+                    {invalid[s.key] ? <p role="alert" className="detail-field-error">{invalid[s.key]}</p>
+                      : changed && <p className="text-xs text-slate-500">
+                        Was {suffix === '$' ? '$' : ''}{wasShown}{suffix === '$' ? '' : ` ${suffix}`}.{' '}
+                        <button type="button" className="underline underline-offset-2" aria-label={`Undo the change to ${s.label}`}
+                          onClick={() => { change(s.key, wasShown); void saver.flush() }}>Undo</button>
+                      </p>}
+                  </div>
                   <div className="flex shrink-0 items-center gap-1.5">
                     <span className="w-2 shrink-0 text-xs text-slate-400">{suffix === '$' ? '$' : ''}</span>
                     <input
                       id={`setting-${s.key}`}
                       aria-label={s.label}
-                      disabled={busy}
-                      required
+                      aria-invalid={!!invalid[s.key]}
                       min="0"
                       type="number"
                       step="any"
                       value={drafts[s.key] ?? ''}
-                      onChange={(e) => { setError(null); setDrafts((d) => ({ ...d, [s.key]: e.target.value })) }}
+                      onChange={(e) => change(s.key, e.target.value)}
+                      onBlur={() => saver.leave()}
+                      onKeyDown={e => { if (e.key === 'Enter') void saver.flush() }}
                       className={`w-28 rounded-md border px-2 py-1.5 text-right text-sm tabular-nums focus:border-slate-800 focus:outline-none ${
-                        isDirty ? 'border-amber-400 bg-amber-50' : 'border-slate-300'
+                        invalid[s.key] ? 'border-red-700' : 'border-slate-300'
                       }`}
                     />
                     <span className="w-9 shrink-0 text-xs text-slate-400">{suffix === '$' ? '' : suffix}</span>

@@ -79,3 +79,18 @@
     .page-loading, .page-loading i { animation:none; }
   }
 }
+
+@media screen {
+  .zaid-app .workspace-context .save-status { display:block; color:var(--z-muted); font-size:13px; white-space:nowrap; }
+  .zaid-app .workspace-context .save-status:empty { display:none; }
+  .zaid-app .workspace-context .save-status:is(.is-failed,.is-invalid) { color:#b91c1c; font-weight:600; }
+  .zaid-app.dark .workspace-context .save-status:is(.is-failed,.is-invalid) { color:#fca5a5; }
+  .zaid-app .save-bar-failed { flex-wrap:wrap; margin-top:20px; border-color:#b45309; }
+  .save-bar-failed > div { flex:1 1 240px; }
+  .save-bar-failed p { margin:2px 0 0; color:var(--z-muted); }
+  .save-bar-failed summary { cursor:pointer; color:var(--z-muted); font-size:13px; }
+  .zaid-app .detail-field-error { display:block; margin:4px 0 0; color:#b91c1c; font-size:13px; line-height:1.5; }
+  .zaid-app.dark .detail-field-error { color:#fca5a5; }
+  .zaid-app .input[aria-invalid=true] { border-color:#b91c1c; }
+  .detail-review-note { padding:12px 16px; border:1px solid var(--z-line); border-radius:8px; background:var(--z-soft); font-size:14px; line-height:1.5; }
+}

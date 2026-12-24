@@ -11,6 +11,7 @@ import { useNextSteps } from '../lib/useNextSteps'
 import ConfirmDialog from '../components/ConfirmDialog'
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { savesSettled } from '../lib/autosave'
 import { useAuth } from '../lib/auth'
 import type { Bid } from '../lib/types'
 
@@ -34,6 +35,7 @@ export default function Jobs() {
   const [saveError, setSaveError] = useState<string | null>(null)
 
   async function load() {
+    await savesSettled()
     const [bidRes, gcRes] = await Promise.all([
       supabase!.from('bids').select('*').eq('status', 'won').order('updated_at', { ascending: false }),
       supabase!.from('bid_customers').select('bid_id, won_through, customer:customers(company)'),

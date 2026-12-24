@@ -157,7 +157,7 @@ export default function AwardedContractSection({ bidId, blocked, conversion }: {
         {saved && <p role="status" className="award-saved"><UiIcon name="check" /> Contract saved</p>}
       </>}
       {canEdit && loaded && editing && <>
-        {blocked && <p className="award-note" role="status">Save the other changes on this page before you update the contract.</p>}
+        {blocked && <p className="award-note" role="status">Available once your other changes on this page are saved.</p>}
         {form}
       </>}
     </>}

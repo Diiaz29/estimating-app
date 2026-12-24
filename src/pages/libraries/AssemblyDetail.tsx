@@ -4,7 +4,10 @@ import UiIcon from '../../components/UiIcon'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+import { savesSettled } from '../../lib/autosave'
 import { useAuth } from '../../lib/auth'
+import { checkedWrite } from '../../lib/saveQueue'
+import { useAutosave } from '../../lib/useAutosave'
 import type { Assembly, AssemblyMaterial, Material } from '../../lib/types'
 import { fmtCost } from '../../lib/format'
 import ConfirmDialog from '../../components/ConfirmDialog'
@@ -19,19 +22,28 @@ export default function AssemblyDetail() {
   const [bom, setBom] = useState<AssemblyMaterial[]>([])
   const [materials, setMaterials] = useState<Material[]>([])
   const [error, setError] = useState<string | null>(null)
-  const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [removeError, setRemoveError] = useState<string | null>(null)
 
+  const { saver, invalid } = useAutosave(`assembly:${id}`, {
+    label: 'Assembly details',
+    // These steer prices, so a half-typed number is never used.
+    delay: null,
+    check: checkAssembly,
+    write: fields => checkedWrite(supabase!.from('assemblies').update(fields).eq('id', id!).select('id').single()),
+    onDiscard: () => void load(),
+  })
+
   async function load() {
+    await savesSettled()
     const [asmRes, bomRes, matRes] = await Promise.all([
       supabase!.from('assemblies').select('*').eq('id', id!).single(),
       supabase!.from('assembly_materials').select('*, material:materials(*)').eq('assembly_id', id!).order('created_at'),
       supabase!.from('materials').select('*').eq('active', true).order('category').order('name'),
     ])
     if (asmRes.error) setError(asmRes.error.message)
-    else setAssembly(asmRes.data as Assembly)
+    else setAssembly({ ...asmRes.data as Assembly, ...saver.drafts() })
     if (bomRes.data) setBom(bomRes.data as AssemblyMaterial[])
     if (matRes.data) setMaterials(matRes.data as Material[])
   }
@@ -52,20 +64,13 @@ export default function AssemblyDetail() {
 
   function patch(fields: Partial<Assembly>) {
     setAssembly((a) => (a ? { ...a, ...fields } : a))
-    setSaved(false)
+    saver.edit(fields)
   }
 
-  async function save() {
-    if (!assembly) return
-    setBusy(true)
-    const { id: _id, created_at, updated_at, ...fields } = assembly as Assembly & { created_at?: string; updated_at?: string }
-    const { error } = await supabase!.from('assemblies').update(fields).eq('id', assembly.id)
-    setBusy(false)
-    if (error) setError(error.message)
-    else {
-      setSaved(true)
-      setTimeout(() => setSaved(false), 2500)
-    }
+  /** For buttons, which have no field to leave. */
+  function choose(fields: Partial<Assembly>) {
+    patch(fields)
+    void saver.flush()
   }
 
   async function saveBomRow(row: AssemblyMaterial, fields: Partial<AssemblyMaterial>) {
@@ -95,6 +100,7 @@ export default function AssemblyDetail() {
   async function removeAssembly() {
     if (!assembly || busy) return
     setBusy(true)
+    await saver.flush()
     setRemoveError(null)
     const { error } = await supabase!.rpc('remove_library_assembly', { p_assembly_id: assembly.id })
     setBusy(false)
@@ -111,7 +117,7 @@ export default function AssemblyDetail() {
   const hasSlots = bom.some((r) => r.slot)
 
   return (
-    <div className="zaid-page zaid-assemblydetail space-y-5">
+    <div className="zaid-page zaid-assemblydetail space-y-5" onBlur={() => saver.leave()}>
       <div className="flex flex-wrap items-center gap-3">
         <Link to="/libraries/assemblies" className="text-sm text-slate-500 hover:text-slate-900">
           <UiIcon name="left" /> Assemblies
@@ -125,7 +131,7 @@ export default function AssemblyDetail() {
             {(['EA', 'LF', 'SF'] as const).map((u) => (
               <button
                 key={u}
-                onClick={() => patch({ pricing_unit: u })}
+                onClick={() => choose({ pricing_unit: u })}
                 className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${
                   assembly.pricing_unit === u
                     ? 'border-slate-900 bg-slate-900 text-white'
@@ -141,26 +147,19 @@ export default function AssemblyDetail() {
             {assembly.pricing_unit}
           </span>
         )}
-        <div className="ml-auto flex items-center gap-2">
-          {saved && <span className="text-xs font-medium text-emerald-600">Saved ✓</span>}
-          {canEdit && (
-            <button
-              onClick={() => void save()}
-              disabled={busy}
-              className="rounded-md bg-slate-900 px-4 py-1.5 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-50"
-            >
-              {busy ? 'Saving…' : 'Save'}
-            </button>
-          )}
-        </div>
       </div>
 
+      <div>
       <input
+        aria-label="Assembly name"
+        aria-invalid={!!invalid.name}
         value={assembly.name}
         onChange={(e) => patch({ name: e.target.value })}
         disabled={!canEdit}
         className="w-full border-0 border-b-2 border-slate-300 bg-transparent px-0 py-1 text-2xl font-semibold tracking-tight focus:border-slate-900 focus:outline-none disabled:border-transparent"
       />
+      {invalid.name && <p className="detail-field-error" role="alert">{invalid.name}</p>}
+      </div>
       <textarea
         rows={2}
         value={assembly.description ?? ''}
@@ -171,27 +170,27 @@ export default function AssemblyDetail() {
       />
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <Field label={`Build minutes / ${unitWord}`}>
+        <Field label={`Build minutes / ${unitWord}`} error={invalid.build_minutes}>
           <input
             type="number" step="any" min="0"
-            value={Number(assembly.build_minutes)}
-            onChange={(e) => patch({ build_minutes: Number(e.target.value) })}
+            value={assembly.build_minutes ?? ''}
+            onChange={(e) => patch({ build_minutes: e.target.value === '' ? null : Number(e.target.value) } as Partial<Assembly>)}
             disabled={!canEdit}
             className="input"
           />
         </Field>
-        <Field label={`Install minutes / ${unitWord}`}>
+        <Field label={`Install minutes / ${unitWord}`} error={invalid.install_minutes}>
           <input
             type="number" step="any" min="0"
-            value={Number(assembly.install_minutes)}
-            onChange={(e) => patch({ install_minutes: Number(e.target.value) })}
+            value={assembly.install_minutes ?? ''}
+            onChange={(e) => patch({ install_minutes: e.target.value === '' ? null : Number(e.target.value) } as Partial<Assembly>)}
             disabled={!canEdit}
             className="input"
           />
         </Field>
         {(isEA || isSF) && (
           <>
-            <Field label={isSF ? 'Countertop depth (in)' : 'Typical width along wall (in)'}>
+            <Field label={isSF ? 'Countertop depth (in)' : 'Typical width along wall (in)'} error={invalid.typical_width_in}>
               <input
                 type="number" step="any" min="0"
                 value={assembly.typical_width_in == null ? '' : Number(assembly.typical_width_in)}
@@ -208,7 +207,7 @@ export default function AssemblyDetail() {
                   </span>
                 ) : canEdit ? (
                   <button
-                    onClick={() => patch({ width_confirmed: true })}
+                    onClick={() => choose({ width_confirmed: true })}
                     className="w-full rounded-md border border-amber-400 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800 hover:bg-amber-100"
                     title="Mark this width (and the per-box quantities below) as reviewed"
                   >
@@ -321,6 +320,12 @@ export default function AssemblyDetail() {
   )
 }
 
+export function checkAssembly(field: string, value: unknown): string | null {
+  if (field === 'name' && !String(value ?? '').trim()) return 'Enter a name to save this.'
+  if (field.endsWith('_minutes') && value === null) return 'Enter the minutes, or 0.'
+  return typeof value === 'number' && value < 0 ? 'Enter zero or more.' : null
+}
+
 function BomRow({
   row,
   materials,
@@ -418,11 +423,12 @@ function BomRow({
   )
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
   return (
     <label className="block">
       <span className="font-mono text-[11px] uppercase tracking-widest text-slate-500">{label}</span>
       {children}
+      {error && <small className="detail-field-error" role="alert">{error}</small>}
     </label>
   )
 }

@@ -4,9 +4,13 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { savesSettled } from '../lib/autosave'
 import { useAuth } from '../lib/auth'
+import { checkedWrite } from '../lib/saveQueue'
+import { useAutosave } from '../lib/useAutosave'
 import type { Bid, Contact, Customer, CustomerType } from '../lib/types'
 import StatusBadge from '../components/StatusBadge'
+import ViewOnlyBanner from '../components/ViewOnlyBanner'
 import ConfirmDialog from '../components/ConfirmDialog'
 import CustomerDocs from '../components/CustomerDocs'
 import { fmtDueDate, formatPhone } from '../lib/format'
@@ -19,18 +23,25 @@ export default function CustomerDetail() {
   const [contacts, setContacts] = useState<Contact[]>([])
   const [bids, setBids] = useState<Bid[]>([])
   const [error, setError] = useState<string | null>(null)
-  const [saved, setSaved] = useState(false)
-  const [busy, setBusy] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
+  const { saver, invalid } = useAutosave(`customer:${id}`, {
+    label: 'Contractor details',
+    delay: 800,
+    check: (field, value) => field === 'company' && !String(value ?? '').trim() ? 'Enter a company name to save this.' : null,
+    write: fields => checkedWrite(supabase!.from('customers').update(fields).eq('id', id!).select('id').single()),
+    onDiscard: () => void load(),
+  })
+
   async function load() {
+    await savesSettled()
     const [custRes, contactRes, bidRes] = await Promise.all([
       supabase!.from('customers').select('*').eq('id', id!).single(),
       supabase!.from('contacts').select('*').eq('customer_id', id!).order('created_at'),
       supabase!.from('bid_customers').select('bid:bids(*)').eq('customer_id', id!),
     ])
     if (custRes.error) setError(custRes.error.message)
-    else setCustomer(custRes.data as Customer)
+    else setCustomer({ ...custRes.data as Customer, ...saver.drafts() })
     if (contactRes.data) setContacts(contactRes.data as Contact[])
     if (bidRes.data) {
       const list = (bidRes.data as unknown as { bid: Bid }[]).map((r) => r.bid).filter(Boolean)
@@ -50,57 +61,41 @@ export default function CustomerDetail() {
 
   function patch(fields: Partial<Customer>) {
     setCustomer((c) => (c ? { ...c, ...fields } : c))
-    setSaved(false)
-  }
-
-  async function save() {
-    if (!customer) return
-    setBusy(true)
-    const { id: _id, created_at, ...fields } = customer
-    const { error } = await supabase!.from('customers').update(fields).eq('id', customer.id)
-    setBusy(false)
-    if (error) setError(error.message)
-    else {
-      setSaved(true)
-      setTimeout(() => setSaved(false), 2500)
-    }
+    saver.edit(fields)
   }
 
   async function remove() {
+    await saver.flush()
     await supabase!.from('customers').delete().eq('id', customer!.id)
     navigate('/contractors')
   }
 
   return (
-    <div className="zaid-page zaid-customerdetail space-y-5">
+    <div className="zaid-page zaid-customerdetail space-y-5" onBlur={() => saver.leave()}>
+      {!canEdit && <ViewOnlyBanner />}
       <div className="flex items-center gap-3">
         <Link to="/contractors" className="text-sm text-slate-500 hover:text-slate-900">
           <UiIcon name="left" /> Contractors
         </Link>
-        <div className="ml-auto flex items-center gap-2">
-          {saved && <span className="text-xs font-medium text-emerald-600">Saved ✓</span>}
-          {canEdit && (
-            <button
-              onClick={() => void save()}
-              disabled={busy}
-              className="rounded-md bg-slate-900 px-4 py-1.5 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-50"
-            >
-              {busy ? 'Saving…' : 'Save'}
-            </button>
-          )}
-        </div>
       </div>
 
+      <div>
       <input
+        aria-label="Company name"
+        aria-invalid={!!invalid.company}
+        readOnly={!canEdit}
         value={customer.company}
         onChange={(e) => patch({ company: e.target.value })}
         className="w-full border-0 border-b-2 border-slate-300 bg-transparent px-0 py-1 text-2xl font-semibold tracking-tight focus:border-slate-900 focus:outline-none focus:ring-0"
       />
+      {invalid.company && <p className="detail-field-error" role="alert">{invalid.company}</p>}
+      </div>
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <Field label="Type">
           <select
             value={customer.type}
+            disabled={!canEdit}
             onChange={(e) => patch({ type: e.target.value as CustomerType })}
             className="input"
           >
@@ -112,6 +107,7 @@ export default function CustomerDetail() {
         <Field label="Phone">
           <input
             value={customer.phone ?? ''}
+            readOnly={!canEdit}
             onChange={(e) => patch({ phone: formatPhone(e.target.value) || null })}
             placeholder="(000) 000-0000"
             className="input"
@@ -120,12 +116,13 @@ export default function CustomerDetail() {
         <Field label="Email">
           <input
             value={customer.email ?? ''}
+            readOnly={!canEdit}
             onChange={(e) => patch({ email: e.target.value.toLowerCase() || null })}
             className="input"
           />
         </Field>
         <Field label="Address">
-          <input value={customer.address ?? ''} onChange={(e) => patch({ address: e.target.value || null })} className="input" />
+          <input value={customer.address ?? ''} readOnly={!canEdit} onChange={(e) => patch({ address: e.target.value || null })} className="input" />
         </Field>
       </div>
 
@@ -133,6 +130,7 @@ export default function CustomerDetail() {
         <textarea
           rows={3}
           value={customer.notes ?? ''}
+          readOnly={!canEdit}
           onChange={(e) => patch({ notes: e.target.value || null })}
           className="input"
         />
@@ -196,6 +194,7 @@ function ContactsSection({
   onChange: () => void
 }) {
   const [adding, setAdding] = useState(false)
+  const [addError, setAddError] = useState<string | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [role, setRole] = useState('')
@@ -204,13 +203,15 @@ function ContactsSection({
 
   async function handleAdd(e: FormEvent) {
     e.preventDefault()
-    await supabase!.from('contacts').insert({
+    setAddError(null)
+    const { error } = await supabase!.from('contacts').insert({
       customer_id: customerId,
       name: name.trim(),
       role: role.trim() || null,
       phone: phone.trim() || null,
       email: email.trim() || null,
     })
+    if (error) return setAddError(error.message)
     setName(''); setRole(''); setPhone(''); setEmail('')
     setAdding(false)
     onChange()
@@ -245,6 +246,7 @@ function ContactsSection({
           <button type="submit" className="rounded-md bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-700">
             Add
           </button>
+          {addError && <p role="alert" className="detail-field-error col-span-full">This person was not added. {addError}</p>}
         </form>
       )}
 
@@ -265,7 +267,6 @@ function ContactsSection({
                     setEditingId(null)
                     onChange()
                   }}
-                  onCancel={() => setEditingId(null)}
                 />
               ) : (
                 <div key={c.id} className={`flex flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-2.5 ${i > 0 ? 'border-t border-slate-200' : ''}`}>
@@ -304,50 +305,42 @@ function ContactEditRow({
   contact,
   first,
   onDone,
-  onCancel,
 }: {
   contact: Contact
   first: boolean
   onDone: () => void
-  onCancel: () => void
 }) {
-  const [name, setName] = useState(contact.name)
-  const [role, setRole] = useState(contact.role ?? '')
-  const [phone, setPhone] = useState(contact.phone ?? '')
-  const [email, setEmail] = useState(contact.email ?? '')
-
-  async function handleSave(e: FormEvent) {
-    e.preventDefault()
-    await supabase!
-      .from('contacts')
-      .update({
-        name: name.trim(),
-        role: role.trim() || null,
-        phone: phone.trim() || null,
-        email: email.trim() || null,
-      })
-      .eq('id', contact.id)
-    onDone()
+  const { saver, invalid } = useAutosave(`contact:${contact.id}`, {
+    label: 'Contact details',
+    delay: 800,
+    check: (field, value) => field === 'name' && !value ? 'Enter a name to save this.' : null,
+    write: fields => checkedWrite(supabase!.from('contacts').update(fields).eq('id', contact.id).select('id').single()),
+    onDiscard: () => setValues(asTyped(contact)),
+  })
+  const [values, setValues] = useState(() => asTyped({ ...contact, ...saver.drafts() }))
+  function change(field: keyof typeof values, value: string) {
+    setValues(current => ({ ...current, [field]: value }))
+    saver.edit({ [field]: value.trim() || null })
   }
 
   return (
     <form
-      onSubmit={handleSave}
-      className={`grid grid-cols-2 gap-2 bg-slate-50 px-4 py-3 sm:grid-cols-6 ${first ? '' : 'border-t border-slate-200'}`}
+      onSubmit={async (e: FormEvent) => { e.preventDefault(); if (await saver.flush()) onDone() }}
+      className={`grid grid-cols-2 gap-2 bg-slate-50 px-4 py-3 sm:grid-cols-5 ${first ? '' : 'border-t border-slate-200'}`}
     >
-      <input placeholder="Name *" required value={name} onChange={(e) => setName(e.target.value)} className="input mt-0" autoFocus />
-      <input placeholder="Role" value={role} onChange={(e) => setRole(e.target.value)} className="input mt-0" />
-      <input placeholder="Phone" value={phone} onChange={(e) => setPhone(formatPhone(e.target.value))} className="input mt-0" />
-      <input placeholder="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value.toLowerCase())} className="input mt-0" />
-      <button type="submit" className="rounded-md bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-700">
-        Save
+      <input placeholder="Name *" aria-label="Name" aria-invalid={!!invalid.name} value={values.name} onChange={(e) => change('name', e.target.value)} className="input mt-0" autoFocus />
+      <input placeholder="Role" aria-label="Role" value={values.role} onChange={(e) => change('role', e.target.value)} className="input mt-0" />
+      <input placeholder="Phone" aria-label="Phone" value={values.phone} onChange={(e) => change('phone', formatPhone(e.target.value))} className="input mt-0" />
+      <input placeholder="Email" aria-label="Email" value={values.email} onChange={(e) => change('email', e.target.value.toLowerCase())} className="input mt-0" />
+      <button type="submit" className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100">
+        Done
       </button>
-      <button type="button" onClick={onCancel} className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100">
-        Cancel
-      </button>
+      {invalid.name && <p className="detail-field-error col-span-full" role="alert">{invalid.name}</p>}
     </form>
   )
 }
+
+const asTyped = (contact: Contact) => ({ name: contact.name ?? '', role: contact.role ?? '', phone: contact.phone ?? '', email: contact.email ?? '' })
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
