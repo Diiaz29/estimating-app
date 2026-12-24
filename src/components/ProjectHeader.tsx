@@ -7,13 +7,15 @@ import UiIcon from './UiIcon'
 
 /** The same heading on every page of a bid or job: what it is, how far along
  * it is, and the one thing to do next. */
-export default function ProjectHeader({ summary }: { summary: ProjectSummary }) {
+export default function ProjectHeader({ summary, phone }: { summary: ProjectSummary; phone: boolean }) {
   const { bid, contractor, stage, next } = summary
   const { pathname } = useLocation()
   const lost = bid.status === 'lost'
   const won = bid.status === 'won'
   const [target, hash] = next?.to?.split('#') ?? []
   const here = target === pathname.replace(/\/$/, '')
+  // Pricing is done on the computer, so the phone says what is next without a button to nowhere.
+  const canDo = !phone || !target?.endsWith('/estimate')
   const stageName = lost ? 'Lost' : PROJECT_STAGES[stage]
 
   return <header className="project-header print:hidden">
@@ -37,7 +39,7 @@ export default function ProjectHeader({ summary }: { summary: ProjectSummary }) 
       {next && <div className="project-next" role="status">
         <p><strong>{next.text}</strong>{next.when && <span className={next.due ? 'is-due' : undefined}>{next.when}</span>}</p>
         {/* The page already on screen has its own button for the step. */}
-        {next.to && next.action && (!here || hash) && <Link className="index-primary" to={next.to}
+        {next.to && next.action && canDo && (!here || hash) && <Link className="index-primary" to={next.to}
           onClick={() => { if (here && hash) document.getElementById(hash)?.scrollIntoView({ block: 'center' }) }}>{next.action}</Link>}
       </div>}
     </div>

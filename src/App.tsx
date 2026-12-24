@@ -11,6 +11,7 @@ import Customers from './pages/Customers'
 import CustomerDetail from './pages/CustomerDetail'
 import Team from './pages/Team'
 import Account from './pages/Account'
+import More from './pages/More'
 import Settings from './pages/Settings'
 import Overhead from './pages/Overhead'
 import Estimate from './pages/Estimate'
@@ -103,6 +104,7 @@ function Gate() {
         <Route path="/settings" element={<Settings />} />
         <Route path="/settings/overhead" element={<Overhead />} />
         <Route path="/team" element={<Team />} />
+        <Route path="/more" element={<More />} />
         <Route path="/account" element={<Account />} />
         <Route path="*" element={<Dashboard />} />
       </Route>

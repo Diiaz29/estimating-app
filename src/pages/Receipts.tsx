@@ -12,6 +12,7 @@ import { Link } from 'react-router-dom'
 import JSZip from 'jszip'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { usePhone } from '../lib/phone'
 import { LOGO_URL } from '../lib/branding'
 import type { Bid } from '../lib/types'
 import { fmtMoney } from '../lib/format'
@@ -113,6 +114,7 @@ async function shrinkImage(file: File): Promise<File> {
  *  that job's Actuals tab (same table). Sorted by job → category → date. */
 export default function Receipts() {
   const { session, isOffice, isAdmin } = useAuth()
+  const phone = usePhone()
   // anyone signed in can file a receipt (installers buy things too);
   // office/admin see everyone's and reconcile by card
   const reconciles = isOffice || isAdmin
@@ -833,7 +835,7 @@ export default function Receipts() {
           <button onClick={() => setError(null)} className="text-red-400 hover:text-red-700" title="Dismiss">×</button>
         </p>
       )}
-      <div className="construction-receipt-heading print:hidden">
+      <div hidden={phone} className="construction-receipt-heading print:hidden">
         <h1 className="text-lg font-semibold tracking-tight">Receipts</h1>
         <p className="mt-0.5 text-sm text-slate-500">
           Drop every receipt here and say which job it belongs to — it shows up on that job's Actuals
@@ -903,6 +905,7 @@ export default function Receipts() {
                 <span className="font-mono text-[10px] uppercase tracking-widest text-slate-500">Overhead category</span>
                 <button
                   type="button"
+                  hidden={phone}
                   onClick={() => setManagingCats(true)}
                   className="ml-auto text-xs text-slate-500 underline decoration-dotted hover:text-slate-900"
                 >
@@ -1062,7 +1065,7 @@ export default function Receipts() {
           </div>
         </div>
 
-      <div className="construction-receipt-records space-y-5">
+      {phone ? <PhoneReceipts receipts={receipts} jobs={jobs} /> : <div className="construction-receipt-records space-y-5">
       <SaveFeedback state={saves} retry={saves.queue.retry} explanation="" />
       {/* ---------- Expense report (office/admin) ---------- */}
       {reconciles && (
@@ -1359,7 +1362,7 @@ export default function Receipts() {
         </div>
       )}
       {renderLists(overheadGrouped, grouped, overheadTotal)}
-      </div>
+      </div>}
 
       {managingCats && (
         <ListManager
@@ -1509,4 +1512,17 @@ function ListManager({
       </div>
     </div>
   )
+}
+
+/** On a phone the page is for adding receipts, so the rest is a short list to check they arrived. */
+function PhoneReceipts({ receipts, jobs }: { receipts: Receipt[]; jobs: Bid[] }) {
+  const latest = [...receipts].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 8)
+  if (!latest.length) return null
+  return <section className="phone-estimate" aria-labelledby="latest-receipts">
+    <h2 id="latest-receipts">Latest receipts</h2>
+    <dl>{latest.map(r => <div key={r.id}>
+      <dt>{r.note || CATEGORY_LABEL[r.category]}<small>{r.is_overhead ? 'Overhead' : jobs.find(job => job.id === r.bid_id)?.name ?? 'No job'}{r.receipt_date && `, ${fmtDay(r.receipt_date)}`}</small></dt>
+      <dd>{r.amount == null ? 'No amount' : fmtMoney(Number(r.amount))}</dd>
+    </div>)}</dl>
+  </section>
 }

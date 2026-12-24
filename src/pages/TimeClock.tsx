@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { usePhone } from '../lib/phone'
 import { LOGO_URL } from '../lib/branding'
 import type { Bid, Profile } from '../lib/types'
 import ShopTimeClock from './ShopTimeClock'
@@ -57,6 +58,7 @@ export default function TimeClock() {
 
 function PersonalTimeClock() {
   const { session, profile, canSchedule, isOffice, isAdmin } = useAuth()
+  const phone = usePhone()
   const [editing, setEditing] = useState<(Omit<TimeEntry, 'hours'> & { hours: number | string }) | null>(null)
   const [editBusy, setEditBusy] = useState(false)
   const [editError, setEditError] = useState<string | null>(null)
@@ -68,8 +70,9 @@ function PersonalTimeClock() {
   const [logWorkerId, setLogWorkerId] = useState('')
   const [savedMessage, setSavedMessage] = useState('')
   const personName = (entry: Pick<TimeEntry, 'worker' | 'created_by' | 'shop_worker_id' | 'logged_for_profile_id'>) => timeEntryName(entry, people)
-  const seesEveryone = canSchedule || isOffice
-  const canManageTimeEntries = isAdmin || isOffice
+  // On a phone everyone just logs their own hours.
+  const seesEveryone = (canSchedule || isOffice) && !phone
+  const canManageTimeEntries = (isAdmin || isOffice) && !phone
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [reportLoading, setReportLoading] = useState(true)
@@ -378,7 +381,7 @@ function PersonalTimeClock() {
         <section className="construction-time-recent print:hidden">
           <h2 className="mb-2 font-mono text-[11px] uppercase tracking-widest text-slate-500">My recent time</h2>
           <div className="overflow-hidden rounded-lg border-2 border-slate-800 bg-white">
-            {mine.map((t, i) => (
+            {(phone ? mine.slice(0, 7) : mine).map((t, i) => (
               <div key={t.id} className={`flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2 text-sm ${i > 0 ? 'border-t border-slate-100' : ''}`}>
                 <span className="w-24 font-mono text-xs text-slate-500">{fmtDay(t.work_date)}</span>
                 {(t.shop_worker_id || t.logged_for_profile_id) && <span className="font-medium">{personName(t)}</span>}

@@ -1,7 +1,8 @@
-type IconName = 'warning' | 'copy' | 'check' | 'pen' | 'star' | 'close' | 'up' | 'down' | 'left' | 'right' | 'phone' | 'download' | 'calendar' | 'clock' | 'people' | 'settings' | 'gear' | 'dashboard' | 'folder' | 'register' | 'sort' | 'sun' | 'moon' | 'contrast' | 'home' | 'briefcase' | 'cart' | 'building'
+type IconName = 'more' | 'warning' | 'copy' | 'check' | 'pen' | 'star' | 'close' | 'up' | 'down' | 'left' | 'right' | 'phone' | 'download' | 'calendar' | 'clock' | 'people' | 'settings' | 'gear' | 'dashboard' | 'folder' | 'register' | 'sort' | 'sun' | 'moon' | 'contrast' | 'home' | 'briefcase' | 'cart' | 'building'
 
 export default function UiIcon({ name }: { name: IconName }) {
   const paths: Record<IconName, string> = {
+    more: 'M4 6h16M4 12h16M4 18h16',
     home: 'm4 11 8-7 8 7v9h-5v-6H9v6H4v-9Z',
     briefcase: 'M4 8h16v12H4V8Zm5 0V4h6v4M4 13h16',
     cart: 'M3 5h3l2 10h10l2-7H7m2 11v.1m8-.1v.1',

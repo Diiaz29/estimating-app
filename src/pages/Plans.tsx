@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { usePhone } from '../lib/phone'
 import { checkedWrite } from '../lib/saveQueue'
 import { useAutosave } from '../lib/useAutosave'
 import type { Bid } from '../lib/types'
@@ -12,6 +13,7 @@ import PlansSection from '../components/PlansSection'
 export default function Plans() {
   const { id } = useParams<{ id: string }>()
   const { canEdit } = useAuth()
+  const phone = usePhone()
   const [bid, setBid] = useState<Bid | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -55,7 +57,7 @@ export default function Plans() {
         </h1>
       </div>
 
-      <label className="block max-w-xs">
+      <label className="block max-w-xs" hidden={phone}>
         <span className="font-mono text-[11px] uppercase tracking-widest text-slate-500">
           Architect drawings dated
         </span>

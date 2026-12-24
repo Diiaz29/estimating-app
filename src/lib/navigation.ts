@@ -1,4 +1,4 @@
-export type MenuIcon = 'home' | 'register' | 'briefcase' | 'calendar' | 'clock' | 'cart' | 'building'
+export type MenuIcon = 'more' | 'home' | 'register' | 'briefcase' | 'calendar' | 'clock' | 'cart' | 'building'
 export interface MenuPage { to: string; label: string }
 export interface MenuItem { label: string; icon: MenuIcon; pages: MenuPage[] }
 
@@ -75,4 +75,40 @@ export function projectTabs({ base, pathname, isJob, isAdmin, isOffice }: { base
   const inside = (page: MenuPage) => page.to === base ? path === base : covers(page.to, path)
   const tab = tabs.find(t => t.pages.some(inside)) ?? null
   return { tabs, tab, page: tab?.pages.find(inside) ?? null, early }
+}
+
+/** The phone's bottom bar. Everything else someone needs on the go is under More. */
+export function phoneMenu({ changeList }: { changeList: boolean }): MenuItem[] {
+  return [
+    { label: 'Today', icon: 'home', pages: [{ to: '/', label: 'Today' }] },
+    { label: 'Jobs', icon: 'briefcase', pages: [{ to: '/jobs', label: 'Jobs' }, { to: '/bids', label: 'Bids' }] },
+    { label: 'Calendar', icon: 'calendar', pages: [{ to: '/schedule', label: 'Calendar' }] },
+    { label: 'Time', icon: 'clock', pages: [{ to: '/time', label: 'Time' }] },
+    { label: 'More', icon: 'more', pages: [
+      { to: '/more', label: 'More' },
+      { to: '/material-orders', label: 'Material orders' },
+      { to: '/receipts', label: 'Receipts' },
+      { to: '/contractors', label: 'Contractors' },
+      ...(changeList ? [{ to: '/changes', label: 'Notes & plans' }] : []),
+      { to: '/account', label: 'My profile' },
+    ] },
+  ]
+}
+
+/** The name of a page the phone version leaves to the computer, or null when it is on the phone. */
+export function computerOnlyPage(pathname: string, search = ''): string | null {
+  const inside = pathname.match(/^\/bids\/[^/]+\/(schedule|order|budget|actuals|math)(\/|$)/)
+  if (inside) return { schedule: 'The job schedule', order: 'The order sheet', budget: 'The budget', actuals: 'Actual costs', math: 'The pricing math' }[inside[1]]!
+  if (covers('/material-orders', pathname) && new URLSearchParams(search).get('section') === 'inventory') return 'Shop inventory'
+  const page = [['/libraries', 'Libraries'], ['/reports', 'Reports'], ['/team', 'Team'], ['/settings', 'Settings']].find(([to]) => covers(to, pathname))
+  return page?.[1] ?? null
+}
+
+/** Tabs inside one bid or job on a phone. */
+export function phoneProjectTabs({ base, pathname, isJob, isOffice }: { base: string; pathname: string; isJob: boolean; isOffice: boolean }) {
+  const { tabs } = projectTabs({ base, pathname: base, isJob: false, isAdmin: false, isOffice })
+  if (isJob || covers(`${base}/field`, pathname)) tabs.push({ label: 'Field', pages: [{ to: `${base}/field`, label: 'Field' }] })
+  const path = /\/(revisions|co)(\/|$)/.test(pathname.slice(base.length)) ? `${base}/estimate` : pathname.replace(/\/$/, '')
+  const tab = tabs.find(t => t.pages[0].to === base ? path === base : covers(t.pages[0].to, path)) ?? null
+  return { tabs, tab }
 }

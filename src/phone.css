@@ -1,0 +1,97 @@
+/* The shorter phone version. The shell adds .phone-mode, so a phone on its side
+   gets it too and "Open full version" turns all of it off. */
+@media screen {
+  .zaid-app.phone-mode.workspace-shell { display:block; --phone-bar:calc(60px + env(safe-area-inset-bottom)); }
+  .phone-mode :is(.workspace-sidebar, .workspace-menu-button) { display:none; }
+  .zaid-app.phone-mode .workspace-context { height:auto; min-height:52px; padding-top:env(safe-area-inset-top); }
+  .phone-mode .workspace-context-inner { min-height:52px; padding:4px 16px; }
+  .zaid-app.phone-mode .workspace-main { padding:16px 16px calc(var(--phone-bar) + 24px); }
+  /* A job names itself in its own heading, so the page strip is only there for saving. */
+  .zaid-app.phone-untitled .workspace-context { position:static; min-height:0; background:none; }
+  .phone-untitled .workspace-context-inner { min-height:0; padding:0 16px; }
+  .phone-untitled .workspace-context-label { display:none; }
+  .zaid-app.phone-untitled .workspace-context .save-status { position:fixed; top:calc(8px + env(safe-area-inset-top)); right:12px; z-index:26; padding:6px 12px; border-radius:16px; background:var(--z-paper); box-shadow:0 2px 12px rgb(var(--z-shadow) / .22); }
+  .zaid-app.phone-mode .workspace-section-tabs { gap:0 24px; margin:-8px 0 12px; }
+
+  .phone-bar { position:fixed; inset:auto 0 0; z-index:25; display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); padding-bottom:env(safe-area-inset-bottom); background:var(--z-paper); box-shadow:0 -2px 14px rgb(var(--z-shadow) / .14); }
+  .zaid-app .phone-bar a { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; min-height:60px; color:var(--z-muted); font-size:12px; font-weight:500; text-decoration:none; }
+  .zaid-app .phone-bar a[aria-current] { color:var(--z-ink); font-weight:600; }
+  .phone-bar .ui-icon { box-sizing:content-box; width:20px; height:20px; padding:3px 14px; border-radius:13px; }
+  .phone-bar a[aria-current] .ui-icon { background:var(--z-soft); }
+  .zaid-app .phone-bar a:focus-visible { outline-offset:-3px; }
+  .phone-bar a > :nth-child(3) { position:absolute; top:4px; left:calc(50% + 10px); }
+  .phone-mode .save-bar { bottom:calc(var(--phone-bar) + 8px); }
+  /* The keyboard needs the room more than the bar does. */
+  @media (max-height:420px) and (orientation:portrait) { .phone-bar { display:none; } }
+
+  /* One short heading per job: name, where it stands, what is next. */
+  .phone-mode .project-header.is-loading { min-height:112px; }
+  .phone-mode .project-header-top { flex-direction:column; align-items:flex-start; gap:2px; padding:10px 16px 6px; }
+  .zaid-app.phone-mode .project-header h1 { font-size:20px; }
+  .phone-mode .project-header-name > p { margin:0; }
+  .phone-mode .project-header-due { line-height:22px; }
+  .phone-mode .project-header-progress { grid-template-columns:minmax(0, 1fr); gap:6px; padding:0 16px 10px; }
+  .phone-mode .project-stages { display:none; }
+  .phone-mode .project-stage-count { display:block; margin:0; color:var(--z-muted); font-weight:500; }
+  .phone-mode .project-next { flex-direction:row; align-items:center; justify-content:space-between; gap:12px; }
+  .phone-mode .project-next > p { text-align:left; }
+  .zaid-app.phone-mode .workspace-project-nav { display:block; min-height:0; margin-bottom:16px; padding:0 16px; }
+  .zaid-app.phone-mode .workspace-project-primary { justify-content:space-between; gap:0 8px; }
+  .zaid-app.phone-mode .workspace-project-primary a { min-height:44px; min-width:36px; justify-content:center; font-size:14px; }
+
+  .phone-view-only { margin:0; color:var(--z-muted); font-size:14px; line-height:1.5; }
+  .zaid-app.phone-mode .phone-view-only button { display:inline; min-height:0; padding:0; border:0; background:none; color:var(--z-ink); font:inherit; text-decoration:underline; white-space:normal; }
+  .phone-note { margin:0; font-size:14px; line-height:1.5; }
+  .phone-note-page { display:flex; flex-direction:column; align-items:flex-start; gap:12px; padding:20px 16px; border-radius:8px; background:var(--z-paper); font-size:15px; line-height:1.5; }
+  .phone-note-page p { margin:0; color:var(--z-muted); }
+  .zaid-app :is(.phone-note-page, .phone-estimate, .phone-more) h2 { margin:0; color:var(--z-ink); font-size:17px; font-weight:600; line-height:1.4; }
+  .zaid-app :is(.phone-note-page, .phone-more section) > button { min-height:44px; }
+
+  .phone-more { display:grid; gap:16px; }
+  .phone-more > ul { margin:0; padding:4px 0; list-style:none; border-radius:8px; background:var(--z-paper); }
+  .zaid-app .phone-more li > :is(a, button) { display:flex; align-items:center; justify-content:space-between; width:100%; min-height:48px; padding:10px 16px; border:0; background:none; color:var(--z-ink); font-size:16px; font-weight:500; text-align:left; text-decoration:none; }
+  .phone-more section { display:grid; justify-items:start; gap:8px; padding:8px 16px; }
+  .phone-more section p { margin:0 0 4px; color:var(--z-muted); font-size:14px; line-height:1.5; }
+
+  .zaid-app .phone-estimate { display:grid; grid-template-columns:minmax(0, 1fr); gap:20px; margin:0; }
+  .phone-estimate > section { display:grid; grid-template-columns:minmax(0, 1fr); gap:8px; }
+  .phone-estimate dl, .phone-room { margin:0; border-radius:8px; background:var(--z-paper); }
+  .phone-estimate dl { padding:6px 0; }
+  .phone-estimate dl > div, .phone-room > summary, .phone-room > ul > li { display:flex; justify-content:space-between; align-items:baseline; gap:16px; padding:8px 16px; font-size:15px; line-height:1.4; }
+  .phone-estimate :is(dt, summary > span, li > span:first-child) { min-width:0; overflow-wrap:anywhere; }
+  .phone-estimate dd { margin:0; text-align:right; overflow-wrap:anywhere; }
+  .phone-estimate :is(dd, b, li > span:last-child) { flex:none; max-width:60%; font-variant-numeric:tabular-nums; }
+  .phone-estimate small { display:block; color:var(--z-muted); font-size:13px; }
+  .phone-estimate :is(strong, b) { font-weight:600; }
+  .phone-room > summary { align-items:center; gap:10px; min-height:56px; cursor:pointer; list-style:none; border-radius:8px; }
+  .phone-room > summary > span { flex:1; }
+  .phone-room > ul { margin:0; padding:0 0 10px; list-style:none; }
+  .phone-room > p { margin:0; padding:0 16px 12px; color:var(--z-muted); font-size:14px; line-height:1.5; }
+  .phone-room > .phone-room { margin:0 8px 8px; background:var(--z-soft); }
+  .zaid-app .phone-room > a { display:inline-flex; align-items:center; min-height:44px; margin:4px 16px 14px; }
+
+  .phone-reach { display:flex; flex-wrap:wrap; flex-basis:100%; gap:0 20px; }
+  .zaid-app .phone-reach a { display:inline-flex; align-items:center; gap:6px; min-height:44px; font-size:15px; font-weight:500; text-decoration:underline; overflow-wrap:anywhere; }
+  .phone-mode .project-list-intro { display:none; }
+
+  .zaid-app .zaid-estimate.phone-estimate > * { margin:0; }
+  .zaid-app.phone-mode .phone-estimate > section > h2 { padding:0; margin:0; }
+  .zaid-app.phone-mode .estimate-summary-panel { position:static; padding:14px 16px 6px; border-radius:8px; background:var(--z-paper); }
+  .zaid-app.phone-mode .estimate-summary-panel h2 { margin-bottom:10px; font-size:17px; }
+  .zaid-app.phone-mode .estimate-summary-panel .estimate-summary-lines > div { padding:0 0 8px; }
+  .zaid-app.phone-mode .estimate-summary-lines > div:has(> .text-lg) { margin:0; padding-top:8px; border:0; }
+  .zaid-app.phone-mode .estimate-summary-lines > div > span:last-child { font-size:15px; }
+  .zaid-app.phone-mode .estimate-summary-lines > div:has(> .text-lg) > span:last-child { font-size:20px; }
+
+  .zaid-app.phone-mode .zaid-bid-layout .field-time-form > div:has(> .field-time-category) { grid-template-rows:20px auto; }
+
+  .phone-mode .team-calendar-create { min-height:48px !important; margin:0; border-radius:6px; justify-content:center; }
+  .phone-mode .team-calendar-create > span { display:none; }
+  .zaid-app.phone-mode .team-calendar-event-body strong { font-size:15px; }
+  .zaid-app .phone-past { min-height:44px; margin-bottom:8px; }
+  .zaid-app .phone-fold > summary { min-height:28px; color:var(--z-ink); font-size:17px; font-weight:600; cursor:pointer; }
+  .phone-fold[open] > summary { margin-bottom:14px; }
+  .zaid-app.phone-mode .material-orders-table tbody tr { gap:8px 16px; }
+  .zaid-app.phone-mode .material-orders-table td[data-label="Requested by"],
+  .zaid-app.phone-mode .zaid-customers td:is([data-label="Type"], [data-label="Notes"]) { display:none; }
+}

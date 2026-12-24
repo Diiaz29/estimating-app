@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { orderNote, orderTag } from '../lib/orderCoverage'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
+import { usePhone } from '../lib/phone'
 import { supabase } from '../lib/supabase'
 import { errorMessage } from '../lib/loadResults'
 import { loadMaterialRequests, saveMaterialRequest, ORDER_STATUSES, type MaterialRequest, type OrderStatus, type RequestInput } from '../lib/materialRequests'
@@ -26,6 +27,7 @@ export default function MaterialOrders() {
 
 function Orders({ stockRequest, clearStockRequest }: { stockRequest: RequestInput | null; clearStockRequest: () => void }) {
   const { session, canSchedule } = useAuth()
+  const phone = usePhone()
   const userId = session!.user.id
   const [rows, setRows] = useState<MaterialRequest[]>([])
   const [jobs, setJobs] = useState<Job[]>([])
@@ -68,8 +70,8 @@ function Orders({ stockRequest, clearStockRequest }: { stockRequest: RequestInpu
   const filterJobs = jobs.filter(job => job.id === jobFilter || visibleRows.some(row => row.bid_id === job.id))
   return <div className="material-orders project-index">
     <div className="material-orders-heading">
-      <p>{canSchedule ? 'Requests for the shop and your jobs, from order to delivery.' : 'Request materials for a job or the shop and track your requests here.'}</p>
-      <div><button className="index-secondary" disabled={loading} onClick={() => void load()}>Refresh</button><button className="index-primary" disabled={loading || !!error} onClick={() => setEditing('new')}>+ Request materials</button></div>
+      <p hidden={phone}>{canSchedule ? 'Requests for the shop and your jobs, from order to delivery.' : 'Request materials for a job or the shop and track your requests here.'}</p>
+      <div>{!phone && <button className="index-secondary" disabled={loading} onClick={() => void load()}>Refresh</button>}<button className="index-primary" disabled={loading || !!error} onClick={() => setEditing('new')}>+ Request materials</button></div>
     </div>
     {preview && <p className="material-orders-preview" role="status">Local preview — requests are saved only in this browser. Shared ordering will be enabled when this feature is published.</p>}
     {error && <p role="alert" className="material-orders-error">{error}</p>}
@@ -82,7 +84,7 @@ function Orders({ stockRequest, clearStockRequest }: { stockRequest: RequestInpu
       </div>
       <div className="construction-register-filters">
         <label className="construction-register-filter"><span>Search</span><span className="index-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4.5 4.5" /></svg><input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Item, job, or requester" /></span></label>
-        <label className="construction-register-filter"><span>Job or shop</span><select value={jobFilter} onChange={e => setJobFilter(e.target.value)}><option value="all">All locations</option><option value="shop">Shop</option>{filterJobs.map(job => <option key={job.id} value={job.id}>{jobLabel(job)}</option>)}</select></label>
+        {(!phone || jobFilter !== 'all') && <label className="construction-register-filter"><span>Job or shop</span><select value={jobFilter} onChange={e => setJobFilter(e.target.value)}><option value="all">All locations</option><option value="shop">Shop</option>{filterJobs.map(job => <option key={job.id} value={job.id}>{jobLabel(job)}</option>)}</select></label>}
         {(search || jobFilter !== 'all') && <button className="index-secondary construction-clear-filters" onClick={() => { setSearch(''); setJobFilter('all') }}>Clear filters</button>}
       </div>
       </div>

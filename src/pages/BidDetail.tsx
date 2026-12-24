@@ -27,6 +27,7 @@ import { loadBidArchives, setBidArchived } from '../lib/bidArchives'
 import { duplicateBid } from '../lib/duplicateBid'
 import { notifyProjectChanged } from '../lib/projectEvents'
 import { projectTabs } from '../lib/navigation'
+import { usePhone } from '../lib/phone'
 import { useProjectNavigation } from '../components/ProjectNavigation'
 import '../details.css'
 
@@ -35,6 +36,7 @@ export default function BidDetail() {
   const navigate = useNavigate()
   const location = useLocation()
   const { setProjectStatus } = useProjectNavigation()
+  const phone = usePhone()
   const { isAdmin, isOffice, canManageBids: canEdit, canEdit: canAward } = useAuth()
   const [bid, setBid] = useState<Bid | null>(null)
   const [gcs, setGcs] = useState<BidCustomer[]>([])
@@ -336,12 +338,12 @@ export default function BidDetail() {
           busy={saves.pending > 0}
           onToggle={toggleGC}
           onWonThrough={setWonThrough}
+          contacts={phone}
         >
           {(saves.pending > 0 || saves.saved) && <SaveFeedback state={saves} retry={saves.queue.retry} explanation="" savedMessage="Contractors saved." />}
         </BidContractors>
 
-        <section className="detail-card" aria-labelledby="detail-bid">
-          <h2 id="detail-bid">Bid info</h2>
+        <Fold phone={phone} id="detail-bid" title="Bid info">
           <div className="detail-fields is-two">
             <Field label="Bid due" error={invalid.due_at}>
               <input
@@ -370,19 +372,19 @@ export default function BidDetail() {
             </Field>}
             <BidEstimatorAssignment bidId={bid.id} />
           </div>
-        </section>
+        </Fold>
       </div>
 
       <section className="detail-card" aria-labelledby="detail-site">
-        <h2 id="detail-site">Job site and crew</h2>
-        <p className="detail-note">Distance, crew size and tax are used to price the job.</p>
+        <h2 id="detail-site">{phone ? 'Job site' : 'Job site and crew'}</h2>
+        <p className="detail-note" hidden={phone}>Distance, crew size and tax are used to price the job.</p>
         <div className="detail-address">
           <Field label="Job address">
             <input value={bid.address ?? ''} readOnly={!canEdit} onChange={(e) => patch({ address: e.target.value || null })} className="input" />
           </Field>
           <CopyAddress address={bid.address} />
         </div>
-        <div className="detail-fields is-three">
+        <div className="detail-fields is-three" hidden={phone}>
           <Field label="Distance (miles)" error={invalid.distance_miles}>
             <NumberInput value={bid.distance_miles} readOnly={!canEdit} onChange={distance_miles => patch({ distance_miles })} />
           </Field>
@@ -393,14 +395,13 @@ export default function BidDetail() {
             <NumberInput value={bid.install_heads} readOnly={!canEdit} onChange={install_heads => patch({ install_heads })} />
           </Field>
         </div>
-        <label className="detail-check">
+        <label className="detail-check" hidden={phone}>
           <input type="checkbox" checked={bid.tax_exempt} disabled={!canEdit} onChange={(e) => patch({ tax_exempt: e.target.checked })} />
           This job is tax exempt
         </label>
       </section>
 
-      <section className="detail-card" aria-labelledby="detail-scope">
-        <h2 id="detail-scope">Scope and notes</h2>
+      <Fold phone={phone} id="detail-scope" title="Scope and notes">
         <div className="detail-fields is-two">
           <Field label="Inclusions" hint="Printed on the proposal.">
             <textarea rows={4} value={bid.inclusions ?? ''} readOnly={!canEdit} onChange={(e) => patch({ inclusions: e.target.value || null })} className="input" />
@@ -412,13 +413,13 @@ export default function BidDetail() {
             <textarea rows={3} value={bid.notes ?? ''} readOnly={!canEdit} onChange={(e) => patch({ notes: e.target.value || null })} className="input" />
           </Field>
         </div>
-      </section>
+      </Fold>
 
       {bid.status !== 'won' && <div className="award-card"><PlansSection bidId={bid.id} kind="document" /></div>}
 
-      {early.length > 0 && <p className="project-early">Need these before the job is won?{early.map(page => <span key={page.to}>{' '}<Link to={page.to}>{page.label}</Link></span>)}</p>}
+      {early.length > 0 && !phone && <p className="project-early">Need these before the job is won?{early.map(page => <span key={page.to}>{' '}<Link to={page.to}>{page.label}</Link></span>)}</p>}
 
-      {canEdit && (
+      {canEdit && !phone && (
         <div className="detail-footer">
           <div>
             <button
@@ -526,4 +527,11 @@ function toLocalTime(iso: string): string {
 }
 function combineDue(date: string, time: string): string {
   return new Date(`${date}T${time}`).toISOString()
+}
+
+/** A card that starts closed on a phone, so the page opens on what is used on site. */
+function Fold({ phone, id, title, children }: { phone: boolean; id: string; title: string; children: React.ReactNode }) {
+  return phone
+    ? <details className="detail-card phone-fold"><summary>{title}</summary>{children}</details>
+    : <section className="detail-card" aria-labelledby={id}><h2 id={id}>{title}</h2>{children}</section>
 }
