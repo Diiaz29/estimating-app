@@ -181,7 +181,7 @@ export default function JobSchedule() {
     <div className="zaid-page zaid-jobschedule max-w-3xl space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <Link to={`/bids/${bid.id}`} className="print-title text-sm text-slate-500 hover:text-slate-900">
-          <UiIcon name="left" /> {bid.job_number}
+          <UiIcon name="left" /> <span className="code-text">{bid.job_number}</span>
         </Link>
         <h1 className="print-title min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">
           {bid.name} — schedule
@@ -216,7 +216,7 @@ export default function JobSchedule() {
         </div>
       ) : (
         <div className="overflow-x-auto rounded-lg border-2 border-slate-800 bg-white">
-          <table className="w-full text-sm">
+          <table className="phone-cards w-full text-sm">
             <thead>
               <tr className="border-b-2 border-slate-800 text-left font-mono text-[10px] uppercase tracking-wider text-slate-400">
                 <th className="w-10 px-3 py-2"></th>
@@ -234,42 +234,46 @@ export default function JobSchedule() {
                 const overdue = !t.done && finish && finish < new Date()
                 return (
                   <tr key={t.id} className={`border-t border-slate-100 ${t.done ? 'bg-emerald-50/50' : ''}`}>
-                    <td className="px-3 py-1.5">
+                    <td data-label="Done" className="px-3 py-1.5">
                       <input
                         type="checkbox"
+                        aria-label={`${t.name} done`}
                         checked={t.done}
                         onChange={() => void patchTask(t, { done: !t.done })}
                         className="h-4 w-4 accent-emerald-600"
                       />
                     </td>
-                    <td className="px-2 py-1.5">
+                    <td className="is-wide px-2 py-1.5">
                       <input
+                        aria-label="Task name"
                         defaultValue={t.name}
                         onBlur={(e) => e.target.value !== t.name && void patchTask(t, { name: e.target.value })}
-                        className={`w-full min-w-40 rounded border border-transparent px-1.5 py-0.5 text-sm hover:border-slate-200 focus:border-slate-800 focus:outline-none ${t.done ? 'text-slate-400 line-through' : ''}`}
+                        className={`w-full min-w-40 rounded border border-transparent px-1.5 py-0.5 text-sm hover:border-slate-200 focus:border-slate-800 ${t.done ? 'text-slate-400 line-through' : ''}`}
                       />
                     </td>
-                    <td className="px-2 py-1.5 whitespace-nowrap">
+                    <td data-label="Start" className="px-2 py-1.5 whitespace-nowrap">
                       <input
                         type="date"
+                        aria-label="Start"
                         value={t.start_date ?? ''}
                         onChange={(e) => void patchTask(t, { start_date: e.target.value || null })}
-                        className="rounded border border-slate-200 px-1.5 py-0.5 text-xs focus:border-slate-800 focus:outline-none"
+                        className="rounded border border-slate-200 px-1.5 py-0.5 text-xs focus:border-slate-800"
                       />
                     </td>
-                    <td className="px-2 py-1.5 text-right">
+                    <td data-label="Work days" className="px-2 py-1.5 text-right">
                       <input
+                        aria-label="Work days"
                         type="number" min="0" step="1"
                         defaultValue={Number(t.business_days)}
                         onBlur={(e) => Number(e.target.value) !== Number(t.business_days) && void patchTask(t, { business_days: Number(e.target.value) || 1 })}
-                        className="w-16 rounded border border-slate-200 px-1.5 py-0.5 text-right text-sm tabular-nums focus:border-slate-800 focus:outline-none"
+                        className="w-16 rounded border border-slate-200 px-1.5 py-0.5 text-right text-sm tabular-nums focus:border-slate-800"
                       />
                     </td>
-                    <td className={`px-2 py-1.5 text-xs whitespace-nowrap ${overdue ? 'font-semibold text-red-600' : 'text-slate-500'}`}>
-                      {finish ? `${overdue ? '⚠︎ ' : ''}${fmtDay(finish)}` : '—'}
+                    <td data-label="Done by" className={`px-2 py-1.5 text-xs whitespace-nowrap ${overdue ? 'font-semibold' : 'text-slate-500'}`}>
+                      {finish ? overdue ? <span className="is-late">Late, was due {fmtDay(finish)}</span> : fmtDay(finish) : '—'}
                     </td>
                     <td className="px-3 py-1.5 text-right">
-                      <button onClick={() => setRemoving(t)} className="text-slate-300 hover:text-red-600">×</button>
+                      <button onClick={() => setRemoving(t)} aria-label={`Remove ${t.name}`} className="text-slate-300 hover:text-red-600">×</button>
                     </td>
                   </tr>
                 )
@@ -358,12 +362,12 @@ function GanttChart({ tasks, holidays }: { tasks: JobTask[]; holidays: Set<strin
                     task.done
                       ? 'bg-emerald-100 text-emerald-700'
                       : finish.getTime() < now
-                        ? 'bg-red-100 text-red-700'
+                        ? 'bg-amber-100 text-amber-800'
                         : 'bg-slate-800 text-white'
                   }`}
                   style={{ left: `${left}%`, width: `${width}%` }}
                 >
-                  <span className="truncate">{task.name}</span>
+                  <span className="truncate">{!task.done && finish.getTime() < now ? 'Late: ' : ''}{task.name}</span>
                 </div>
               </div>
             )

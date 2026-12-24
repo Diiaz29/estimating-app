@@ -14,7 +14,7 @@ export default function FirstLoginPassword() {
     const result = await supabase!.auth.refreshSession()
     if (result.error || result.data.session?.user.app_metadata?.must_change_password !== false) throw new Error('Your password is saved. Sign out and sign in with your new password to continue.')
   }
-  return <div className={`zaid-login zaid-app min-h-screen flex items-center justify-center p-6 ${dark ? 'dark' : ''}`}>
+  return <div className={`zaid-login zaid-app min-h-svh flex items-center justify-center p-6 ${dark ? 'dark' : ''}`}>
     <div className="login-content w-full">
       <div className="login-brand">{LOGO_URL ? <img src={LOGO_URL} alt="ZAID Millwork" /> : 'ZAID Millwork'}</div>
       <div className="login-card rounded-xl border bg-white">

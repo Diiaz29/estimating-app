@@ -601,20 +601,20 @@ export default function Receipts() {
                         aria-label={`Receipt date: ${r.note || r.file_path.split('/').pop()}`}
                         defaultValue={r.receipt_date ?? ''}
                         onBlur={(e) => (e.target.value || null) !== r.receipt_date && void patch(r, { receipt_date: e.target.value || null })}
-                        className="order-1 min-w-0 flex-1 basis-[38%] rounded border border-slate-200 px-1.5 py-2 font-mono text-sm text-slate-500 hover:border-slate-200 focus:border-slate-800 focus:outline-none sm:w-36 sm:flex-none sm:basis-auto sm:border-transparent sm:px-1 sm:py-0.5 sm:text-xs"
+                        className="order-1 min-w-0 flex-1 basis-[38%] rounded border border-slate-200 px-1.5 py-2 font-mono text-sm text-slate-500 hover:border-slate-200 focus:border-slate-800 sm:w-36 sm:flex-none sm:basis-auto sm:border-transparent sm:px-1 sm:py-0.5 sm:text-xs"
                       />
                       <input
                         aria-label={`Receipt description: ${r.receipt_date || 'undated'}`}
                         defaultValue={r.note ?? ''}
                         placeholder={r.file_path.split('/').pop()?.replace(/^\d+_/, '')}
                         onBlur={(e) => (e.target.value || null) !== r.note && void patch(r, { note: e.target.value || null })}
-                        className="order-3 min-w-0 flex-1 basis-full rounded border border-slate-200 px-2 py-2 text-sm hover:border-slate-200 focus:border-slate-800 focus:outline-none sm:order-2 sm:basis-24 sm:border-transparent sm:px-1.5 sm:py-0.5"
+                        className="order-3 min-w-0 flex-1 basis-full rounded border border-slate-200 px-2 py-2 text-sm hover:border-slate-200 focus:border-slate-800 sm:order-2 sm:basis-24 sm:border-transparent sm:px-1.5 sm:py-0.5"
                       />
                       <select
                         aria-label={`Overhead category: ${r.note || r.receipt_date}`}
                         value={r.overhead_category ?? 'other'}
                         onChange={(e) => void patch(r, { overhead_category: e.target.value })}
-                        className="order-4 min-w-0 flex-1 basis-[38%] rounded border border-slate-200 bg-slate-50 px-2 py-2 font-mono text-xs uppercase tracking-wider text-slate-500 focus:border-slate-800 focus:outline-none sm:order-3 sm:flex-none sm:basis-auto sm:px-1 sm:py-0.5 sm:text-[10px]"
+                        className="order-4 min-w-0 flex-1 basis-[38%] rounded border border-slate-200 bg-slate-50 px-2 py-2 font-mono text-xs uppercase tracking-wider text-slate-500 focus:border-slate-800 sm:order-3 sm:flex-none sm:basis-auto sm:px-1 sm:py-0.5 sm:text-[10px]"
                       >
                         {[...new Set([...catNames, r.overhead_category ?? 'other'])].map((x) => (
                           <option key={x} value={x}>{x}</option>
@@ -633,7 +633,7 @@ export default function Receipts() {
                             e.target.value = v == null ? '' : v.toFixed(2)
                             if (v !== (r.amount == null ? null : Number(r.amount))) void patch(r, { amount: v })
                           }}
-                          className={`w-full min-w-0 rounded border py-2 pl-5 pr-2 text-right text-sm tabular-nums focus:border-slate-800 focus:outline-none sm:w-24 sm:py-0.5 sm:pl-4 sm:pr-1.5 ${
+                          className={`w-full min-w-0 rounded border py-2 pl-5 pr-2 text-right text-sm tabular-nums focus:border-slate-800 sm:w-24 sm:py-0.5 sm:pl-4 sm:pr-1.5 ${
                             r.amount == null ? 'border-amber-400 bg-amber-50' : 'border-slate-200'
                           }`}
                         />
@@ -644,7 +644,7 @@ export default function Receipts() {
                           value={r.payment_method_id ?? ''}
                           onChange={(e) => void patch(r, { payment_method_id: e.target.value || null, needs_card_review: false })}
                           title="Paid with"
-                          className={`order-5 min-w-0 flex-1 basis-[38%] rounded border px-2 py-2 text-xs focus:border-slate-800 focus:outline-none sm:max-w-[9rem] sm:flex-none sm:basis-auto sm:px-1 sm:py-0.5 sm:text-[10px] ${
+                          className={`order-5 min-w-0 flex-1 basis-[38%] rounded border px-2 py-2 text-xs focus:border-slate-800 sm:max-w-[9rem] sm:flex-none sm:basis-auto sm:px-1 sm:py-0.5 sm:text-[10px] ${
                             r.needs_card_review ? 'border-amber-500 bg-amber-50 text-amber-800' : 'border-slate-200 bg-slate-50 text-slate-500'
                           }`}
                         >
@@ -709,7 +709,7 @@ export default function Receipts() {
               return (
                 <div key={bidId} className="overflow-hidden rounded-lg border-2 border-slate-800 bg-white">
                   <div className="flex flex-wrap items-center gap-3 border-b-2 border-slate-800 bg-slate-50 px-4 py-2">
-                    <span className="font-mono text-xs text-slate-500">{job.job_number}</span>
+                    <span className="code-text text-xs text-slate-500">{job.job_number}</span>
                     <span className="min-w-0 flex-1 truncate text-sm font-semibold">{job.name}</span>
                     <span className="text-sm font-semibold tabular-nums">{fmtMoney(jobTotal)}</span>
                     <Link
@@ -738,20 +738,20 @@ export default function Receipts() {
                               aria-label={`Receipt date: ${r.note || r.file_path.split('/').pop()}`}
                               defaultValue={r.receipt_date ?? ''}
                               onBlur={(e) => (e.target.value || null) !== r.receipt_date && void patch(r, { receipt_date: e.target.value || null })}
-                              className="order-1 min-w-0 flex-1 basis-[38%] rounded border border-slate-200 px-1.5 py-2 font-mono text-sm text-slate-500 hover:border-slate-200 focus:border-slate-800 focus:outline-none sm:w-36 sm:flex-none sm:basis-auto sm:border-transparent sm:px-1 sm:py-0.5 sm:text-xs"
+                              className="order-1 min-w-0 flex-1 basis-[38%] rounded border border-slate-200 px-1.5 py-2 font-mono text-sm text-slate-500 hover:border-slate-200 focus:border-slate-800 sm:w-36 sm:flex-none sm:basis-auto sm:border-transparent sm:px-1 sm:py-0.5 sm:text-xs"
                             />
                             <input
                               aria-label={`Receipt description: ${r.receipt_date || 'undated'}`}
                               defaultValue={r.note ?? ''}
                               placeholder={r.file_path.split('/').pop()?.replace(/^\d+_/, '')}
                               onBlur={(e) => (e.target.value || null) !== r.note && void patch(r, { note: e.target.value || null })}
-                              className="order-3 min-w-0 flex-1 basis-full rounded border border-slate-200 px-2 py-2 text-sm hover:border-slate-200 focus:border-slate-800 focus:outline-none sm:order-2 sm:basis-24 sm:border-transparent sm:px-1.5 sm:py-0.5"
+                              className="order-3 min-w-0 flex-1 basis-full rounded border border-slate-200 px-2 py-2 text-sm hover:border-slate-200 focus:border-slate-800 sm:order-2 sm:basis-24 sm:border-transparent sm:px-1.5 sm:py-0.5"
                             />
                             <select
                               aria-label={`Expense category: ${r.note || r.receipt_date}`}
                               value={r.category}
                               onChange={(e) => void patch(r, { category: e.target.value as Receipt['category'] })}
-                              className="order-4 min-w-0 flex-1 basis-[38%] rounded border border-slate-200 bg-slate-50 px-2 py-2 font-mono text-xs uppercase tracking-wider text-slate-500 focus:border-slate-800 focus:outline-none sm:order-3 sm:flex-none sm:basis-auto sm:px-1 sm:py-0.5 sm:text-[10px]"
+                              className="order-4 min-w-0 flex-1 basis-[38%] rounded border border-slate-200 bg-slate-50 px-2 py-2 font-mono text-xs uppercase tracking-wider text-slate-500 focus:border-slate-800 sm:order-3 sm:flex-none sm:basis-auto sm:px-1 sm:py-0.5 sm:text-[10px]"
                             >
                               {CATEGORIES.map((x) => (
                                 <option key={x} value={x}>{x}</option>
@@ -770,7 +770,7 @@ export default function Receipts() {
                                   e.target.value = v == null ? '' : v.toFixed(2)
                                   if (v !== (r.amount == null ? null : Number(r.amount))) void patch(r, { amount: v })
                                 }}
-                                className={`w-full min-w-0 rounded border py-2 pl-5 pr-2 text-right text-sm tabular-nums focus:border-slate-800 focus:outline-none sm:w-24 sm:py-0.5 sm:pl-4 sm:pr-1.5 ${
+                                className={`w-full min-w-0 rounded border py-2 pl-5 pr-2 text-right text-sm tabular-nums focus:border-slate-800 sm:w-24 sm:py-0.5 sm:pl-4 sm:pr-1.5 ${
                                   r.amount == null ? 'border-amber-400 bg-amber-50' : 'border-slate-200'
                                 }`}
                               />
@@ -781,7 +781,7 @@ export default function Receipts() {
                                 value={r.payment_method_id ?? ''}
                                 onChange={(e) => void patch(r, { payment_method_id: e.target.value || null, needs_card_review: false })}
                                 title="Paid with"
-                                className={`order-5 min-w-0 flex-1 basis-[38%] rounded border px-2 py-2 text-xs focus:border-slate-800 focus:outline-none sm:max-w-[9rem] sm:flex-none sm:basis-auto sm:px-1 sm:py-0.5 sm:text-[10px] ${
+                                className={`order-5 min-w-0 flex-1 basis-[38%] rounded border px-2 py-2 text-xs focus:border-slate-800 sm:max-w-[9rem] sm:flex-none sm:basis-auto sm:px-1 sm:py-0.5 sm:text-[10px] ${
                                   r.needs_card_review ? 'border-amber-500 bg-amber-50 text-amber-800' : 'border-slate-200 bg-slate-50 text-slate-500'
                                 }`}
                               >
@@ -1208,7 +1208,7 @@ export default function Receipts() {
                   <h2 className="font-semibold">{repPicker === 'people' ? 'Show these people' : 'Show these jobs'}</h2>
                   <button onClick={() => setRepPicker(null)} className="text-xl leading-none text-slate-400 hover:text-slate-700">×</button>
                 </div>
-                <div className="max-h-[60vh] overflow-y-auto p-3">
+                <div className="max-h-[60svh] overflow-y-auto p-3">
                   {(repPicker === 'people' ? repPeopleAll : repJobsAll).map((item) => {
                     const picked = repPicker === 'people' ? repPeople.includes(item) : repJobs.includes(item)
                     const toggle = () => {
@@ -1453,14 +1453,14 @@ function ListManager({
           <h2 className="font-semibold">{title}</h2>
           <button onClick={onClose} className="text-xl leading-none text-slate-400 hover:text-slate-700">×</button>
         </div>
-        <div className="max-h-[60vh] overflow-y-auto p-3">
+        <div className="max-h-[60svh] overflow-y-auto p-3">
           {items.map((item) => (
             <div key={item.id} className={`flex items-center gap-2 px-2 py-1.5 ${item.retired ? 'opacity-50' : ''}`}>
               <input
                 defaultValue={item.name}
                 onBlur={(e) => void rename(item, e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-                className="min-w-0 flex-1 rounded border border-transparent px-2 py-1.5 text-sm hover:border-slate-200 focus:border-slate-800 focus:outline-none"
+                className="min-w-0 flex-1 rounded border border-transparent px-2 py-1.5 text-sm hover:border-slate-200 focus:border-slate-800"
               />
               {canRetire && (
                 <button

@@ -1,13 +1,13 @@
 @media screen {
   .zaid-app .app-modal.assembly-picker[open] {
     display:flex; flex-direction:column;
-    width:min(700px,calc(100vw - 24px)); max-height:min(800px,calc(100dvh - 24px));
+    width:min(700px,calc(100vw - 24px)); max-height:min(800px,calc(100svh - 24px));
     font-size:14px;
   }
   .assembly-picker .assembly-filters {
     display:grid; grid-template-columns:minmax(0,1fr) minmax(180px,36%);
     gap:12px; align-items:center; padding:12px 20px 16px;
-    border-bottom:1px solid var(--z-line);
+    
   }
   .assembly-picker .assembly-filters strong { overflow-wrap:anywhere; }
   .assembly-picker .assembly-filters button { justify-self:end; }
@@ -16,14 +16,14 @@
   .assembly-picker .assembly-results > p { padding:20px; }
   .assembly-picker .assembly-choice {
     display:grid; grid-template-columns:minmax(0,1fr) 90px 26px; align-items:center;
-    gap:10px; padding:9px 20px; border-bottom:1px solid var(--z-line);
+    gap:10px; padding:9px 20px; 
   }
   .assembly-choice[data-selected=true] { background:var(--z-soft); }
   .assembly-choice label { display:flex; gap:14px; align-items:center; cursor:pointer; overflow-wrap:anywhere; }
   .assembly-choice small { display:block; margin-top:3px; }
   .assembly-choice small, .assembly-choice > span { color:var(--z-muted); font-size:12px; }
   .assembly-choice .input { text-align:right; }
-  .assembly-picker .app-modal-actions { align-items:center; border-top:1px solid var(--z-line); flex-wrap:wrap; }
+  .assembly-picker .app-modal-actions { align-items:center; flex-wrap:wrap; }
   .assembly-picker [role=alert] { flex:1 0 100%; }
   @media (max-width:560px) {
     .assembly-picker .assembly-filters { grid-template-columns:minmax(0,1fr) auto; gap:8px; padding:10px 12px; }

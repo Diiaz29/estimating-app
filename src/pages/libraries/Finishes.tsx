@@ -115,7 +115,7 @@ export default function Finishes() {
                   <tr key={f.id} className="border-t border-slate-100 first:border-t-0">
                     <td data-label="Finish" className="px-4 py-2">{f.name}</td>
                     <td data-label="Brand" className="px-2 py-2 text-xs text-slate-500">{f.brand ?? '—'}</td>
-                    <td data-label="Color / code" className="px-2 py-2 text-xs text-slate-500">{f.color_code ?? '—'}</td>
+                    <td data-label="Color / code" className="code-text px-2 py-2 text-xs text-slate-500">{f.color_code ?? '—'}</td>
                     <td data-label="Unit" className="px-2 py-2 text-xs text-slate-500 whitespace-nowrap">{f.unit}</td>
                     <td data-label="Cost" className="px-2 py-2 text-right tabular-nums">
                       {canEdit ? <CostCell label={`Cost for ${f.name}`} value={f.cost} onSave={(v) => void patch(f, { cost: v })} /> : fmtCost(f.cost)}

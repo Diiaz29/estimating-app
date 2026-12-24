@@ -72,11 +72,11 @@ export function buildTodos(input: TodoInput): Todo[] {
         title: `${sign ? 'Sign the proposal for' : 'Review the estimate for'} ${review.bid.name}`,
         action: sign ? 'Open proposal' : 'Review estimate',
         to: `/bids/${review.bid_id}/${sign ? 'proposal' : review.revision_id ? `revisions/${review.revision_id}` : 'estimate'}`,
-        detail: [review.submitter && `submitted by ${profileName(review.submitter)}`, returned && review.note].filter(Boolean).join(', '), when: `Since ${shortDay(review.submitted_at)}` })
+        detail: [review.submitter && `submitted by ${profileName(review.submitter)}`, returned && review.note].filter(Boolean).join(', '), when: `Waiting since ${shortDay(review.submitted_at)}` })
     } else if (review.stage === 'changes_requested' && review.reviewed_by !== null && reviewBelongsTo(review, userId)) {
       todos.push({ ...base, key: `returned-${review.bid_id}`, kind: 'returned', title: `Make the requested changes to ${review.bid.name}`,
         action: 'Open estimate', to: `/bids/${review.bid_id}/estimate`,
-        at: Date.parse(review.reviewed_at ?? review.submitted_at), when: `Since ${shortDay(review.reviewed_at ?? review.submitted_at)}` })
+        at: Date.parse(review.reviewed_at ?? review.submitted_at), when: `Waiting since ${shortDay(review.reviewed_at ?? review.submitted_at)}` })
     }
   }
   const listed = new Set(todos.map(t => t.bidId))
@@ -112,7 +112,7 @@ export function buildTodos(input: TodoInput): Todo[] {
       const oldest = items.reduce((min, i) => i.created_at < min ? i.created_at : min, items[0].created_at)
       todos.push({ key: `order-${bidId ?? 'shop'}`, kind: 'order', title: `Order materials for ${name}`,
         detail: items.slice(0, 2).map(i => `${i.title} (${i.quantity} ${i.unit})`).join(', ') + (items.length > 2 ? `, and ${items.length - 2} more` : ''),
-        action: 'Open orders', to: `/material-orders?job=${bidId ?? 'shop'}`, when: `Since ${shortDay(oldest)}`, due: true, at: Date.parse(oldest), bidId })
+        action: 'Open orders', to: `/material-orders?job=${bidId ?? 'shop'}`, when: `Waiting since ${shortDay(oldest)}`, due: true, at: Date.parse(oldest), bidId })
     }
   }
 

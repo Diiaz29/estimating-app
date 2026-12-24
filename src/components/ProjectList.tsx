@@ -112,7 +112,7 @@ export default function ProjectList({ kind, title, intro, action, tabs, bids, co
           const step = next.steps.get(b.id)
           const last = next.lastContact.get(b.id)
           return <tr key={b.id} onClick={event => openRow(event, b.id)}>
-            <td className="is-number">{b.job_number}</td>
+            <td className="is-number"><span className="code-text">{b.job_number}</span></td>
             <td className="is-name"><Link to={`/bids/${b.id}`}>{b.name}</Link></td>
             <td className="is-contractor">{labelFor(b.id) ?? <span className="is-muted">No contractor yet</span>}</td>
             {kind === 'bid' && <><td className="is-status"><StatusBadge status={b.status} /></td><td className="is-due"><DueDate bid={b} /></td></>}

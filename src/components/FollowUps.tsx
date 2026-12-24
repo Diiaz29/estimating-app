@@ -43,7 +43,7 @@ export function FollowUpDialog({ bid, mode, revision, next, onSaved, onClose }: 
   return <Modal title={title} onClose={close} className="follow-up-dialog print:hidden">
     <form onSubmit={event => { event.preventDefault(); void save() }}>
       <div className="follow-up-form">
-        <strong>{bid.job_number} · {bid.name}</strong>
+        <strong><span className="code-text">{bid.job_number}</span> · {bid.name}</strong>
         {sent && <p>Record that you sent this signed proposal. This starts a new follow-up period and does not send an email.</p>}
         {mode === 'log' && <label>Activity
           <select className="input" disabled={busy} value={kind} onChange={e => setKind(e.target.value as FollowUpKind)}>

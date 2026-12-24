@@ -293,7 +293,7 @@ export default function BidDetail() {
       {archiveState.archived && bid.status !== 'won' && <p className="text-sm">Restore this archived bid before marking it won.</p>}
       {winner !== null && <Modal title="Mark bid as won" onClose={closeConversion}>
         <div className="space-y-4 p-5">
-          <p className="font-semibold break-words">{bid.job_number} / {bid.name}</p>
+          <p className="font-semibold break-words"><span className="code-text">{bid.job_number}</span> / {bid.name}</p>
           <label className="block text-sm">Winning contractor or client
             <select className="input w-full" value={winner} disabled={busy} onChange={e => setWinner(e.target.value)} data-modal-autofocus>
               <option value="">Choose a contractor</option>

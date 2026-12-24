@@ -111,7 +111,7 @@ function Gate() {
 }
 
 function Center({ children }: { children: React.ReactNode }) {
-  return <div className="min-h-screen flex items-center justify-center bg-slate-100 p-6">{children}</div>
+  return <div className="min-h-svh flex items-center justify-center bg-slate-100 p-6">{children}</div>
 }
 
 export default function App() {

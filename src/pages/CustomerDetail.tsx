@@ -86,7 +86,7 @@ export default function CustomerDetail() {
         readOnly={!canEdit}
         value={customer.company}
         onChange={(e) => patch({ company: e.target.value })}
-        className="w-full border-0 border-b-2 border-slate-300 bg-transparent px-0 py-1 text-2xl font-semibold tracking-tight focus:border-slate-900 focus:outline-none focus:ring-0"
+        className="w-full border-0 border-b-2 border-slate-300 bg-transparent px-0 py-1 text-2xl font-semibold tracking-tight focus:border-slate-900 focus:ring-0"
       />
       {invalid.company && <p className="detail-field-error" role="alert">{invalid.company}</p>}
       </div>
@@ -154,7 +154,7 @@ export default function CustomerDetail() {
                 to={`/bids/${b.id}`}
                 className={`flex items-center gap-3 px-4 py-3 hover:bg-slate-50 ${i > 0 ? 'border-t border-slate-200' : ''}`}
               >
-                <span className="font-mono text-xs text-slate-500">{b.job_number}</span>
+                <span className="code-text text-xs text-slate-500">{b.job_number}</span>
                 <span className="min-w-0 flex-1 truncate text-sm font-medium">{b.name}</span>
                 <StatusBadge status={b.status} />
                 <span className="hidden sm:block text-xs text-slate-500 tabular-nums">{fmtDueDate(b.due_at)}</span>
@@ -166,7 +166,7 @@ export default function CustomerDetail() {
 
       {isAdmin && (
         <div className="border-t border-slate-200 pt-4">
-          <button onClick={() => setConfirmDelete(true)} className="text-xs text-red-500 hover:text-red-700 hover:underline">
+          <button onClick={() => setConfirmDelete(true)} className="text-xs text-red-700 hover:text-red-700 hover:underline">
             Delete this contractor
           </button>
         </div>

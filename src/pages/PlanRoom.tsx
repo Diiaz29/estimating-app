@@ -387,7 +387,7 @@ export default function PlanRoom() {
   if (!bid || !plans) return <Loading />
 
   return (
-    <div className="zaid-page zaid-planroom flex h-[calc(100vh-8rem)] flex-col gap-3">
+    <div className="zaid-page zaid-planroom flex h-[calc(100svh-8rem)] flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
         <Link to={`/bids/${bid.id}/plans`} className="text-sm text-slate-500 hover:text-slate-900">
           <UiIcon name="left" /> Plans
@@ -440,7 +440,7 @@ export default function PlanRoom() {
               value={denom}
               onChange={(e) => setDenom(Number(e.target.value))}
               title="Round measurements to the nearest…"
-              className="rounded-md border border-slate-300 px-1.5 py-1 font-mono text-xs text-slate-600 focus:outline-none"
+              className="rounded-md border border-slate-300 px-1.5 py-1 font-mono text-xs text-slate-600"
             >
               <option value={1}>1"</option>
               <option value={2}>1/2"</option>
@@ -583,7 +583,7 @@ export default function PlanRoom() {
       {/* calibration length dialog */}
       {calDraft && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 p-6">
-          <div className="w-full max-w-sm rounded-xl border-2 border-slate-800 bg-white shadow-[4px_4px_0_0_rgba(15,23,42,0.15)]">
+          <div className="w-full max-w-sm rounded-xl border-2 border-slate-800 bg-white shadow-lg">
             <div className="border-b-2 border-slate-800 px-5 py-3">
               <h2 className="font-semibold">How long is that line really?</h2>
             </div>

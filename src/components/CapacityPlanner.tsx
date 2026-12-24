@@ -198,7 +198,7 @@ function WeekRow({ week, current, edit, colorFor, scenarioId, openCalendar }: {
         week.jobs.map(({ job, shop, install, confirmed, shopSource, installSource }) =>
           <div className="capacity-split" key={job.id}>
             <div className="capacity-name"><i style={{background:colorFor(job.id)}} />
-              <span><strong>{job.name}</strong><small>{job.job_number}{!confirmed && ' · Working estimate'}</small></span>
+              <span><strong>{job.name}</strong><small><span className="code-text">{job.job_number}</span>{!confirmed && ' · Working estimate'}</small></span>
             </div>
             <span>Shop · {hr(shop)}<small>{shopSource}</small></span>
             <span>Install · {hr(install)}<small>{installSource}</small></span>
@@ -326,7 +326,7 @@ export default function CapacityPlanner({ jobs, events, userId, colorFor, onCale
               const day = calendar[0]?.event_date ?? today
               return <div className="capacity-issue" key={job.id}>
                 <div className="capacity-name"><i style={{background:colorFor(job.id)}} />
-                  <span><strong>{job.name}</strong><small>{job.job_number}{estimate && !estimate.confirmed ? ' · Working estimate' : ''}</small></span>
+                  <span><strong>{job.name}</strong><small><span className="code-text">{job.job_number}</span>{estimate && !estimate.confirmed ? ' · Working estimate' : ''}</small></span>
                 </div>
                 {problems.map((problem, i) => <p key={i}>{problem.day && shortDate(problem.day) + ' · '}{problem.message}</p>)}
                 <div className="plan-actions">

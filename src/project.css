@@ -1,6 +1,6 @@
 /* Project heading, stage bar, tabs and the Details save bar. Screen only. */
 @media screen {
-  .project-header { background:var(--z-paper); border:1px solid var(--z-line); border-bottom:0; border-radius:8px 8px 0 0; }
+  .project-header { background:var(--z-paper); border:0; border-bottom:0; border-radius:8px 8px 0 0; }
   .project-header.is-loading { min-height:149px; }
   .project-header-top { display:flex; justify-content:space-between; align-items:flex-end; gap:12px 24px; padding:16px 20px 14px; }
   .project-header-name { min-width:0; }
@@ -10,8 +10,6 @@
   .zaid-app .project-header h1 { margin:0; font-size:24px; line-height:1.25; letter-spacing:-.02em; overflow-wrap:anywhere; }
   .project-header-due { flex:none; margin:0; color:var(--z-ink); font-size:14px; line-height:30px; }
   .project-header-due > span { color:var(--z-muted); }
-  .project-header-due.is-late, .project-header-due.is-late > span { color:#b91c1c; font-weight:600; }
-  .dark .project-header-due.is-late, .dark .project-header-due.is-late > span { color:#fca5a5; }
   .project-header-progress { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,auto); align-items:center; gap:14px 32px; padding:0 20px 16px; }
   .project-stages { list-style:none; margin:0; padding:0; display:flex; gap:4px; max-width:620px; }
   .project-stages > li { flex:1; min-width:0; padding-top:8px; border-top:4px solid var(--z-line); color:var(--z-muted); font-size:13px; line-height:18px; }
@@ -26,8 +24,6 @@
   .project-next > p { display:flex; flex-direction:column; min-width:0; margin:0; font-size:14px; line-height:20px; text-align:right; }
   .project-next strong { font-weight:600; color:var(--z-ink); overflow-wrap:anywhere; }
   .project-next span { color:var(--z-muted); }
-  .project-next .is-due { color:#8a4b00; font-weight:600; }
-  .dark .project-next .is-due { color:#eac378; }
   .zaid-app .project-next > .index-primary { flex:none; min-height:40px; white-space:nowrap; }
   .zaid-app .project-header + .workspace-project-nav { border-radius:0 0 8px 8px; }
   .zaid-app .workspace-project-nav { padding:0 20px; min-height:50px; }
@@ -40,13 +36,13 @@
 
   .project-early { margin:0; color:var(--z-muted); font-size:14px; }
   .project-early a { color:var(--z-ink); text-decoration:underline; }
-  .save-bar { position:sticky; bottom:16px; z-index:15; display:flex; align-items:center; gap:12px; padding:12px 12px 12px 20px; background:var(--z-paper); border:1px solid var(--z-control); border-radius:8px; box-shadow:0 8px 24px rgb(23 27 30 / .16); font-size:14px; }
+  .save-bar { position:sticky; bottom:16px; z-index:15; display:flex; align-items:center; gap:12px; padding:12px 12px 12px 20px; background:var(--z-paper); border:1px solid var(--z-control); border-radius:8px; box-shadow:0 8px 24px rgb(var(--z-shadow) / .16); font-size:14px; }
   .save-bar > span { flex:1; font-weight:600; }
   .zaid-app .save-bar button { min-height:40px; }
 
   .page-loading { animation:page-loading-in 200ms ease-out 200ms both; }
-  .page-loading > div { display:grid; gap:12px; padding:4px 0; }
-  .page-loading i { display:block; height:56px; border-radius:8px; background:var(--z-soft); animation:page-loading-pulse 1.4s ease-in-out infinite; }
+  .page-loading > div { display:grid; gap:12px; padding:4px 0; animation:page-loading-pulse 1.4s ease-in-out infinite; }
+  .page-loading i { display:block; height:56px; border-radius:8px; background:var(--z-soft); }
   .page-loading i:first-child { width:min(320px,60%); height:24px; margin-bottom:8px; }
   @keyframes page-loading-in { from { opacity:0; } }
   @keyframes page-loading-pulse { 50% { opacity:.5; } }
@@ -69,14 +65,14 @@
     .project-next { flex-direction:column; align-items:stretch; gap:10px; }
     .zaid-app .project-next > .index-primary { min-height:44px; }
     .zaid-app .workspace-project-nav { padding:0 16px; }
-    .zaid-app .workspace-project-primary { flex-wrap:nowrap; overflow-x:auto; }
+    .zaid-app .workspace-project-primary { gap:0 20px; }
     .zaid-app .workspace-project-primary a { flex:none; min-height:48px; font-size:14px; }
     .zaid-app .project-subpages a { min-height:44px; }
     .save-bar { bottom:8px; }
     .zaid-app .save-bar button { min-height:44px; }
   }
   @media(prefers-reduced-motion:reduce) {
-    .page-loading, .page-loading i { animation:none; }
+    .page-loading, .page-loading > div { animation:none; }
   }
 }
 
@@ -85,12 +81,12 @@
   .zaid-app .workspace-context .save-status:empty { display:none; }
   .zaid-app .workspace-context .save-status:is(.is-failed,.is-invalid) { color:#b91c1c; font-weight:600; }
   .zaid-app.dark .workspace-context .save-status:is(.is-failed,.is-invalid) { color:#fca5a5; }
-  .zaid-app .save-bar-failed { flex-wrap:wrap; margin-top:20px; border-color:#b45309; }
+  .zaid-app .save-bar-failed { flex-wrap:wrap; margin-top:20px; border-color:#b45e09; }
   .save-bar-failed > div { flex:1 1 240px; }
   .save-bar-failed p { margin:2px 0 0; color:var(--z-muted); }
   .save-bar-failed summary { cursor:pointer; color:var(--z-muted); font-size:13px; }
   .zaid-app .detail-field-error { display:block; margin:4px 0 0; color:#b91c1c; font-size:13px; line-height:1.5; }
   .zaid-app.dark .detail-field-error { color:#fca5a5; }
   .zaid-app .input[aria-invalid=true] { border-color:#b91c1c; }
-  .detail-review-note { padding:12px 16px; border:1px solid var(--z-line); border-radius:8px; background:var(--z-soft); font-size:14px; line-height:1.5; }
+  .detail-review-note { padding:12px 16px; border:0; border-radius:8px; background:var(--z-soft); font-size:14px; line-height:1.5; }
 }

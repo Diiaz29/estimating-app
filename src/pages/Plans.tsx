@@ -50,7 +50,7 @@ export default function Plans() {
     <div className="zaid-page zaid-plans max-w-3xl space-y-5">
       <div>
         <h1 className="print-title text-lg font-semibold tracking-tight">
-          <span className="mr-2 font-mono text-sm text-slate-500">{bid.job_number}</span>
+          <span className="mr-2 code-text text-sm text-slate-500">{bid.job_number}</span>
           {bid.name} — plans
         </h1>
       </div>

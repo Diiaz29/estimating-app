@@ -124,7 +124,7 @@ export default function RevisionView() {
       ) : (
         <>
           <h1 className="text-lg font-semibold tracking-tight">
-            <span className="mr-2 font-mono text-sm text-slate-500">{d.job_number}</span>
+            <span className="mr-2 code-text text-sm text-slate-500">{d.job_number}</span>
             {d.bid_name}
           </h1>
 

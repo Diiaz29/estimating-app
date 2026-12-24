@@ -22,7 +22,7 @@ export default function Login() {
   }
 
   return (
-    <div className={`zaid-login zaid-app min-h-screen flex items-center justify-center p-6 ${dark ? 'dark' : ''}`}>
+    <div className={`zaid-login zaid-app min-h-svh flex items-center justify-center p-6 ${dark ? 'dark' : ''}`}>
       <div className="login-content w-full">
         <div className="login-brand">
           {logoOk && LOGO_URL ? (
@@ -42,7 +42,7 @@ export default function Login() {
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-800 focus:outline-none"
+                className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-800"
               />
             </label>
             <label className="block">
@@ -53,7 +53,7 @@ export default function Login() {
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-800 focus:outline-none"
+                className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-800"
               />
             </label>
             {error && (

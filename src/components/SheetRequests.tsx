@@ -42,7 +42,7 @@ export default function SheetRequests({ job, rows, onClose, onSave }: {
   return <Modal title="Request materials" className="sheet-requests print:hidden" onClose={() => { if (!busy) onClose() }}>
     <form onSubmit={submit}>
       <fieldset disabled={busy}>
-        <strong>{job.job_number} · {job.name}</strong>
+        <strong><span className="code-text">{job.job_number}</span> · {job.name}</strong>
         <p className="mt-2 mb-4 text-sm">Select items to send to Material orders. Quantities account for existing job requests. Adjust for usable shop stock manually. Nothing goes to suppliers.</p>
         {[...new Set(rows.map(row => row.supplier))].map(supplier => {
           const group = rows.filter(row => row.supplier === supplier)

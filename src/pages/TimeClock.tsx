@@ -476,7 +476,7 @@ function PersonalTimeClock() {
                   <h2 className="font-semibold">{showPicker === 'people' ? 'Show these people' : 'Show these jobs'}</h2>
                   <button onClick={() => setShowPicker(null)} className="text-xl leading-none text-slate-400 hover:text-slate-700">×</button>
                 </div>
-                <div className="max-h-[60vh] overflow-y-auto p-3">
+                <div className="max-h-[60svh] overflow-y-auto p-3">
                   {(showPicker === 'people' ? allWorkers : allJobIds).map((item) => {
                     const picked = showPicker === 'people' ? pickedWorkers.includes(item) : pickedJobs.includes(item)
                     const toggle = () => {

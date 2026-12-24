@@ -178,7 +178,7 @@ export default function Dashboard() {
       {inReview.length > 0 && <section aria-labelledby="today-review">
         <h2 id="today-review">Waiting on review</h2>
         <ul className="today-list">{inReview.map(r => <li key={r.bid_id}>
-          <div className="today-what"><Link to={`/bids/${r.bid_id}/estimate`}>{r.bid!.name}</Link><p>{r.bid!.job_number}</p></div>
+          <div className="today-what"><Link to={`/bids/${r.bid_id}/estimate`}>{r.bid!.name}</Link><p><span className="code-text">{r.bid!.job_number}</span></p></div>
           <span className="today-status">{reviewStageLabel[r.stage]}</span>
         </li>)}</ul>
       </section>}

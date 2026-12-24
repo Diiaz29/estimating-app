@@ -138,7 +138,7 @@ export default function Field() {
   return (
     <div className="zaid-page zaid-field max-w-4xl space-y-6">
       <h1 className="print-title text-lg font-semibold tracking-tight">
-        <span className="mr-2 font-mono text-sm text-slate-500">{bid.job_number}</span>
+        <span className="mr-2 code-text text-sm text-slate-500">{bid.job_number}</span>
         {bid.name} — field
       </h1>
 
@@ -193,7 +193,7 @@ export default function Field() {
                     defaultValue={p.note ?? ''}
                     placeholder="caption…"
                     onBlur={(e) => e.target.value !== (p.note ?? '') && void patchPhoto(p, e.target.value)}
-                    className="w-full rounded border border-transparent px-1 py-0.5 text-xs focus:border-slate-800 focus:outline-none"
+                    className="w-full rounded border border-transparent px-1 py-0.5 text-xs focus:border-slate-800"
                   />
                   <div className="flex items-center gap-1 px-1 text-[10px] text-slate-400">
                     <span className="truncate">{p.uploaded_by?.split('@')[0]}</span>

@@ -19,10 +19,10 @@ export default function ProjectHeader({ summary }: { summary: ProjectSummary }) 
   return <header className="project-header print:hidden">
     <div className="project-header-top">
       <div className="project-header-name">
-        <p><Link to={lastList(won ? '/jobs' : '/bids')}><UiIcon name="left" /> {won ? 'Jobs' : 'Bids'}</Link><span>{bid.job_number}</span>{contractor && <span>{contractor}</span>}</p>
+        <p><Link to={lastList(won ? '/jobs' : '/bids')}><UiIcon name="left" /> {won ? 'Jobs' : 'Bids'}</Link><span className="code-text">{bid.job_number}</span>{contractor && <span>{contractor}</span>}</p>
         <h1>{bid.name}</h1>
       </div>
-      {!won && !lost && bid.due_at && <p className={`project-header-due ${isOverdue(bid) ? 'is-late' : ''}`}><span>{isOverdue(bid) ? 'Overdue' : 'Due'}</span> {fmtDueDate(bid.due_at)}</p>}
+      {!won && !lost && bid.due_at && <p className={`project-header-due ${isOverdue(bid) ? 'text-highlight' : ''}`}><span>{isOverdue(bid) ? 'Overdue, was due' : 'Due'}</span> {fmtDueDate(bid.due_at)}</p>}
     </div>
     <div className="project-header-progress">
       <ol className="project-stages" aria-label="Progress">

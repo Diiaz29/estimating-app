@@ -2,11 +2,11 @@
 @media screen {
   .zaid-app .analysis-tabs { margin: -8px 0 20px; }
   .plan-page {
-    --good: #207459; --alert: #995709; --bad: #b33127;
+    --good: #5a4a3a; --alert: #995109; --bad: #b32727;
     min-width: 0; display: grid; gap: 20px; grid-template-columns: minmax(0,1fr);
     font-variant-numeric: tabular-nums; container: planning / inline-size;
   }
-  .dark .plan-page { --good: #7ad7b3; --alert: #eac378; --bad: #ff988d; }
+  .dark .plan-page { --good: #bca895; --alert: #eab178; --bad: #ff8d8d; }
   .plan-page .plan-positive { color: var(--good); }
   .plan-page .plan-negative { color: var(--bad); }
   .plan-page small, .plan-form small { font-size: 12px; color: var(--z-muted); display: block; font-weight: 400; }
@@ -20,11 +20,11 @@
   .plan-page .plan-link, .plan-form .plan-link { font-size:13px; font-weight:600; color:var(--z-accent); text-decoration:underline; text-underline-offset:3px; text-align:left; }
   .plan-switch { display:inline-flex; flex-wrap:nowrap; align-items:center; border:1px solid var(--z-control); overflow:hidden; border-radius:6px; }
   .plan-switch button { font-size:13px; font-weight:600; padding:8px 16px; min-height:38px; background:var(--z-paper); color:var(--z-ink); }
-  .plan-switch button + button { border-left:1px solid var(--z-line); }
+  .plan-switch button + button { }
   .plan-switch button:hover, .capacity-arrow:hover, .capacity-edit:hover { background:var(--z-soft); }
   .plan-switch button[aria-pressed="true"] { color:var(--z-on-accent); background:var(--z-accent); }
   .zaid-app .plan-page button:focus-visible { outline-offset:-3px; }
-  .plan-panel { min-width:0; overflow:hidden; border:1px solid var(--z-line); border-radius:8px; background:var(--z-paper); }
+  .plan-panel { min-width:0; overflow:hidden; border:0; border-radius:8px; background:var(--z-paper); }
   .plan-headrow, .zaid-app .plan-page .plan-headrow { background:var(--z-canvas); color:var(--z-muted); font-size:12px; font-weight:600; padding-block:12px; }
   .plan-tag {
     display:inline-flex; min-height:24px; align-items:center; padding:2px 9px; font-size:12px; white-space:nowrap; font-weight:600;
@@ -39,7 +39,7 @@
   .plan-help p { margin:8px 0 0; max-width:90ch; }
   .plan-empty { padding:26px 20px; font-size:14px; color:var(--z-muted); }
   .profit-filters, .plan-fields { display:flex; align-items:end; gap:12px; flex-wrap:wrap; }
-  .profit-filters { padding:16px 20px; border-bottom:1px solid var(--z-line); }
+  .profit-filters { padding:16px 20px; }
   .profit-filters label, .plan-form label { display:grid; gap:5px; flex:1 1 152px; font-size:12px; font-weight:600; min-width:0; }
   .profit-filters label:first-child { flex-grow:1.4; }
   .profit-filters .plan-link { min-height:40px; }
@@ -56,10 +56,10 @@
   .plan-form button:disabled, .plan-actions button:disabled { opacity:.5; cursor:default; }
   .plan-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); padding:20px 0; margin:0; }
   .plan-metrics div { padding:0 20px; min-width:0; }
-  .plan-metrics div + div { border-left:1px solid var(--z-line); }
+  .plan-metrics div + div { }
   .plan-metrics dt { font-size:13px; color:var(--z-muted); }
   .plan-metrics dd { font-size:clamp(20px,2.25cqw,27px); line-height:1.3; font-weight:600; margin:4px 0; letter-spacing:-.4px; overflow-wrap:anywhere; }
-  .profit-scope { padding:12px 20px; border-top:1px solid var(--z-line); }
+  .profit-scope { padding:12px 20px; }
   .profit-scope p { flex:1 1 320px; }
   .profit-scope label { display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer; }
   .profit-scope input { width:17px; height:17px; accent-color:var(--z-accent); }
@@ -107,13 +107,13 @@
   .crew-weekdays button:hover { border-color:var(--z-ink); }
   .crew-preview {
     padding:14px; display:flex; gap:8px 18px; align-items:center; flex-wrap:wrap; font-size:14px;
-    background:var(--z-soft); border:1px solid var(--z-line); border-radius:6px;
+    background:var(--z-soft); border:0; border-radius:6px;
   }
   .crew-preview strong { margin:0 auto 0 0; }
   .crew-preview b { margin-left:4px; font-weight:600; }
   .crew-preview p { color:var(--bad); }
   .capacity-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(280px,25%); gap:20px; align-items:start; }
-  .capacity-toolbar { padding:12px 18px; gap:8px; border-bottom:1px solid var(--z-line); }
+  .capacity-toolbar { padding:12px 18px; gap:8px; }
   .capacity-toolbar strong { font-size:16px; font-weight:600; }
   .capacity-toolbar .plan-actions { gap:4px; }
   .capacity-toolbar .index-secondary { min-height:36px; padding:7px 12px; }
@@ -137,7 +137,7 @@
   .capacity-meter[data-level="Overbooked"] .capacity-track > span { background:var(--bad); }
   .capacity-meter[data-level="Overbooked"] small { color:var(--bad); }
   .capacity-mobile { display:none; }
-  .capacity-help { padding:14px 18px; border-top:1px solid var(--z-line); }
+  .capacity-help { padding:14px 18px; }
   .capacity-breakdown { background:var(--z-canvas); padding:16px 18px; display:grid; gap:12px; }
   .capacity-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; }
   .capacity-days div { display:flex; flex-direction:column; background:var(--z-paper); border:1px solid var(--z-line); padding:9px 7px; border-radius:4px; font-size:12px; }
