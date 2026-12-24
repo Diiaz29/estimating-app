@@ -138,6 +138,28 @@ export function buildTodos(input: TodoInput): Todo[] {
   return todos.sort((a, b) => first(b) - first(a) || Number(b.due) - Number(a.due) || (a.at === b.at ? a.title.localeCompare(b.title) : a.at - b.at))
 }
 
+export type ScheduledDate = Pick<CalendarEvent, 'id' | 'bid_id' | 'kind' | 'event_date' | 'end_date'>
+/** `last` is the job's most recent date, when it had one that has passed */
+export interface UndatedJob { job: Bid; last: ScheduledDate | null }
+
+/** Active jobs with no ready-to-ship or install date today or later. Jobs whose
+ * dates have passed come first, longest ago at the top. */
+export function jobsWithoutUpcomingDates(jobs: Bid[], dates: ScheduledDate[], today: Date): UndatedJob[] {
+  const day = toDay(today)
+  const end = (d: ScheduledDate) => d.end_date ?? d.event_date
+  const found: UndatedJob[] = []
+  for (const job of jobs) {
+    if (job.status !== 'won' || job.completed_at) continue
+    const own = dates.filter(d => d.bid_id === job.id && d.kind !== 'custom')
+    if (own.some(d => end(d) >= day)) continue
+    // On the same day, install is the later milestone.
+    const last = own.reduce<ScheduledDate | null>((a, b) => !a || end(b) > end(a) || (end(b) === end(a) && b.kind === 'install') ? b : a, null)
+    found.push({ job, last })
+  }
+  return found.sort((a, b) => Number(!a.last) - Number(!b.last)
+    || (a.last && b.last ? end(a.last).localeCompare(end(b.last)) : 0) || a.job.name.localeCompare(b.job.name))
+}
+
 export interface AgendaDay { day: string; entries: { key: string; text: string; to: string }[] }
 
 /** The next seven days on the shared calendar. Quiet days off are left out. */

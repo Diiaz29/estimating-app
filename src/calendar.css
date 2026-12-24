@@ -223,6 +223,9 @@
   .team-calendar-modal .team-calendar-form-actions { position:sticky; bottom:-16px; background:var(--z-paper); padding:12px 0 16px; margin-top:20px; gap:8px; }
   .team-calendar-modal .app-modal-actions > button,
   .team-calendar-modal .team-calendar-form-actions > button { flex:1; min-width:0; }
+  .team-calendar-job-dates-modal .team-calendar-form-actions { flex-wrap:wrap; }
+  .team-calendar-job-dates-modal .team-calendar-form-actions > button { flex:1 1 auto; white-space:nowrap; }
+  .team-calendar-job-dates-modal .team-calendar-form-actions > .index-primary { flex-basis:100%; }
   .team-calendar-modal .app-modal-actions > .modal-danger { flex-basis:100%; }
   .team-calendar-modal .team-calendar-job-color { flex-wrap:wrap; }
 }

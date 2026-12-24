@@ -277,7 +277,6 @@ export default function Receipts() {
           { key, path, name: raw.name || 'photo', previewUrl: URL.createObjectURL(file), isPdf: file.type === 'application/pdf', read: { state: 'reading' }, applied: false, charge },
         ])
         void readPending(key, path)
-        if (charge) intake.current?.scrollIntoView({ block: 'start' })
       }
     } catch (e) {
       setError(`Upload failed: ${e instanceof Error ? e.message : String(e)}`)
@@ -325,6 +324,7 @@ export default function Receipts() {
     setDate(charge.charged_on)
     setDateTouched(false)
     setMethodId(charge.payment_method_id ?? (myCards.length === 1 ? myCards[0].id : ''))
+    intake.current?.scrollIntoView({ block: 'start' })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current?.key])
 

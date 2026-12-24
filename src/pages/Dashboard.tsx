@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import ContractSummary from '../components/ContractSummary'
 import { FollowUpDialog, HistoryError, LastContact } from '../components/FollowUps'
+import JobDateReminder from '../components/JobDateReminder'
 import NewBidForm from '../components/NewBidForm'
 import { useAuth } from '../lib/auth'
 import { usePhone } from '../lib/phone'
@@ -15,7 +16,7 @@ import { setReviewDismissed } from '../lib/reviewDismissals'
 import { useReviewNotifications } from '../lib/reviewNotificationsContext'
 import { parseDay, toDay } from '../lib/schedule'
 import { supabase } from '../lib/supabase'
-import { buildAgenda, buildTodos, type Todo } from '../lib/todo'
+import { buildAgenda, buildTodos, jobsWithoutUpcomingDates, type Todo } from '../lib/todo'
 import type { Bid, Customer } from '../lib/types'
 import { useProposalFollowUps } from '../lib/useProposalFollowUps'
 import { useToday } from '../lib/useToday'
@@ -27,7 +28,7 @@ interface GcLink { bid_id: string; won_through: boolean; customer: { company: st
 const FIRST_ROWS = 10
 
 export default function Dashboard() {
-  const { session, isAdmin, canEdit, canManageBids, canSchedule, seesMoney } = useAuth()
+  const { session, isAdmin, canEdit, canManageBids, canSchedule, isOffice, seesMoney } = useAuth()
   const phone = usePhone()
   const userId = session?.user.id
   const navigate = useNavigate()
@@ -70,7 +71,7 @@ export default function Dashboard() {
   }, [])
 
   const reviews = useReviewNotifications()
-  const records = useToday(day, weekEnd, { canEdit, canSchedule })
+  const records = useToday(day, weekEnd, { canEdit, canSchedule, canDate: canSchedule || isOffice })
   const sent = useMemo(() => (bids ?? []).filter(b => b.status === 'sent' && !archivedIds.has(b.id)), [bids, archivedIds])
   const feed = useProposalFollowUps(canManageBids ? sent.map(b => b.id) : [])
   const awards = useWonJobContracts(bids, seesMoney)
@@ -105,6 +106,7 @@ export default function Dashboard() {
     ? reviews.items.filter(r => r.bid && canReviewEstimate(r.bid) && reviewBelongsTo(r, userId) && (r.stage === 'ready' || r.stage === 'approved')) : []
 
   const agenda = buildAgenda(today, records.events, new Map(jobs.map(j => [j.id, j.name])), records.holidays)
+  const undated = records.jobDates ? jobsWithoutUpcomingDates(jobs.filter(j => !archivedIds.has(j.id)), records.jobDates, today) : []
   const summary = jobSummary(jobs, awards.contracts, awards.valueFor)
   const won = bids.filter(b => b.status === 'won').length
   const lost = bids.filter(b => b.status === 'lost').length
@@ -149,6 +151,8 @@ export default function Dashboard() {
       {seesMoney && awards.error && <p className="today-notice" role="alert">Contract values could not be loaded. Refresh to try again.</p>}
       {dismissError && <p className="today-notice" role="alert">{dismissError}</p>}
       {dismissed && <p className="today-notice" role="status">Notification dismissed. <button className="index-secondary" disabled={dismissBusy} onClick={() => void dismiss(dismissed, false)}>Undo</button></p>}
+
+      <JobDateReminder jobs={undated} detail={id => [bids.find(b => b.id === id)?.job_number, contractor(id)].filter(Boolean).join(', ')} />
 
       <section aria-labelledby="today-next">
         <h2 id="today-next">Do these next</h2>
