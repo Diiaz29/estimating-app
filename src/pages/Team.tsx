@@ -3,6 +3,8 @@ import UiIcon from '../components/UiIcon'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
+import { checkedWrite } from '../lib/saveQueue'
+import { useAutosave } from '../lib/useAutosave'
 import { useAuth } from '../lib/auth'
 import ConfirmDialog from '../components/ConfirmDialog'
 import SignaturePad from '../components/SignaturePad'
@@ -496,25 +498,42 @@ function AddUserForm({ onCreated }: { onCreated: () => void }) {
 
 /** Draw and save your own signature — it prints on the proposals and change
  *  orders you author. Stored on your profile as a small PNG. */
+interface Signer { name: string; title: string }
+
 function MySignatureCard({ me, onSaved }: { me: Profile; onSaved: () => void }) {
   const [drawing, setDrawing] = useState(false)
   const [drawn, setDrawn] = useState<string | null>(null)
-  const [name, setName] = useState(me.signer_name ?? '')
-  const [title, setTitle] = useState(me.signer_title ?? '')
+  const { saver } = useAutosave(`signer:${me.id}`, {
+    label: 'Printed name and title',
+    delay: null,
+    write: async ({ signer }) => {
+      const { name, title } = signer as Signer
+      await checkedWrite(supabase!.rpc('set_my_signature', { p_data: me.signature_data ?? '', p_name: name.trim(), p_title: title.trim() }))
+      onSaved()
+    },
+    onDiscard: () => setSigner({ name: me.signer_name ?? '', title: me.signer_title ?? '' }),
+  })
+  const [signer, setSigner] = useState<Signer>(() => (saver.drafts().signer as Signer | undefined) ?? { name: me.signer_name ?? '', title: me.signer_title ?? '' })
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
 
   useEffect(() => {
-    setName(me.signer_name ?? '')
-    setTitle(me.signer_title ?? '')
-  }, [me.signer_name, me.signer_title])
+    if (!saver.hasDrafts()) setSigner({ name: me.signer_name ?? '', title: me.signer_title ?? '' })
+  }, [me.signer_name, me.signer_title, saver])
 
-  async function save(data: string | null | undefined) {
+  function change(fields: Partial<Signer>) {
+    const next = { ...signer, ...fields }
+    setSigner(next)
+    saver.edit({ signer: next })
+  }
+
+  /** A string replaces the saved drawing and null removes it. */
+  async function save(data: string | null) {
+    // The name and title go in the same write, so let theirs finish first.
+    await saver.flush()
     setBusy(true)
     setMsg(null)
-    // undefined = keep the saved drawing, null = remove it, string = replace it
-    const payload = data === undefined ? (me.signature_data ?? '') : (data ?? '')
-    const { error } = await supabase!.rpc('set_my_signature', { p_data: payload, p_name: name.trim(), p_title: title.trim() })
+    const { error } = await supabase!.rpc('set_my_signature', { p_data: data ?? '', p_name: signer.name.trim(), p_title: signer.title.trim() })
     setBusy(false)
     if (error) return setMsg(error.message)
     setDrawing(false)
@@ -555,11 +574,11 @@ function MySignatureCard({ me, onSaved }: { me: Profile; onSaved: () => void }) 
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
             <label className="block">
               <span className="font-mono text-xs uppercase tracking-widest text-slate-500">Printed name</span>
-              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Brandon Diaz" className="input mt-0.5" />
+              <input value={signer.name} onChange={(e) => change({ name: e.target.value })} onBlur={() => saver.leave()} placeholder="Brandon Diaz" className="input mt-0.5" />
             </label>
             <label className="block">
               <span className="font-mono text-xs uppercase tracking-widest text-slate-500">Title</span>
-              <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Owner" className="input mt-0.5" />
+              <input value={signer.title} onChange={(e) => change({ title: e.target.value })} onBlur={() => saver.leave()} placeholder="Owner" className="input mt-0.5" />
             </label>
           </div>
           {drawing && (
@@ -599,9 +618,6 @@ function MySignatureCard({ me, onSaved }: { me: Profile; onSaved: () => void }) 
                     }}
                   />
                 </label>
-                <button onClick={() => void save(undefined)} disabled={busy} className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-600 hover:bg-slate-100">
-                  {busy ? 'Saving…' : 'Save name / title'}
-                </button>
                 {me.signature_data && (
                   <button onClick={() => void save(null)} className="text-xs text-slate-400 underline decoration-dotted hover:text-red-600">
                     remove signature

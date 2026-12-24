@@ -5,6 +5,7 @@ import { LOGO_URL } from '../lib/branding'
 import { supabase } from '../lib/supabase'
 import type { Role } from '../lib/types'
 import UiIcon from './UiIcon'
+import SaveStatus, { SaveFailed } from './SaveStatus'
 import { profileName } from '../lib/profileName'
 import { canUseChangeList } from '../lib/changeListAccess'
 import { currentPlace, mainMenu } from '../lib/navigation'
@@ -161,6 +162,7 @@ function WorkspaceLayout() {
           <button ref={menuButton} className={`workspace-menu-button ${fullWidth ? 'workspace-menu-always' : ''}`} aria-label={menuOpen ? 'Close workspace navigation' : 'Open workspace navigation'} aria-expanded={menuOpen} aria-controls="workspace-navigation" onClick={() => setMenuOpen(!menuOpen)}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg></button>
           <div className="workspace-context-label">{pageTitle ? <h1 className="workspace-page-title">{pageTitle}</h1> : <span>{currentPage}</span>}</div>
           <div className="zaid-header-tools ml-auto flex items-center gap-3">
+            <SaveStatus />
             {realRole === 'admin' && (
               <label className="flex items-center gap-1.5" title="Preview the app as another role (screen only — you keep your admin powers)">
                 <span className="hidden font-mono text-[10px] uppercase tracking-wider text-slate-400 sm:inline">view as</span>
@@ -188,6 +190,7 @@ function WorkspaceLayout() {
           {place.item.pages.map(page => <Link key={page.to} to={page.to} aria-current={page === place.page ? 'page' : undefined}>{page.label}</Link>)}
         </nav>}
         <Outlet />
+        <SaveFailed />
       </main>
     </div>
   )

@@ -110,7 +110,7 @@ export function BidFollowUps({ bid, defaultDays, archived, blocked }: {
           <button type="button" className="index-primary" disabled={blocked} onClick={() => setMode('log')}>Log follow-up</button>
         </div>
       </div>
-      {blocked && <p className="text-sm">Save bid details before recording a follow-up.</p>}
+      {blocked && <p className="text-sm">Available once your changes above are saved.</p>}
       <LastContact last={last} />
     </>}
     {timeline.length > 0 && <details>

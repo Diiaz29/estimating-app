@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { savesSettled } from '../lib/autosave'
 import { useAuth } from '../lib/auth'
 import type { Customer, CustomerType } from '../lib/types'
 import UiIcon from '../components/UiIcon'
@@ -29,6 +30,7 @@ export default function Customers() {
   }
 
   async function load() {
+    await savesSettled()
     const { data, error } = await supabase!.from('customers').select('*').order('company')
     if (error) setError(error.message)
     else setCustomers(data as Customer[])

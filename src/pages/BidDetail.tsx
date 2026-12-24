@@ -2,12 +2,15 @@ import Loading from '../components/Loading'
 import { BidFollowUps } from '../components/FollowUps'
 import UiIcon from '../components/UiIcon'
 import CopyAddress from '../components/CopyAddress'
-import { useSaveQueue, useUnsavedWarning } from '../lib/useSaveQueue'
+import { useSaveQueue } from '../lib/useSaveQueue'
+import { useAutosave } from '../lib/useAutosave'
+import { useBidReview } from '../lib/useBidReview'
 import { checkedWrite } from '../lib/saveQueue'
 import SaveFeedback from '../components/SaveFeedback'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { savesSettled } from '../lib/autosave'
 import { useAuth } from '../lib/auth'
 import type { Bid, BidCustomer, BidStatus, Customer } from '../lib/types'
 import { STATUSES, fmtFollowUp, followUpAt } from '../lib/format'
@@ -37,14 +40,11 @@ export default function BidDetail() {
   const [gcs, setGcs] = useState<BidCustomer[]>([])
   const [allCustomers, setAllCustomers] = useState<Customer[]>([])
   const [error, setError] = useState<string | null>(null)
-  const saves = useSaveQueue(false)
+  const saves = useSaveQueue()
   const [contractorsReady, setContractorsReady] = useState(false)
   const [winner, setWinner] = useState<string | null>(null)
   const [conversionError, setConversionError] = useState<string | null>(null)
-  const [dirty, setDirty] = useState(false)
-  const editVersion = useRef(0)
-  const pendingDetails = useRef<Partial<Bid>>({})
-  const [saved, setSaved] = useState(false)
+  const [leavingWon, setLeavingWon] = useState<BidStatus | null>(null)
   const [busy, setBusy] = useState(false)
   const [archiveState, setArchiveState] = useState({ archived: false, available: false })
   const [confirmArchive, setConfirmArchive] = useState(false)
@@ -55,16 +55,22 @@ export default function BidDetail() {
   const [duplicating, setDuplicating] = useState(false)
   const [followupDefault, setFollowupDefault] = useState(7)
 
-  // The confirmation clears itself once it has been seen.
-  useEffect(() => {
-    if (!saved) return
-    const timer = setTimeout(() => setSaved(false), 4000)
-    return () => clearTimeout(timer)
-  }, [saved])
-
-  useUnsavedWarning(dirty || busy || winner !== null || saves.pending > 0)
+  const { saver: details, invalid, status: saveStatus } = useAutosave(`bid:${id}`, {
+    label: 'Project details',
+    delay: 800,
+    check: checkDetail,
+    write: async fields => {
+      await checkedWrite(supabase!.from('bids').update(fields).eq('id', id!).select('id').single())
+      if (fields.status) setProjectStatus(id!, fields.status as BidStatus)
+      notifyProjectChanged()
+    },
+    onDiscard: () => void load().catch(e => setError(String(e))),
+  })
+  const notSaved = saveStatus === 'failed' || saveStatus === 'invalid'
+  const reviewStage = useBidReview(id, canAward).context?.review?.stage
 
   async function load() {
+    await savesSettled()
     const [bidRes, gcRes, custRes, setRes] = await Promise.all([
       supabase!.from('bids').select('*').eq('id', id!).single(),
       supabase!.from('bid_customers').select('*, customer:customers(*)').eq('bid_id', id!),
@@ -72,7 +78,7 @@ export default function BidDetail() {
       supabase!.from('settings').select('value').eq('key', 'followup_days').single(),
     ])
     if (bidRes.error) setError(bidRes.error.message)
-    else { setBid(bidRes.data as Bid); setProjectStatus(bidRes.data.id, bidRes.data.status) }
+    else { setBid({ ...bidRes.data as Bid, ...details.drafts() }); setProjectStatus(bidRes.data.id, bidRes.data.status) }
     setContractorsReady(!gcRes.error && !custRes.error)
     if (gcRes.error || custRes.error) setError('Contractors could not load. Refresh before marking this bid won.')
     if (gcRes.data) setGcs(gcRes.data as BidCustomer[])
@@ -83,11 +89,9 @@ export default function BidDetail() {
   useEffect(() => {
     setBid(null)
     setContractorsReady(false)
-    pendingDetails.current = {}
     setWinner(null)
+    setLeavingWon(null)
     setConversionError(null)
-    setDirty(false)
-    setSaved(false)
     setError(null)
     void load().catch(e => setError(String(e)))
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -117,10 +121,11 @@ export default function BidDetail() {
   }, [bid?.id, location.hash])
 
   async function changeArchive() {
-    if (!id || archiveBusy || !canEdit || dirty || busy || saves.pending > 0) return
+    if (!id || archiveBusy || !canEdit || busy || saves.pending > 0) return
     setArchiveBusy(true)
     setArchiveError(null)
     try {
+      await details.flush()
       await setBidArchived(id, !archiveState.archived)
       setArchiveState(current => ({ ...current, archived: !current.archived }))
       setConfirmArchive(false)
@@ -133,38 +138,20 @@ export default function BidDetail() {
   if (!bid) return <Loading />
 
   function patch(fields: Partial<Bid>) {
-    Object.assign(pendingDetails.current, fields)
     setBid((b) => (b ? { ...b, ...fields } : b))
-    setSaved(false)
-    setDirty(true)
-    editVersion.current += 1
+    details.edit(fields)
   }
 
-  async function discard() {
-    pendingDetails.current = {}
-    editVersion.current += 1
-    setDirty(false)
-    setError(null)
-    await load()
+  function changeStatus(status: BidStatus) {
+    patch({
+      status,
+      // Moving to Sent (re)starts the follow-up clock.
+      ...(status === 'sent' ? { sent_at: new Date().toISOString() } : {}),
+    })
+    void details.flush()
   }
 
-  async function save() {
-    if (!bid || busy) return
-    const version = editVersion.current
-    setBusy(true)
-    setError(null)
-    try {
-      const { id: _id, created_at: _createdAt, updated_at: _updatedAt, ...fields } = bid
-      await checkedWrite(supabase!.from('bids').update(fields).eq('id', bid.id).select('id').single())
-      setProjectStatus(bid.id, bid.status)
-      notifyProjectChanged()
-      if (version === editVersion.current) { pendingDetails.current = {}; setDirty(false); setSaved(true) }
-    } catch (e) { setError(e instanceof Error ? e.message : 'The server did not confirm your changes.') }
-    finally { setBusy(false) }
-  }
-
-  // Refresh only the GC links — never the bid itself, so unsaved edits
-  // (like a status change waiting on Save) don't get wiped.
+  // Refresh only the GC links, never the bid itself, so an edit that is still saving stays.
   async function loadGcs() {
     const { data, error: gcError } = await supabase!
       .from('bid_customers')
@@ -211,13 +198,11 @@ export default function BidDetail() {
       // Contract policies require a Won job. Keep the dialog and entered
       // numbers available for retry if a subsequent write fails.
       if (!won) {
-        const fields = { ...pendingDetails.current, status: 'won' }
-        await checkedWrite(supabase!.from('bids').update(fields).eq('id', bid.id).select('id').single())
+        await details.flush()
+        await checkedWrite(supabase!.from('bids').update({ status: 'won' }).eq('id', bid.id).select('id').single())
         won = true
-        pendingDetails.current = {}
-        setBid({ ...bid, status: 'won' })
+        setBid(current => current && { ...current, status: 'won' })
         setProjectStatus(bid.id, 'won')
-        setDirty(false)
       }
       step = 'winning contractor'
       const links = winnerRows(bid.id, gcs, winner)
@@ -228,7 +213,6 @@ export default function BidDetail() {
         step = 'accepted contract'
         await checkedWrite(supabase!.from('bid_awards').upsert(award).select('*').single())
       }
-      setSaved(true)
       setWinner(null)
       notifyProjectChanged()
     } catch (e) {
@@ -238,8 +222,8 @@ export default function BidDetail() {
 
   async function remove() {
     try {
+      await details.flush()
       await checkedWrite(supabase!.from('bids').delete().eq('id', bid!.id))
-      setDirty(false)
       navigate('/bids')
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not delete this bid.') }
   }
@@ -248,6 +232,7 @@ export default function BidDetail() {
     setConfirmDuplicate(false)
     setDuplicating(true)
     try {
+      await details.flush()
       const newId = await duplicateBid(bid!)
       navigate(`/bids/${newId}`)
     } catch (e) {
@@ -261,14 +246,17 @@ export default function BidDetail() {
   const dueTime = bid.due_at ? toLocalTime(bid.due_at) : ''
 
   return (
-    <div className="zaid-page zaid-biddetail space-y-5">
-      {error && <div className="save-feedback save-failed" role="alert"><div><strong>This action did not complete.</strong><p>Your edits are still here. {dirty ? 'Use Retry save to save them.' : 'Check the action before trying again.'}</p><details><summary>Error details</summary>{error}</details></div>{dirty && <button className="index-secondary" disabled={busy} onClick={() => void save()}>Retry save</button>}<button className="index-secondary" onClick={() => setError(null)}>Dismiss message</button></div>}
+    <div className="zaid-page zaid-biddetail space-y-5" onBlur={() => details.leave()}>
+      {error && <div className="save-feedback save-failed" role="alert"><div><strong>This action did not complete.</strong><p>Check the action before trying again.</p><details><summary>Error details</summary>{error}</details></div><button className="index-secondary" onClick={() => setError(null)}>Dismiss message</button></div>}
       {!canEdit && <ViewOnlyBanner />}
+      {canEdit && (reviewStage === 'ready' || reviewStage === 'approved' || reviewStage === 'signed') && <p className="detail-review-note">
+        {reviewStage === 'ready' ? 'This bid is waiting for approval.' : 'This bid is approved.'} Changes here save right away. If you change the project name, job site, crew, tax, inclusions or exclusions, it needs to be reviewed again.
+      </p>}
 
       <section className="detail-card" id="project-status" aria-label="Project">
         <div className="detail-fields is-project">
-          <Field label="Project name">
-            <input value={bid.name} readOnly={!canEdit} onChange={(e) => patch({ name: e.target.value })} className="input" />
+          <Field label="Project name" error={invalid.name}>
+            <input value={bid.name} readOnly={!canEdit} aria-invalid={!!invalid.name} onChange={(e) => patch({ name: e.target.value })} className="input" />
           </Field>
         <Field label="Status">
           <select
@@ -281,11 +269,8 @@ export default function BidDetail() {
                 setWinner(suggestedWinner(gcs))
                 return
               }
-              patch({
-                status,
-                // Moving to Sent (re)starts the follow-up clock.
-                ...(status === 'sent' ? { sent_at: new Date().toISOString() } : {}),
-              })
+              if (bid.status === 'won') setLeavingWon(status)
+              else changeStatus(status)
             }}
           >
             {STATUSES.map(s => <option key={s.value} value={s.value} disabled={s.value === 'won' && (!contractorsReady || archiveState.archived)}>{s.label}</option>)}
@@ -309,7 +294,6 @@ export default function BidDetail() {
       {winner !== null && <Modal title="Mark bid as won" onClose={closeConversion}>
         <div className="space-y-4 p-5">
           <p className="font-semibold break-words">{bid.job_number} / {bid.name}</p>
-          {dirty && <p className="text-sm">Confirming also saves your pending project details.</p>}
           <label className="block text-sm">Winning contractor or client
             <select className="input w-full" value={winner} disabled={busy} onChange={e => setWinner(e.target.value)} data-modal-autofocus>
               <option value="">Choose a contractor</option>
@@ -335,12 +319,12 @@ export default function BidDetail() {
       </Modal>}
 
       {bid.status === 'won' && winner === null && <div className="award-card">
-        <AwardedContractSection key={bid.id} bidId={bid.id} blocked={dirty || busy} />
+        <AwardedContractSection key={bid.id} bidId={bid.id} blocked={notSaved || busy} />
         <PlansSection bidId={bid.id} kind="document" />
       </div>}
 
       {canEdit && <BidFollowUps key={bid.id} bid={bid} defaultDays={followupDefault}
-        blocked={dirty || busy || archiveBusy} archived={archiveState.archived} />}
+        blocked={notSaved || busy || archiveBusy} archived={archiveState.archived} />}
 
       <div className="detail-pair">
         <BidContractors
@@ -359,7 +343,7 @@ export default function BidDetail() {
         <section className="detail-card" aria-labelledby="detail-bid">
           <h2 id="detail-bid">Bid info</h2>
           <div className="detail-fields is-two">
-            <Field label="Bid due">
+            <Field label="Bid due" error={invalid.due_at}>
               <input
                 type="date"
                 value={dueDate}
@@ -378,10 +362,10 @@ export default function BidDetail() {
                 className="input"
               />
             </Field>
-            <Field label="Rough value ($)" hint="Your early guess, before the estimate is done.">
+            <Field label="Rough value ($)" error={invalid.bid_value} hint="Your early guess, before the estimate is done.">
               <NumberInput value={bid.bid_value} readOnly={!canEdit} onChange={bid_value => patch({ bid_value })} />
             </Field>
-            {bid.status === 'sent' && <Field label="Follow up every (days)" hint={canEdit ? undefined : followUpText(bid, followupDefault)}>
+            {bid.status === 'sent' && <Field label="Follow up every (days)" error={invalid.followup_days} hint={canEdit ? undefined : followUpText(bid, followupDefault)}>
               <NumberInput min={1} value={bid.followup_days} placeholder={String(followupDefault)} readOnly={!canEdit} onChange={followup_days => patch({ followup_days })} />
             </Field>}
             <BidEstimatorAssignment bidId={bid.id} />
@@ -399,13 +383,13 @@ export default function BidDetail() {
           <CopyAddress address={bid.address} />
         </div>
         <div className="detail-fields is-three">
-          <Field label="Distance (miles)">
+          <Field label="Distance (miles)" error={invalid.distance_miles}>
             <NumberInput value={bid.distance_miles} readOnly={!canEdit} onChange={distance_miles => patch({ distance_miles })} />
           </Field>
-          <Field label="People in the shop">
+          <Field label="People in the shop" error={invalid.labor_heads}>
             <NumberInput value={bid.labor_heads} readOnly={!canEdit} onChange={labor_heads => patch({ labor_heads })} />
           </Field>
-          <Field label="People installing">
+          <Field label="People installing" error={invalid.install_heads}>
             <NumberInput value={bid.install_heads} readOnly={!canEdit} onChange={install_heads => patch({ install_heads })} />
           </Field>
         </div>
@@ -447,8 +431,8 @@ export default function BidDetail() {
             </button>
             {(bid.status !== 'won' || archiveState.archived) && <button
               className="index-secondary"
-              disabled={!archiveState.available || archiveBusy || dirty || busy || saves.pending > 0}
-              title={!archiveState.available ? 'Available after publishing this update' : dirty || busy || saves.pending > 0 ? 'Save your changes before archiving or restoring this bid' : undefined}
+              disabled={!archiveState.available || archiveBusy || notSaved || busy || saves.pending > 0}
+              title={!archiveState.available ? 'Available after publishing this update' : notSaved || busy || saves.pending > 0 ? 'Available once your changes are saved' : undefined}
               onClick={() => { setArchiveError(null); setConfirmArchive(true) }}
             >{archiveState.archived ? 'Restore bid' : 'Archive bid'}</button>}
             {isAdmin && <button onClick={() => setConfirmDelete(true)} className="index-secondary detail-delete">
@@ -459,11 +443,13 @@ export default function BidDetail() {
           {archiveError && <p role="alert" className="mt-2 text-sm">{archiveError}</p>}
         </div>
       )}
-      {canEdit && (dirty || busy || saved) && <div className="save-bar">
-        <span role="status">{busy ? 'Saving…' : dirty ? 'You have unsaved changes' : 'Changes saved'}</span>
-        {dirty && <button className="index-secondary" disabled={busy} onClick={() => void discard()}>Discard</button>}
-        {dirty && <button className="index-primary" disabled={busy} onClick={() => void save()}>Save changes</button>}
-      </div>}
+      {leavingWon && <ConfirmDialog
+        title="Move this job back to a bid?"
+        message={`${bid.name} will leave your Jobs list and change to ${STATUSES.find(s => s.value === leavingWon)?.label}. You can mark it won again later.`}
+        confirmLabel="Change status"
+        onConfirm={() => { changeStatus(leavingWon); setLeavingWon(null) }}
+        onCancel={() => setLeavingWon(null)}
+      />}
       {confirmArchive && <ConfirmDialog
         title={archiveState.archived ? 'Restore bid' : 'Archive bid'}
         message={archiveBusy ? 'Saving…' : archiveError ?? (archiveState.archived
@@ -495,12 +481,26 @@ export default function BidDetail() {
   )
 }
 
-function Field({ label, hint, wide, children }: { label: string; hint?: string; wide?: boolean; children: React.ReactNode }) {
+/** Database columns for people are whole numbers. */
+function checkDetail(field: string, value: unknown): string | null {
+  if (field === 'name' && !String(value ?? '').trim()) return 'Enter a project name to save this.'
+  if (field === 'due_at' && value) {
+    const year = new Date(String(value)).getFullYear()
+    return year < 2000 || year > 2100 ? 'Check the year.' : null
+  }
+  if (typeof value !== 'number') return null
+  if (field === 'followup_days' && value < 1) return 'Enter 1 or more.'
+  if (value < 0) return 'Enter zero or more.'
+  if (['followup_days', 'labor_heads', 'install_heads'].includes(field) && !Number.isInteger(value)) return 'Enter a whole number.'
+  return null
+}
+
+function Field({ label, hint, error, wide, children }: { label: string; hint?: string; error?: string; wide?: boolean; children: React.ReactNode }) {
   return (
     <label className={wide ? 'detail-field is-wide' : 'detail-field'}>
       <span>{label}</span>
       {children}
-      {hint && <small>{hint}</small>}
+      {error ? <small className="detail-field-error" role="alert">{error}</small> : hint && <small>{hint}</small>}
     </label>
   )
 }

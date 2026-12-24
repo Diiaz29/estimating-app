@@ -2,54 +2,60 @@ import { useEffect, useState } from 'react'
 import { costRateBreakdown } from '../lib/costAllocation'
 import { hourlyCostRateValues } from '../lib/hourlyCostRates'
 import { fmtMoney } from '../lib/format'
-import { useUnsavedWarning } from '../lib/useSaveQueue'
+import { useAutosave } from '../lib/useAutosave'
 
-export default function HourlyCostRates({ settings, disabled, onSave, onDirtyChange }: {
-  settings: Record<string, number>; disabled: boolean
+interface Rates { labor: string; overhead: string }
+
+export default function HourlyCostRates({ settings, onSave }: {
+  settings: Record<string, number>
   onSave: (labor: string, overhead: string) => Promise<void>
-  onDirtyChange: (dirty: boolean) => void
 }) {
   const rates = costRateBreakdown(settings)
   const initialLabor = rates ? rates.labor.toFixed(2) : ''
   const initialOverhead = rates ? rates.overhead.toFixed(2) : ''
-  const [labor, setLabor] = useState(initialLabor)
-  const [overhead, setOverhead] = useState(initialOverhead)
-  const [busy, setBusy] = useState(false)
-  const [saved, setSaved] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  useEffect(() => { setLabor(initialLabor); setOverhead(initialOverhead) }, [initialLabor, initialOverhead])
-  const dirty = labor !== initialLabor || overhead !== initialOverhead
-  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange])
-  useUnsavedWarning(dirty || busy)
+  const saved = { labor: initialLabor, overhead: initialOverhead }
+  // The two rates are stored together, so they are one draft.
+  const { saver, invalid, status } = useAutosave('hourly-cost-rates', {
+    label: 'Hourly job costs',
+    delay: null,
+    check: (_field, value) => {
+      const { labor, overhead } = value as Rates
+      try { hourlyCostRateValues(labor, overhead); return null }
+      catch (cause) { return cause instanceof Error ? cause.message : 'Check both rates.' }
+    },
+    write: ({ rates }) => onSave((rates as Rates).labor, (rates as Rates).overhead),
+    onDiscard: () => setValues(saved),
+  })
+  const [{ labor, overhead }, setValues] = useState<Rates>(() => (saver.drafts().rates as Rates | undefined) ?? saved)
+  useEffect(() => {
+    if (!saver.hasDrafts()) setValues({ labor: initialLabor, overhead: initialOverhead })
+  }, [initialLabor, initialOverhead, saver])
+  function change(fields: Partial<Rates>) {
+    const next = { labor, overhead, ...fields }
+    setValues(next)
+    saver.edit({ rates: next })
+  }
   let preview: number | null = null
   try { preview = hourlyCostRateValues(labor, overhead).combined } catch { /* Keep incomplete drafts editable. */ }
   return <section className="rounded-lg border-2 border-slate-800 bg-white p-4">
     <h2 className="text-sm font-semibold">Hourly job costs</h2>
     <p className="mt-1 text-sm text-slate-500">Set labor and overhead separately. Jobs use their sum for shop and installation hours.</p>
-    <form className="mt-4 space-y-3" onSubmit={async event => {
-      event.preventDefault()
-      setSaved(false); setError(null); setBusy(true)
-      try { hourlyCostRateValues(labor, overhead); await onSave(labor, overhead); setSaved(true) }
-      catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not save hourly rates. Try again.') }
-      finally { setBusy(false) }
-    }}>
+    <form className="mt-4 space-y-3" onSubmit={event => { event.preventDefault(); void saver.flush() }}
+      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) saver.leave() }}>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm">Labor cost ($/hr)
-          <input className="input mt-1" type="number" min="0" step="0.01" required value={labor} disabled={busy || disabled}
-            onChange={event => { setLabor(event.target.value); setSaved(false); setError(null) }} />
+          <input className="input mt-1" type="number" min="0" step="0.01" aria-invalid={!!invalid.rates} value={labor}
+            onChange={event => change({ labor: event.target.value })} />
         </label>
         <label className="block text-sm">Overhead cost ($/hr)
-          <input className="input mt-1" type="number" min="0" step="0.01" required value={overhead} disabled={busy || disabled}
-            onChange={event => { setOverhead(event.target.value); setSaved(false); setError(null) }} />
+          <input className="input mt-1" type="number" min="0" step="0.01" aria-invalid={!!invalid.rates} value={overhead}
+            onChange={event => change({ overhead: event.target.value })} />
         </label>
       </div>
       <div className="flex justify-between gap-3 border-t border-slate-200 pt-3 text-sm font-semibold"><span>Combined cost</span><span className="tabular-nums">{preview == null ? '—' : `${fmtMoney(preview)}/hr`}</span></div>
-      <p className="text-xs text-slate-500">Saving changes calculated costs and profit on jobs using current settings. Customer prices and saved revisions stay the same. Annual expense estimates remain unchanged.</p>
-      {error && <p role="alert" className="text-sm text-red-600">{error} Your edits are still here.</p>}
-      <div className="flex flex-wrap items-center gap-3">
-        <button className="index-primary" disabled={busy || disabled || !dirty || preview == null}>{busy ? 'Saving…' : 'Save hourly rates'}</button>
-        {saved && <span role="status" className="text-sm text-emerald-700">Hourly rates saved.</span>}
-      </div>
+      <p className="text-xs text-slate-500">Both rates save when you leave this box. That changes calculated costs and profit on jobs using current settings. Customer prices and saved revisions stay the same. Annual expense estimates remain unchanged.</p>
+      {invalid.rates && <p role="alert" className="detail-field-error">{invalid.rates}</p>}
+      {status === 'saved' && <p className="text-sm text-emerald-700">Hourly rates saved.</p>}
     </form>
   </section>
 }

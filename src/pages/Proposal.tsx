@@ -7,6 +7,7 @@ import { proposalFinishes } from '../lib/proposalFinishes'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { savesSettled } from '../lib/autosave'
 import { readRevisions } from '../lib/protectedCosts'
 import type {
   Area, AreaFinishOverride, AreaMaterialOverride, Assembly, AssemblyMaterial, Bid, BidCustomer, BidFinish,
@@ -117,6 +118,7 @@ export default function Proposal() {
 
   useEffect(() => {
     ;(async () => {
+      await savesSettled()
       const [bidRes, areaRes, asmRes, bomRes, matRes, bfRes, ovrRes, setRes, gcRes, revRes, termRes] =
         await Promise.all([
           supabase!.from('bids').select('*').eq('id', id!).single(),

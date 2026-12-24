@@ -11,6 +11,7 @@ import { checkedWrite } from '../lib/saveQueue'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { savesSettled } from '../lib/autosave'
 import { useAuth } from '../lib/auth'
 import type {
   Area, AreaFinishOverride, AreaMaterialOverride, Assembly, AssemblyMaterial, Bid, BidAdders, BidFinish,
@@ -129,6 +130,7 @@ export default function Estimate() {
 
   async function loadAll() {
     setAwardLoading(true)
+    await savesSettled()
     const [bidRes, areaRes, bfRes, asmRes, bomRes, matRes, finRes, setRes, ovrRes, revRes, coRes] = await Promise.all([
       supabase!.from('bids').select('*').eq('id', id!).single(),
       supabase!.from('areas').select('*').eq('bid_id', id!).order('sort_order').order('created_at'),
@@ -2239,26 +2241,30 @@ function ShopRateOverride({ rate, defaultRate, disabled, hidden, onSave }: {
 }) {
   const [draft, setDraft] = useState(rate == null ? '' : String(rate))
   const value = draft === '' ? null : Number(draft)
+  const problem = value !== null && !(value > 0 && value < 1_000_000) ? 'Enter a rate above zero, or leave this blank.' : null
+  function save() {
+    if (rate !== undefined && !disabled && !problem && value !== rate) onSave(value)
+  }
   return (
     <div id="estimate-shop-rate" hidden={hidden} className="estimate-shop-rate-panel">
       <form className="flex flex-wrap items-end gap-3" onSubmit={event => {
         event.preventDefault()
-        if (rate !== undefined && !disabled && value !== rate) onSave(value)
+        save()
       }}>
         <label className="text-sm">
           Shop labor charge ($/hr)
           <input type="number" min="0.01" max="999999.99" step="0.01" className="input mt-1 block w-40"
             value={draft} placeholder={defaultRate.toFixed(2)} disabled={disabled || rate === undefined}
-            aria-describedby="shop-rate-help" onChange={event => setDraft(event.target.value)} />
+            aria-describedby="shop-rate-help" aria-invalid={!!problem} onChange={event => setDraft(event.target.value)} onBlur={save} />
         </label>
-        <button type="submit" className="index-primary" disabled={disabled || rate === undefined || value === rate}>Save rate</button>
         {rate != null && (
           <button type="button" className="index-secondary" disabled={disabled} onClick={() => { setDraft(''); onSave(null) }}>Use company rate</button>
         )}
+        {problem && <p role="alert" className="detail-field-error basis-full text-sm">{problem}</p>}
         <p id="shop-rate-help" className="basis-full text-sm">
           {rate === undefined
             ? 'Saving this rate will be available after the database update.'
-            : 'Company default: ' + fmtMoney(defaultRate) + '/hr. Leave blank to use it.'}
+            : 'Company default: ' + fmtMoney(defaultRate) + '/hr. Leave blank to use it. The rate saves when you leave the box.'}
         </p>
       </form>
     </div>

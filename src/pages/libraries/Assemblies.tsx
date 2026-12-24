@@ -9,7 +9,11 @@ import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+import { savesSettled } from '../../lib/autosave'
 import { useAuth } from '../../lib/auth'
+import { checkedWrite } from '../../lib/saveQueue'
+import { useAutosave } from '../../lib/useAutosave'
+import { checkAssembly } from './AssemblyDetail'
 import type { Assembly } from '../../lib/types'
 import { GroupTitle } from '../../components/LibraryBits'
 
@@ -44,6 +48,7 @@ export default function Assemblies() {
   const [savedNumber, setSavedNumber] = useState<string | null>(null)
 
   async function load() {
+    await savesSettled()
     const [library, categories, numbering, prefixSupport, removeSupport] = await Promise.all([
       supabase!.from('assemblies').select('*').eq('active', true).order('sort_order').order('name'),
       supabase!.from('assembly_categories').select('name').order('name'),
@@ -385,68 +390,44 @@ type AssemblyMinutes = Pick<Assembly, 'build_minutes' | 'install_minutes'>
 
 function AssemblyMinutesEditor({ assembly, onSaved }: {
   assembly: Assembly
-  onSaved: (minutes: AssemblyMinutes) => void
+  onSaved: (minutes: Partial<AssemblyMinutes>) => void
 }) {
-  const [draft, setDraft] = useState<{ build: string; install: string } | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [saved, setSaved] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const values = draft ?? { build: String(assembly.build_minutes), install: String(assembly.install_minutes) }
-  const build = Number(values.build)
-  const install = Number(values.install)
-  const valid = values.build !== '' && values.install !== '' &&
-    Number.isFinite(build) && Number.isFinite(install) && build >= 0 && install >= 0
-  const changes: Partial<AssemblyMinutes> = {}
-  if (build !== Number(assembly.build_minutes)) changes.build_minutes = build
-  if (install !== Number(assembly.install_minutes)) changes.install_minutes = install
-  const dirty = Object.keys(changes).length > 0
-
-  function change(field: 'build' | 'install', value: string) {
-    setDraft({ ...values, [field]: value })
-    setSaved(false)
-    setError(null)
-  }
-
-  async function save(event: FormEvent) {
-    event.preventDefault()
-    if (!dirty || !valid || busy) return
-    setBusy(true)
-    setError(null)
-    try {
-      const result = await supabase!.from('assemblies').update(changes).eq('id', assembly.id)
-        .select('build_minutes, install_minutes').single()
-      if (result.error) throw new Error(result.error.message)
-      onSaved(result.data)
-      setDraft(null)
-      setSaved(true)
-    } catch (error) {
-      setError(error instanceof Error ? error.message : 'Try saving again.')
-    } finally {
-      setBusy(false)
-    }
-  }
+  const { saver, invalid } = useAutosave(`assembly:${assembly.id}`, {
+    label: `Minutes for ${assembly.name}`,
+    delay: null,
+    check: checkAssembly,
+    write: async fields => {
+      await checkedWrite(supabase!.from('assemblies').update(fields).eq('id', assembly.id).select('id').single())
+      onSaved(fields)
+    },
+    onDiscard: () => setTyped({}),
+  })
+  // What is in the boxes, kept as typed so "1." can become "1.5".
+  const [typed, setTyped] = useState<Record<string, string>>(() =>
+    Object.fromEntries(Object.entries(saver.drafts()).map(([field, value]) => [field, String(value ?? '')])))
+  const box = (field: keyof AssemblyMinutes, label: string, name: string) => (
+    <label className="block text-xs text-slate-500">
+      {label}
+      <input type="number" min="0" step="any" className="input mt-1 w-20 tabular-nums"
+        aria-label={`${name} for ${assembly.name}`} aria-invalid={!!invalid[field]}
+        value={typed[field] ?? String(Number(assembly[field]))}
+        onChange={event => {
+          const { value } = event.target
+          setTyped(current => ({ ...current, [field]: value }))
+          saver.edit({ [field]: value === '' ? null : Number(value) })
+        }}
+        onBlur={() => saver.leave()}
+        onKeyDown={event => { if (event.key === 'Enter') void saver.flush() }} />
+    </label>
+  )
+  const problem = invalid.build_minutes ?? invalid.install_minutes
 
   return (
-    <form className="relative z-10 flex flex-wrap items-end gap-x-2 gap-y-1" onSubmit={save}>
-      <label className="block text-xs text-slate-500">
-        Build min
-        <input type="number" min="0" step="any" required className="input mt-1 w-20 tabular-nums"
-          aria-label={`Build minutes for ${assembly.name}`} value={values.build}
-          disabled={busy} onChange={event => change('build', event.target.value)} />
-      </label>
-      <label className="block text-xs text-slate-500">
-        Install min
-        <input type="number" min="0" step="any" required className="input mt-1 w-20 tabular-nums"
-          aria-label={`Install minutes for ${assembly.name}`} value={values.install}
-          disabled={busy} onChange={event => change('install', event.target.value)} />
-      </label>
-      <button type="submit" className="index-secondary whitespace-nowrap" disabled={!dirty || !valid || busy}
-        aria-label={`Save minutes for ${assembly.name}`}>
-        {busy ? 'Saving…' : saved ? 'Saved' : 'Save'}
-      </button>
-      {saved && <span role="status" className="sr-only">Minutes saved for {assembly.name}.</span>}
-      {error && <p role="alert" className="basis-full text-xs text-red-700">Could not save minutes. {error}</p>}
-    </form>
+    <div className="relative z-10 flex flex-wrap items-end gap-x-2 gap-y-1">
+      {box('build_minutes', 'Build min', 'Build minutes')}
+      {box('install_minutes', 'Install min', 'Install minutes')}
+      {problem && <p role="alert" className="detail-field-error basis-full">{problem}</p>}
+    </div>
   )
 }
 

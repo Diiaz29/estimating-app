@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { checkedWrite } from '../lib/saveQueue'
+import { useAutosave } from '../lib/useAutosave'
 import type { Bid } from '../lib/types'
 import PlansSection from '../components/PlansSection'
 
@@ -11,10 +13,16 @@ export default function Plans() {
   const { id } = useParams<{ id: string }>()
   const { canEdit } = useAuth()
   const [bid, setBid] = useState<Bid | null>(null)
-  const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
+  const { saver, invalid } = useAutosave(`bid-drawings:${id}`, {
+    label: 'Drawings date',
+    delay: 800,
+    check: (_field, value) => value && !/^20/.test(String(value)) ? 'Check the year.' : null,
+    write: fields => checkedWrite(supabase!.from('bids').update(fields).eq('id', id!).select('id').single()),
+    onDiscard: load,
+  })
+  function load() {
     supabase!
       .from('bids')
       .select('*')
@@ -22,19 +30,16 @@ export default function Plans() {
       .single()
       .then(({ data, error }) => {
         if (error) setError(error.message)
-        else setBid(data as Bid)
+        else setBid({ ...data as Bid, ...saver.drafts() })
       })
-  }, [id])
+  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(load, [id])
 
-  async function saveDrawingsDate(value: string) {
+  function saveDrawingsDate(value: string) {
     const drawings_date = value || null
     setBid((b) => (b ? { ...b, drawings_date } : b))
-    const { error } = await supabase!.from('bids').update({ drawings_date }).eq('id', id!)
-    if (error) setError(error.message)
-    else {
-      setSaved(true)
-      setTimeout(() => setSaved(false), 2000)
-    }
+    saver.edit({ drawings_date })
   }
 
   if (error)
@@ -58,12 +63,13 @@ export default function Plans() {
           <input
             type="date"
             value={bid.drawings_date ?? ''}
-            onChange={(e) => void saveDrawingsDate(e.target.value)}
+            onChange={(e) => saveDrawingsDate(e.target.value)}
+            onBlur={() => saver.leave()}
             disabled={!canEdit}
             className="input"
           />
-          {saved && <span className="text-xs font-medium text-emerald-600">Saved ✓</span>}
         </span>
+        {invalid.drawings_date && <small className="detail-field-error" role="alert">{invalid.drawings_date}</small>}
         <span className="mt-1 block text-xs text-slate-500">
           Cited on the proposal so everyone knows which drawing set was priced.
         </span>
