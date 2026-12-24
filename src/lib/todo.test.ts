@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ReviewQueueItem, ReviewStage } from './bidReview'
 import type { CalendarEvent } from './calendar'
-import { buildAgenda, buildTodos, whenLabel, type TodoInput } from './todo'
+import { buildAgenda, buildTodos, jobsWithoutUpcomingDates, whenLabel, type ScheduledDate, type TodoInput } from './todo'
 import type { Bid } from './types'
 
 const today = new Date(2026, 11, 23)
@@ -68,6 +68,22 @@ describe('today list', () => {
     expect(whenLabel(new Date(2026, 11, 22), today)).toBe('1 day late')
     expect(whenLabel(new Date(2026, 11, 23, 9), today)).toBe('Today')
     expect(whenLabel(new Date(2027, 0, 5), today)).toBe('Jan 5')
+  })
+})
+
+describe('jobs with nothing ahead on the calendar', () => {
+  const job = (id: string, fields: Partial<Bid> = {}) => bid(id, { status: 'won', completed_at: null, ...fields })
+  const date = (bid_id: string, kind: ScheduledDate['kind'], event_date: string, end_date = event_date): ScheduledDate => ({ id: `${bid_id}-${kind}`, bid_id, kind, event_date, end_date })
+  const found = (jobs: Bid[], dates: ScheduledDate[]) => jobsWithoutUpcomingDates(jobs, dates, today).map(u => [u.job.id, u.last?.id ?? null])
+  it('counts today and an install still under way as upcoming', () => {
+    expect(found([job('today'), job('running'), job('ended')], [date('today', 'build', '2026-12-23'), date('running', 'install', '2026-12-21', '2026-12-24'), date('ended', 'install', '2026-12-21', '2026-12-22')])).toEqual([['ended', 'ended-install']])
+  })
+  it('lists passed dates first, oldest at the top, then jobs never dated', () => {
+    expect(found([job('b none'), job('a none'), job('recent'), job('old')], [date('recent', 'install', '2026-12-20'), date('old', 'build', '2026-11-02'), date('old', 'install', '2026-11-02')]))
+      .toEqual([['old', 'old-install'], ['recent', 'recent-install'], ['a none', null], ['b none', null]])
+  })
+  it('ignores custom events, finished jobs and bids', () => {
+    expect(found([job('meeting'), job('done', { completed_at: at(1) }), bid('bidding')], [date('meeting', 'custom', '2026-12-30')])).toEqual([['meeting', null]])
   })
 })
 
