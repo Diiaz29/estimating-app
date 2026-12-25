@@ -1,5 +1,6 @@
 // The pricing engine — plan §5, implemented as pure functions.
 // Everything reads from the libraries and Settings; nothing is hardcoded here.
+import { cents } from './awardedContract'
 import type {
   AreaFinishOverride,
   Area,
@@ -455,8 +456,9 @@ export function priceBid(
   // manual discount (negative) or add (positive) — pure price move, no cost behind it
   const adjustment = Number(bid.price_adjustment ?? 0)
   // the hidden adjustment joins the contract silently — never shown as a line
-  const contractAmount = cabinetTotal + addersTotal + adjustment + Number(bid.hidden_adjustment ?? 0)
-  const tax = bid.tax_exempt ? 0 : contractAmount * (s.tax_rate ?? 0)
+  // Whole cents, so the contract, tax and total on a proposal add up exactly.
+  const contractAmount = cents(cabinetTotal + addersTotal + adjustment + Number(bid.hidden_adjustment ?? 0))
+  const tax = bid.tax_exempt ? 0 : cents(contractAmount * (s.tax_rate ?? 0))
 
   // Cost/margin side: materials at cost + labor at cost rate + subs at quote
   // + install at cost basis + direct expenses.
@@ -494,7 +496,7 @@ export function priceBid(
       if (!area.is_alternate) continue
       const flipped = areas.map((a) => (a.id === area.id ? { ...a, is_alternate: false } : a))
       const withOption = priceBid(bid, flipped, linesByArea, ctx, false)
-      const delta = withOption.contractAmount - contractAmount
+      const delta = cents(withOption.contractAmount - contractAmount)
       alternateAllIn.set(area.id, delta)
       alternatesAllInTotal += delta
     }

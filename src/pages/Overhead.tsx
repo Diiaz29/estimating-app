@@ -7,6 +7,7 @@ import { useAuth } from '../lib/auth'
 import type { OverheadItem, Setting } from '../lib/types'
 import { fmtMoney } from '../lib/format'
 import ConfirmDialog from '../components/ConfirmDialog'
+import ActionError from '../components/ActionError'
 import { annualCostAllocation, costRateBreakdown } from '../lib/costAllocation'
 
 export default function Overhead({ embedded = false, onRateApplied }: {
@@ -18,6 +19,7 @@ export default function Overhead({ embedded = false, onRateApplied }: {
   const [settings, setSettings] = useState<Record<string, number>>({})
   const [error, setError] = useState<string | null>(null)
   const [removing, setRemoving] = useState<OverheadItem | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
   const [applied, setApplied] = useState(false)
   const [busy, setBusy] = useState(false)
 
@@ -79,8 +81,10 @@ export default function Overhead({ embedded = false, onRateApplied }: {
 
   async function removeItem(item: OverheadItem) {
     setRemoving(null)
-    setItems((prev) => prev!.filter((i) => i.id !== item.id))
-    await supabase!.from('overhead_items').delete().eq('id', item.id)
+    setProblem(null)
+    const { error } = await supabase!.from('overhead_items').delete().eq('id', item.id).select('id').single()
+    if (error) setProblem(error.message)
+    else setItems((prev) => prev!.filter((i) => i.id !== item.id))
   }
 
   async function patchSetting(key: string, value: number) {
@@ -119,6 +123,8 @@ export default function Overhead({ embedded = false, onRateApplied }: {
         </p>
         <p className="mt-1 text-sm text-slate-500">To set hourly rates manually, open Settings → Labor. The calculator below offers rates based on your annual expenses.</p>
       </div>
+
+      {problem && <ActionError title="This cost was not deleted." detail={problem} onDismiss={() => setProblem(null)} />}
 
       {/* Step 1: cost list */}
       <section>

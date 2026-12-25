@@ -1496,7 +1496,10 @@ export default function Receipts() {
           onChanged={() => void load()}
           onRenamed={(from, to) => {
             // keep filed receipts pointing at the renamed bucket
-            void supabase!.from('receipts').update({ overhead_category: to }).eq('overhead_category', from).then(() => void load())
+            void supabase!.from('receipts').update({ overhead_category: to }).eq('overhead_category', from).then(({ error }) => {
+              if (error) setError(`The category is renamed, but its receipts still say "${from}". Rename it back and try again. (${error.message})`)
+              void load()
+            })
           }}
         />
       )}

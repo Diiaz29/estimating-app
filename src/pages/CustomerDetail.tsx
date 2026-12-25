@@ -12,6 +12,7 @@ import type { Bid, Contact, Customer, CustomerType } from '../lib/types'
 import StatusBadge from '../components/StatusBadge'
 import ViewOnlyBanner from '../components/ViewOnlyBanner'
 import ConfirmDialog from '../components/ConfirmDialog'
+import ActionError from '../components/ActionError'
 import CustomerDocs from '../components/CustomerDocs'
 import { fmtDueDate, formatPhone } from '../lib/format'
 
@@ -24,6 +25,7 @@ export default function CustomerDetail() {
   const [bids, setBids] = useState<Bid[]>([])
   const [error, setError] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
 
   const { saver, invalid } = useAutosave(`customer:${id}`, {
     label: 'Contractor details',
@@ -65,14 +67,20 @@ export default function CustomerDetail() {
   }
 
   async function remove() {
-    await saver.flush()
-    await supabase!.from('customers').delete().eq('id', customer!.id)
-    navigate('/contractors')
+    setConfirmDelete(false)
+    try {
+      await saver.flush()
+      await checkedWrite(supabase!.from('customers').delete().eq('id', customer!.id).select('id').single())
+      navigate('/contractors')
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : String(e))
+    }
   }
 
   return (
     <div className="zaid-page zaid-customerdetail space-y-5" onBlur={() => saver.leave()}>
       {!canEdit && <ViewOnlyBanner />}
+      {problem && <ActionError title="This contractor was not deleted." detail={problem} onDismiss={() => setProblem(null)} />}
       <div className="flex items-center gap-3">
         <Link to="/contractors" className="text-sm text-slate-500 hover:text-slate-900">
           <UiIcon name="left" /> Contractors
@@ -175,7 +183,7 @@ export default function CustomerDetail() {
       {confirmDelete && (
         <ConfirmDialog
           title="Delete contractor"
-          message={`Delete ${customer.company}? Their people go too. This can't be undone.`}
+          message={`Delete ${customer.company}? Their people go too.${bids.length ? ` ${bids.length === 1 ? 'One bid or job lists' : `${bids.length} bids and jobs list`} this contractor and will no longer show them.` : ''} This can't be undone.`}
           onConfirm={() => void remove()}
           onCancel={() => setConfirmDelete(false)}
         />
@@ -193,6 +201,8 @@ function ContactsSection({
   contacts: Contact[]
   onChange: () => void
 }) {
+  // Office can add and edit people; the database lets only admins and estimators remove them.
+  const { canManageBids, canEdit: canRemove } = useAuth()
   const [adding, setAdding] = useState(false)
   const [addError, setAddError] = useState<string | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -218,10 +228,16 @@ function ContactsSection({
   }
 
   const [removing, setRemoving] = useState<Contact | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
 
   async function removeContact(c: Contact) {
-    await supabase!.from('contacts').delete().eq('id', c.id)
     setRemoving(null)
+    setProblem(null)
+    try {
+      await checkedWrite(supabase!.from('contacts').delete().eq('id', c.id).select('id').single())
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : String(e))
+    }
     onChange()
   }
 
@@ -229,12 +245,12 @@ function ContactsSection({
     <section>
       <div className="mb-2 flex items-center">
         <h2 className="font-mono text-[11px] uppercase tracking-widest text-slate-500">People</h2>
-        <button
+        {canManageBids && <button
           onClick={() => setAdding((v) => !v)}
           className="ml-auto rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100"
         >
           {adding ? 'Cancel' : '+ Add person'}
-        </button>
+        </button>}
       </div>
 
       {adding && (
@@ -250,6 +266,7 @@ function ContactsSection({
         </form>
       )}
 
+      {problem && <ActionError title="This person was not removed." detail={problem} onDismiss={() => setProblem(null)} />}
       {contacts.length === 0 && !adding ? (
         <p className="rounded-lg border-2 border-dashed border-slate-300 bg-white p-4 text-sm text-slate-500">
           No people saved for this company yet.
@@ -274,12 +291,12 @@ function ContactsSection({
                   {c.role && <span className="rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-slate-500">{c.role}</span>}
                   <span className="text-xs text-slate-500">{[c.phone, c.email].filter(Boolean).join(' · ')}</span>
                   <span className="ml-auto flex items-center gap-3">
-                    <button onClick={() => setEditingId(c.id)} className="text-xs text-slate-400 hover:text-slate-900">
+                    {canManageBids && <button onClick={() => setEditingId(c.id)} className="text-xs text-slate-400 hover:text-slate-900">
                       edit
-                    </button>
-                    <button onClick={() => setRemoving(c)} className="text-xs text-slate-400 hover:text-red-600">
+                    </button>}
+                    {canRemove && <button onClick={() => setRemoving(c)} className="text-xs text-slate-400 hover:text-red-600">
                       remove
-                    </button>
+                    </button>}
                   </span>
                 </div>
               ),

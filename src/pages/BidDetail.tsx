@@ -235,7 +235,7 @@ export default function BidDetail() {
     setDuplicating(true)
     try {
       await details.flush()
-      const newId = await duplicateBid(bid!)
+      const newId = await duplicateBid(bid!, isAdmin)
       navigate(`/bids/${newId}`)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -464,7 +464,7 @@ export default function BidDetail() {
       {confirmDuplicate && (
         <ConfirmDialog
           title="Duplicate bid"
-          message={`Copy "${bid.name}" into a new bid? You get the same rooms, line items, finishes, and hardware picks under a new job number, starting at Received. Revisions, plans, receipts, time, and change orders stay with the original.`}
+          message={`Copy "${bid.name}" into a new bid? You get the same rooms, line items, finishes, and hardware picks under a new job number, starting at Received. Revisions, plans, receipts, time, and change orders stay with the original.${bid.shop_rate_override != null && !isAdmin ? ' This bid has its own shop rate, which only an admin can set, so the copy is priced at the company rate.' : ''}`}
           confirmLabel="Duplicate"
           onConfirm={() => void duplicate()}
           onCancel={() => setConfirmDuplicate(false)}

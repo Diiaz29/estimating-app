@@ -55,6 +55,9 @@ function hardwareLabel(name: string): string {
   return name
 }
 
+/** A retired item stays listed where it is already picked, so the menu matches the price. */
+const retired = (item: { active: boolean }) => item.active ? '' : ' (retired)'
+
 export default function Estimate() {
   const { id } = useParams<{ id: string }>()
   const location = useLocation()
@@ -141,7 +144,7 @@ export default function Estimate() {
       supabase!.from('assemblies').select('*').order('sort_order'),
       supabase!.from('assembly_materials').select('*'),
       supabase!.from('materials').select('*'),
-      supabase!.from('finishes').select('*').eq('active', true).order('type').order('name'),
+      supabase!.from('finishes').select('*').order('type').order('name'),
       supabase!.from('settings').select('*'),
       supabase!.from('bid_material_overrides').select('*').eq('bid_id', id!),
       readRevisions(table => supabase!.from(table).select('id, bid_id, rev_number, note, contract_amount, tax, true_cost, profit, margin_pct, created_by, created_at').eq('bid_id', id!).not('rev_number', 'is', null).order('rev_number', { ascending: false })),
@@ -577,7 +580,7 @@ export default function Estimate() {
           job_number: bid!.job_number,
           bid_name: bid!.name,
           areas: displayAreas,
-          adders: pricing.adders.map((a) => ({ key: a.key, label: a.label, price: a.price, enabled: a.enabled })),
+          adders: pricing.adders.map((a) => ({ key: a.key, label: a.label, price: cents(a.price), enabled: a.enabled })),
           finishes: bidFinishes.map((bf) => ({ slot: bf.slot, name: bf.finish?.name ?? '?' })),
         },
         bid: bid,
@@ -1040,11 +1043,11 @@ export default function Estimate() {
                   >
                     <option value="">Pick a finish</option>
                     {finishes
-                      .filter((f) => (slot.startsWith('SS') ? f.type === 'Solid surface' : f.type === 'Laminate'))
+                      .filter((f) => f.id === current?.finish_id || (f.active && (slot.startsWith('SS') ? f.type === 'Solid surface' : f.type === 'Laminate')))
                       .map((f) => (
                         <option key={f.id} value={f.id}>
                           {f.name}
-                          {f.brand ? ` · ${f.brand}` : ''} ({fmtCost(f.cost)}/{f.unit})
+                          {f.brand ? ` · ${f.brand}` : ''} ({fmtCost(f.cost)}/{f.unit}){retired(f)}
                         </option>
                       ))}
                   </select>
@@ -1055,7 +1058,7 @@ export default function Estimate() {
               const override = overrides.find((o) => o.from_material_id === std.id)
               const current = override?.to_material_id ?? std.id
               const options = materials
-                .filter((m) => m.active && m.category === 'HARDWARE')
+                .filter((m) => m.id === current || m.id === std.id || (m.active && m.category === 'HARDWARE'))
                 .sort((a, b) => a.name.localeCompare(b.name))
               return (
                 <label key={std.id} className="block" title={`Standard: ${std.name}`}>
@@ -1070,7 +1073,7 @@ export default function Estimate() {
                   >
                     {options.map((m) => (
                       <option key={m.id} value={m.id}>
-                        {m.id === std.id ? `${m.name} (standard)` : m.name} — {fmtCost(m.cost)}
+                        {m.id === std.id ? `${m.name} (standard)` : m.name} — {fmtCost(m.cost)}{retired(m)}
                       </option>
                     ))}
                   </select>
@@ -1682,9 +1685,9 @@ function MaterialSwaps({
               onChange={(e) => onSet(o.from_material_id, e.target.value)}
               className="input mt-0 w-full min-w-0 max-w-full py-1.5 sm:w-auto"
             >
-              {active.map((m) => (
+              {materials.filter((m) => m.active || m.id === o.to_material_id).map((m) => (
                 <option key={m.id} value={m.id}>
-                  {m.name} ({fmtCost(m.cost)})
+                  {m.name} ({fmtCost(m.cost)}){retired(m)}
                 </option>
               ))}
             </select>
@@ -1943,7 +1946,7 @@ function AreaCard({
                 : jobPick ? `${jobPick.name} (job pick)` : '— same as job (unassigned) —'
               const current = areaFinOvr?.get(slot)?.id ?? ''
               const options = allFinishes
-                .filter((fin) => fin.active && (slot.startsWith('SS') ? fin.type === 'Solid surface' : fin.type === 'Laminate'))
+                .filter((fin) => fin.id === current || (fin.active && (slot.startsWith('SS') ? fin.type === 'Solid surface' : fin.type === 'Laminate')))
                 .sort((a, b) => a.name.localeCompare(b.name))
               return (
                 <label key={slot} className="block" title={slot}>
@@ -1959,7 +1962,7 @@ function AreaCard({
                     <option value="">{inheritedOption}</option>
                     {options.map((fin) => (
                       <option key={fin.id} value={fin.id}>
-                        {fin.name}{fin.color_code ? ` ${fin.color_code}` : ''} — {fmtCost(fin.cost)}
+                        {fin.name}{fin.color_code ? ` ${fin.color_code}` : ''} — {fmtCost(fin.cost)}{retired(fin)}
                       </option>
                     ))}
                   </select>
@@ -1978,7 +1981,7 @@ function AreaCard({
               const jobDefault = ctx.materialOverrides.get(std.id) ?? std.id
               const current = areaOvr?.get(std.id) ?? jobDefault
               const options = allMaterials
-                .filter((m) => m.active && (m.category === 'HARDWARE' || m.category === 'EQUIPMENT'))
+                .filter((m) => m.id === current || m.id === jobDefault || (m.active && (m.category === 'HARDWARE' || m.category === 'EQUIPMENT')))
                 .sort((a, b) => a.name.localeCompare(b.name))
               return (
                 <label key={std.id} className="block" title={`Standard: ${std.name}`}>
@@ -1993,7 +1996,7 @@ function AreaCard({
                   >
                     {options.map((m) => (
                       <option key={m.id} value={m.id}>
-                        {m.id === jobDefault ? `${m.name} (job default)` : m.name} — {fmtCost(m.cost)}
+                        {m.id === jobDefault ? `${m.name} (job default)` : m.name} — {fmtCost(m.cost)}{retired(m)}
                       </option>
                     ))}
                   </select>
