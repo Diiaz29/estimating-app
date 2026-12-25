@@ -2,17 +2,15 @@ import Loading from '../../components/Loading'
 import SaveFeedback from '../../components/SaveFeedback'
 import { useSaveQueue } from '../../lib/useSaveQueue'
 import { checkedWrite } from '../../lib/saveQueue'
-import LibraryCategories from '../../components/LibraryCategories'
-import { useEffect, useMemo, useState } from 'react'
+import PriceList from '../../components/PriceList'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
 import type { Finish } from '../../lib/types'
-import { fmtCost } from '../../lib/format'
-import { GroupTitle, StaleBadge, confirmPrice } from '../../components/LibraryBits'
+import { confirmPrice } from '../../components/LibraryBits'
 import ConfirmDialog from '../../components/ConfirmDialog'
 import Modal from '../../components/Modal'
-import { CostCell } from './Materials'
 
 const FINISH_UNITS = ['SQ/FT', 'SHEET']
 const SLOT_OPTIONS = ['', 'CABINET_LAM', 'PLAM 1', 'PLAM 2', 'PLAM 3', 'PLAM 4', 'SS 1', 'SS 2', 'SS 3', 'SS 4']
@@ -20,7 +18,6 @@ const SLOT_OPTIONS = ['', 'CABINET_LAM', 'PLAM 1', 'PLAM 2', 'PLAM 3', 'PLAM 4',
 export default function Finishes() {
   const { canEdit } = useAuth()
   const saves = useSaveQueue()
-  const [categoryFilter, setCategoryFilter] = useState<string | null>(null)
   const [finishes, setFinishes] = useState<Finish[] | null>(null)
   const [staleDays, setStaleDays] = useState(90)
   const [error, setError] = useState<string | null>(null)
@@ -42,17 +39,11 @@ export default function Finishes() {
     void load()
   }, [])
 
-  const grouped = useMemo(() => {
-    const map = new Map<string, Finish[]>()
-    for (const f of finishes ?? []) {
-      if (!map.has(f.type)) map.set(f.type, [])
-      map.get(f.type)!.push(f)
-    }
-    return [...map.entries()]
-  }, [finishes])
-
-  const selectedCategory = grouped.some(([category]) => category === categoryFilter) ? categoryFilter : null
-  const visibleGroups = grouped.filter(([category]) => selectedCategory === null || category === selectedCategory)
+  function stillGood(f: Finish) {
+    const cost_updated_at = new Date().toISOString()
+    setFinishes(previous => previous!.map(row => row.id === f.id ? { ...row, cost_updated_at } : row))
+    saves.queue.enqueue(`Price check for ${f.name}`, async () => { const problem = await confirmPrice('finishes', f.id); if (problem) throw new Error(problem) })
+  }
 
   async function patch(f: Finish, fields: Partial<Finish>) {
     const changes = fields.cost !== undefined ? { ...fields, cost_updated_at: new Date().toISOString() } : fields
@@ -68,98 +59,14 @@ export default function Finishes() {
   if (!finishes) return <Loading />
 
   return (
-    <div className="zaid-page zaid-finishes">
-      <SaveFeedback state={saves} retry={saves.queue.retry} explanation="" />
+    <div>
+      {saves.error && <SaveFeedback state={saves} retry={saves.queue.retry} />}
       {error && <p role="alert" className="save-feedback save-failed">{error}<button onClick={() => setError(null)}>Dismiss</button></p>}
-      <div className="flex items-center">
-        <p className="text-sm text-slate-500">
-          Laminates and solid surfaces. Each job assigns these to its finish slots (PLAM 1–4, SS 1–4) —
-          add your real colors here as you use them.
-          {canEdit && ' Click a price to change just the number, or "edit" for everything else.'}
-        </p>
-        {canEdit && (
-          <button
-            onClick={() => setFormTarget('new')}
-            className="ml-auto shrink-0 rounded-md bg-slate-900 px-3 py-1.5 text-sm font-semibold text-white hover:bg-slate-700"
-          >
-            + Add finish
-          </button>
-        )}
-      </div>
-
-      <div className="library-workspace">
-        <LibraryCategories
-          categories={grouped.map(([name, items]) => ({ name, count: items.length }))}
-          selected={selectedCategory}
-          onSelect={setCategoryFilter}
-        />
-        <div className="library-records">
-      {visibleGroups.map(([type, items]) => (
-        <section key={type} id={`library-${type}`}>
-          <GroupTitle>{type}</GroupTitle>
-          <div className="overflow-x-auto rounded-lg border-2 border-slate-800 bg-white">
-            <table className="responsive-record-table w-full text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 text-left font-mono text-[10px] uppercase tracking-wider text-slate-400">
-                  <th className="px-4 py-2 font-medium">Finish</th>
-                  <th className="px-2 py-2 font-medium">Brand</th>
-                  <th className="px-2 py-2 font-medium">Color / code</th>
-                  <th className="px-2 py-2 font-medium">Unit</th>
-                  <th className="px-2 py-2 font-medium text-right">Cost</th>
-                  <th className="px-2 py-2 font-medium">Default slot</th>
-                  <th className="px-4 py-2"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((f) => (
-                  <tr key={f.id} className="border-t border-slate-100 first:border-t-0">
-                    <td data-label="Finish" className="px-4 py-2">{f.name}</td>
-                    <td data-label="Brand" className="px-2 py-2 text-xs text-slate-500">{f.brand ?? '—'}</td>
-                    <td data-label="Color / code" className="code-text px-2 py-2 text-xs text-slate-500">{f.color_code ?? '—'}</td>
-                    <td data-label="Unit" className="px-2 py-2 text-xs text-slate-500 whitespace-nowrap">{f.unit}</td>
-                    <td data-label="Cost" className="px-2 py-2 text-right tabular-nums">
-                      {canEdit ? <CostCell label={`Cost for ${f.name}`} value={f.cost} onSave={(v) => void patch(f, { cost: v })} /> : fmtCost(f.cost)}
-                    </td>
-                    <td data-label="Default slot" className="px-2 py-2">
-                      {f.default_slot && (
-                        <span className="rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-slate-500">
-                          {f.default_slot}
-                        </span>
-                      )}
-                    </td>
-                    <td data-label="Actions" className="px-4 py-2 text-right whitespace-nowrap">
-                      <div className="library-row-actions"><span className="library-price-status">
-                      <StaleBadge
-                        costUpdatedAt={f.cost_updated_at}
-                        thresholdDays={staleDays}
-                        onConfirm={canEdit && !saves.pending ? () => void confirmPrice('finishes', f.id).then((e) => { if (e) setError(e); void load() }) : undefined}
-                      />
-                      </span><span className="library-record-actions">
-                      {canEdit && <button onClick={() => setFormTarget(f)} className="ml-3 text-xs text-slate-400 hover:text-slate-900">edit</button>}
-                      {canEdit && (
-                        <>
-                          <button
-                            onClick={() => setDupTarget(f)}
-                            title="Start a new entry prefilled from this one"
-                            className="ml-2 text-xs text-slate-400 hover:text-slate-900"
-                          >
-                            copy
-                          </button>
-                          <button onClick={() => setRemoving(f)} className="ml-2 text-xs text-slate-300 hover:text-red-600">
-                            remove
-                          </button>
-                        </>
-                      )}
-                      </span></div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      ))}
-      </div></div>
+      <PriceList kind="Finishes" items={finishes} staleDays={staleDays} canEdit={canEdit} addLabel="Add finish" saveNote={saves.pending ? 'Saving…' : saves.saved ? 'Saved' : ''} placeholder="Name, brand or color code"
+        onAdd={() => setFormTarget('new')} onEdit={setFormTarget} onCost={(f, cost) => void patch(f, { cost })} onStillGood={stillGood}
+        groupOf={f => f.type} searchText={f => `${f.brand ?? ''} ${f.color_code ?? ''} ${f.default_slot ?? ''}`}
+        detail={f => (f.brand || f.color_code) && <>{f.brand}{f.brand && f.color_code && ' · '}{f.color_code && <span className="code-text">{f.color_code}</span>}</>}
+        extra={{ label: 'Usual slot', of: f => f.default_slot || '—' }} />
 
       {dupTarget && (
         <FinishForm
@@ -175,6 +82,8 @@ export default function Finishes() {
       {formTarget && canEdit && (
         <FinishForm
           finish={formTarget === 'new' ? null : formTarget}
+          onCopy={formTarget === 'new' ? undefined : () => { setDupTarget(formTarget); setFormTarget(null) }}
+          onRemove={formTarget === 'new' ? undefined : () => { setRemoving(formTarget); setFormTarget(null) }}
           onClose={() => setFormTarget(null)}
           onSaved={() => {
             setFormTarget(null)
@@ -199,10 +108,12 @@ export default function Finishes() {
 }
 
 function FinishForm({
-  finish, duplicate = false, onClose, onSaved,
+  finish, duplicate = false, onCopy, onRemove, onClose, onSaved,
 }: {
   finish: Finish | null
   duplicate?: boolean
+  onCopy?: () => void
+  onRemove?: () => void
   onClose: () => void
   onSaved: () => void
 }) {
@@ -238,7 +149,7 @@ function FinishForm({
   }
 
   return (
-    <Modal title={duplicate ? 'Duplicate finish' : finish ? 'Edit finish' : 'Add finish'} onClose={onClose}>
+    <Modal title={duplicate ? 'Copy finish' : finish ? 'Edit finish' : 'Add finish'} onClose={onClose}>
         <form onSubmit={handleSubmit} className="space-y-4 p-5">
           <div className="grid grid-cols-2 gap-3">
             <label className="block">
@@ -273,7 +184,7 @@ function FinishForm({
               <input type="number" step="any" min="0" value={cost} onChange={(e) => setCost(e.target.value)} className="input" />
             </label>
             <label className="block col-span-2">
-              <span className="font-mono text-[11px] uppercase tracking-widest text-slate-500">Default slot (optional)</span>
+              <span className="font-mono text-[11px] uppercase tracking-widest text-slate-500">Usual slot (optional)</span>
               <select value={slot} onChange={(e) => setSlot(e.target.value)} className="input">
                 {SLOT_OPTIONS.map((s) => (
                   <option key={s} value={s}>
@@ -284,11 +195,11 @@ function FinishForm({
             </label>
           </div>
           {error && <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={onClose} className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100">
-              Cancel
-            </button>
-            <button type="submit" disabled={busy} className="rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-50">
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            {onRemove && <button type="button" onClick={onRemove} className="modal-quiet modal-quiet-danger">Remove</button>}
+            {onCopy && <button type="button" onClick={onCopy} className="modal-quiet mr-auto">Make a copy</button>}
+            <button type="button" onClick={onClose} className="index-secondary">Cancel</button>
+            <button type="submit" disabled={busy} className="index-primary">
               {busy ? 'Saving…' : finish && !duplicate ? 'Save changes' : 'Add'}
             </button>
           </div>

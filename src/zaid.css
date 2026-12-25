@@ -135,8 +135,6 @@
   .zaid-app .zaid-bid-nav > div { top: 156px; gap: 4px; }
   .zaid-app .zaid-bid-nav a { padding: 11px 14px; }
   .zaid-app .zaid-bid-nav a[aria-current='page'] { background: var(--z-soft); color: var(--z-ink); font-weight: 600; }
-  .zaid-app .zaid-library-nav { flex-wrap: wrap; padding-bottom: 12px; gap: 10px; }
-  .zaid-app .zaid-library-nav a { flex: none; border-radius: 5px; }
 
   /* Main surfaces use open indexes; figures stay beside the work they explain. */
   .zaid-app .zaid-page { min-width: 0; }
@@ -154,7 +152,7 @@
   .zaid-app .zaid-dashboard .zaid-pipeline > h2 { font-size: 32px; margin-bottom: 22px; }
   .zaid-app .zaid-bids > .flex:first-child { padding-bottom: 20px; gap: 8px; }
   .zaid-app .zaid-bids > .flex:first-child .rounded-full { border-radius: 5px; min-height: 36px; padding-inline: 14px; }
-  .zaid-app :is(.zaid-estimate, .zaid-biddetail, .zaid-assemblydetail) > .flex:first-child { margin-bottom: 28px; }
+  .zaid-app :is(.zaid-estimate, .zaid-biddetail) > .flex:first-child { margin-bottom: 28px; }
   .zaid-app .zaid-estimate > section { margin-top: 28px; }
   .zaid-app .zaid-estimate section > h2 { padding-top: 16px; padding-bottom: 16px; }
   .zaid-app .zaid-estimate .zaid-estimate-totals { border-top: 1px solid var(--z-control); background: var(--z-paper); }
@@ -200,18 +198,12 @@
   .zaid-app .zaid-job-index .overflow-hidden > div > a:first-child { flex-basis: 70%; }
   .zaid-app .zaid-job-index .overflow-hidden > div > span:nth-child(2) { order: 3; flex-basis: 100%; margin-top: 6px; }
   .zaid-app .zaid-job-index .overflow-hidden > div > span:last-child { order: 2; margin-left: auto; }
-  .zaid-app :is(.zaid-materials, .zaid-finishes, .zaid-assemblies) > .flex:first-child { margin: 24px 0 32px; gap: 24px; }
-  .zaid-app :is(.zaid-materials, .zaid-finishes, .zaid-assemblies) section { margin-top: 30px; }
-  .zaid-app :is(.zaid-materials, .zaid-finishes, .zaid-assemblies) section > h2 { margin-bottom: 14px; }
-  .zaid-app :is(.zaid-materials, .zaid-finishes, .zaid-assemblies, .zaid-reports) :is(.overflow-x-auto, .overflow-hidden).rounded-lg { border-inline: 0; border-radius: 0; }
   .zaid-app .zaid-customers > .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; }
   .zaid-app .zaid-customers > .grid > a { padding: 26px 0; border-width: 0 0 1px; border-radius: 0; }
   .zaid-app .zaid-customers > .grid > a .font-semibold { font-size: 18px; }
   .zaid-app :is(.zaid-timeclock, .zaid-receipts, .zaid-actuals) > form { background: var(--z-paper); border: 0; padding: 26px; }
   .zaid-app :is(.zaid-timeclock, .zaid-receipts, .zaid-team) > div:first-child > p { max-width: 75ch; }
   .zaid-app :is(.zaid-receipts, .zaid-field) > .border-2 { padding: 26px; background: var(--z-paper); }
-  .zaid-app .zaid-reports > .grid { gap: 24px; padding: 12px 0 24px; }
-  .zaid-app .zaid-reports > .grid > div { border: 0; padding: 12px 0; background: transparent; }
   .zaid-app .zaid-schedule > .overflow-x-auto { margin-top: 28px; }
   .zaid-app .zaid-schedule .grid-cols-7 > .min-h-24 { min-height: 124px; padding: 8px; }
   .zaid-app .zaid-schedule .grid-cols-7 > .min-h-24 a { font-size: 11px; padding: 4px 6px; }
@@ -279,11 +271,8 @@
     .zaid-app .zaid-estimate > .flex:first-child > h1 { grid-column: 1 / -1; grid-row: 2; font-size: 27px; }
     .zaid-app .zaid-page > .flex:first-child { flex-wrap: wrap; }
     .zaid-app .zaid-customers > .grid { grid-template-columns: 1fr; }
-    .zaid-app :is(.zaid-materials, .zaid-finishes, .zaid-assemblies) > .flex:first-child { align-items: flex-start; gap: 16px; }
-    .zaid-app :is(.zaid-materials, .zaid-finishes, .zaid-assemblies) > .flex:first-child > button { margin-left: 0; }
     .zaid-app :is(.zaid-timeclock, .zaid-receipts, .zaid-actuals) > form { padding: 20px; }
     .zaid-app :is(.zaid-receipts, .zaid-field) > .border-2 { padding: 20px; }
-    .zaid-app .zaid-reports > .grid { gap: 16px; }
     .zaid-app .zaid-planroom { height: calc(100svh - 154px); }
     .zaid-app .zaid-planroom h1 { font-size: 20px; }
     .zaid-app .fixed.inset-0 { padding: 12px; }

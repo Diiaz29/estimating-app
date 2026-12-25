@@ -19,6 +19,11 @@ export function winningContractors(links: ContractorLink[]) {
   return winners
 }
 
+/** Share of answered bids that were won. Bids still waiting don't count either way. */
+export function winRate(won: number, lost: number): number | null {
+  return won + lost > 0 ? won / (won + lost) : null
+}
+
 // A fallback price is useful for planning, but is never confirmed contract revenue.
 export function jobSummary<T extends { id: string }>(
   jobs: T[], contracts: ReadonlyMap<string, number | null>, valueFor: (job: T) => number | null,

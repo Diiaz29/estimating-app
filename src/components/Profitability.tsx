@@ -8,6 +8,7 @@ import { groupProfit, overHours, reportTotals, type CompletedJob, type Grouping 
 import { parseDay } from '../lib/schedule'
 import { supabase } from '../lib/supabase'
 import type { Bid } from '../lib/types'
+import Loading from './Loading'
 import LoadError from './LoadError'
 import UiIcon from './UiIcon'
 
@@ -49,7 +50,7 @@ function Difference({ estimate, actual, expense = false }: {estimate:number | nu
   if (estimate == null || actual == null) return <>—</>
   const delta = Number(((actual - estimate) * (expense ? 1 : 100)).toFixed(expense ? 2 : 1))
   const good = expense ? delta < 0 : delta > 0
-  return <span className={delta === 0 ? '' : good ? 'plan-positive' : 'plan-negative'}>
+  return <span className={delta === 0 ? '' : good ? 'text-gain' : 'plan-negative'}>
     {delta > 0 && '+'}{expense ? fmtMoney(delta) : delta.toFixed(1) + ' pts'}
   </span>
 }
@@ -95,8 +96,8 @@ function JobDetail({ job }: {job: CompletedJob}) {
       {job.notes.length > 0 && <details className="plan-help"><summary>How this was calculated</summary>
         {job.notes.map(note => <p key={note}>{note}</p>)}</details>}
       <div className="plan-actions">
-        <Link className="index-primary" to={path + '/actuals'}>Open Actuals</Link>
-        <Link className="index-secondary" to={path + '#awarded-contract'}>Review award</Link>
+        <Link className="index-primary" to={path + '/actuals'}>Open Costs</Link>
+        <Link className="index-secondary" to={path + '#awarded-contract'}>Open the contract</Link>
       </div>
     </div>
   </div>
@@ -109,7 +110,8 @@ function JobRow({ job }: {job: CompletedJob}) {
     <button className="profit-job-row" type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
       <span className="profit-project">
         <UiIcon name={expanded ? 'down' : 'right'} />
-        <span><strong>{job.bid.name}</strong><small><span className="code-text">{job.bid.job_number}</span> · {job.contractor} · {dateLabel(job.completedOn)}</small></span>
+        <span><strong>{job.bid.name}</strong><small><span className="code-text">{job.bid.job_number}</span> · {job.contractor} · {dateLabel(job.completedOn)}</small>
+          {!comparable && job.issues.length > 0 && <small className="profit-gap">{job.issues.at(-1)}{job.issues.length > 1 && ` And ${job.issues.length - 1} more.`}</small>}</span>
       </span>
       <span data-label="Job value">{fmtMoney(job.revenue)}</span>
       <span data-label="Costs recorded">{fmtMoney(job.recordedCost)}</span>
@@ -128,7 +130,7 @@ function Jobs({ rows }: { rows: CompletedJob[] }) {
   return <div className="profit-list">
     <div className="profit-job-row plan-headrow" aria-hidden="true">
       <span>Completed job</span><span>Job value</span><span>Costs recorded</span><span>Est. margin</span>
-      <span>Actual margin</span><span>Profit</span><span>Records</span>
+      <span>Actual margin</span><span>Profit</span><span>Record</span>
     </div>
     {rows.map(job => <JobRow key={job.bid.id} job={job} />)}
   </div>
@@ -176,7 +178,7 @@ export default function Profitability() {
   }, [reload])
 
   if (error) return <LoadError subject="job profitability" error={error} retry={() => { setError(''); setReload(n => n + 1) }} />
-  if (!jobs) return <p role="status">Loading completed jobs…</p>
+  if (!jobs) return <Loading label="Loading completed jobs" />
 
   function change(key: keyof typeof filters, value:string) { setFilters(current => ({ ...current, [key]: value })) }
   const { search, contractor, from, to, min, max, status } = filters
@@ -196,7 +198,7 @@ export default function Profitability() {
   const extra = [from, to, min, max].filter(Boolean).length
   return <div className="plan-page profit-page">
     <div className="plan-title">
-      <div><h2>Job profitability</h2><p>Compare saved proposals with labor and expenses on completed jobs.</p></div>
+      <div><h2>Completed jobs</h2><p>What each job was priced to make, and what it made.</p></div>
       <div className="plan-switch" role="group" aria-label="Group results">
         {(Object.keys(views) as (keyof typeof views)[]).map(key => <button key={key} aria-pressed={view === key} onClick={() => setView(key)}>{views[key]}</button>)}
       </div>
@@ -212,7 +214,7 @@ export default function Profitability() {
           <option value="over">Over hours</option><option value="complete">Confirmed</option>
         </select></label>
         <button className="index-secondary" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>
-          Date &amp; value{extra ? ' (' + extra + ')' : ''}<UiIcon name={showFilters ? 'up' : 'down'} />
+          Date and value{extra ? ' (' + extra + ')' : ''}<UiIcon name={showFilters ? 'up' : 'down'} />
         </button>
         {Object.values(filters).some(Boolean) && <button className="plan-link" onClick={() => setFilters(emptyFilters)}>Clear filters</button>}
       </div>

@@ -7,7 +7,6 @@
     letter-spacing:0;
   }
   .zaid-app .estimate-area-nav small,
-  .zaid-app .library-category-nav a > span { font-size:12px; }
 
   .zaid-app .zaid-team { --team-control-height:42px; }
   .zaid-app .zaid-team label.block > span {

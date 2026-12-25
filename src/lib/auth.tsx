@@ -14,6 +14,8 @@ interface AuthState {
   canEdit: boolean
   /** admin, estimator, or PM — may manage schedules, order checks, receipts */
   canSchedule: boolean
+  /** the people who run orders, plus the shop — may say an order arrived */
+  canReceive: boolean
   /** admin, estimator, or office — may set up and edit bids/jobs (not estimates) */
   canManageBids: boolean
   /** office role: receipts + bid setup + team time, no estimates or profit */
@@ -35,6 +37,7 @@ const AuthContext = createContext<AuthState>({
   isAdmin: false,
   canEdit: false,
   canSchedule: false,
+  canReceive: false,
   canManageBids: false,
   isOffice: false,
   seesMoney: false,
@@ -106,6 +109,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isAdmin: role === 'admin',
         canEdit: role === 'admin' || role === 'estimator',
         canSchedule: role === 'admin' || role === 'estimator' || role === 'pm',
+        canReceive: role === 'admin' || role === 'estimator' || role === 'pm' || role === 'shop',
         canManageBids: role === 'admin' || role === 'estimator' || role === 'office',
         isOffice: role === 'office',
         seesMoney: role === 'admin' || role === 'estimator' || role === 'pm',

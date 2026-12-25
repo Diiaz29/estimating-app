@@ -12,6 +12,9 @@
   .app-modal .modal-close { display:grid; place-items:center; width:44px; height:44px; flex:none; border:1px solid var(--z-control); border-radius:5px; }
   .app-modal-description { padding:20px 20px 0; line-height:1.6; }
   .app-modal-actions { display:flex; justify-content:flex-end; gap:12px; padding:20px; }
+  .app-modal .modal-quiet { min-height:42px; padding:0 4px; font-size:14px; font-weight:600; text-decoration:underline; text-decoration-color:var(--z-control); text-underline-offset:3px; }
+  .app-modal .modal-quiet-danger { color:#b32727; }
+  .dark .app-modal .modal-quiet-danger { color:#fca5a5; }
   .app-modal .modal-danger { background:#b91c1c; color:white; padding:10px 16px; min-height:44px; border-radius:5px; }
   .app-modal button:focus-visible, .app-modal input:focus-visible { outline:2px solid var(--z-accent); outline-offset:3px; }
   .zaid-app .save-feedback { margin:12px 0; font-size:13px; line-height:1.6; color:var(--z-muted); }

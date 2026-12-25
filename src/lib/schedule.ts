@@ -37,3 +37,10 @@ export function nextWorkday(date: Date, holidays: Set<string>): Date {
 export function fmtDay(date: Date): string {
   return date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
 }
+
+/** "Tue, Dec 29", with the year only when it isn't this one. */
+export function shortDay(day: string, today: string): string {
+  return parseDay(day).toLocaleDateString(undefined, {
+    weekday: 'short', month: 'short', day: 'numeric', ...(day.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }),
+  })
+}

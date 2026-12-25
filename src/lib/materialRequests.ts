@@ -59,3 +59,10 @@ export async function saveMaterialRequest(userId: string, input: RequestInput | 
   if (result.error) throw new Error(result.error.code === 'PGRST116' ? 'This request changed or is no longer editable. Close this form and refresh the list before trying again.' : result.error.message)
   return result.data as MaterialRequest
 }
+
+/** The shop can't edit orders, so it says one arrived (or takes that back) through this instead. */
+export async function receiveMaterialRequest(row: MaterialRequest, received: boolean) {
+  const result = await supabase!.rpc('receive_material_request', { p_request_id: row.id, p_received: received, p_updated_at: row.updated_at }).single()
+  if (result.error) throw new Error(result.error.message)
+  return result.data as MaterialRequest
+}

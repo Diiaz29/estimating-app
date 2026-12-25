@@ -1,0 +1,46 @@
+@media screen {
+  .library-tabs { margin-bottom:20px; }
+  .price-button { min-height:32px; padding:2px 6px; margin-right:-6px; border-radius:4px; color:var(--z-ink); font-size:15px; font-weight:600; font-variant-numeric:tabular-nums; text-decoration:underline dotted; text-decoration-color:var(--z-control); text-underline-offset:4px; }
+  .price-button:hover { background:var(--z-soft); text-decoration-color:currentColor; }
+  .price-button.is-missing { background:var(--z-attention); color:var(--z-attention-ink); text-decoration:none; }
+  .zaid-app .records td input.price-input { width:100px; text-align:right; }
+  .price-age { display:inline-flex; flex-wrap:wrap; align-items:center; gap:0 14px; }
+  .price-list th:nth-child(4), .price-list td:nth-child(4) { width:230px; }
+  .zaid-app .assembly-minutes { width:84px; text-align:right; }
+  .assembly-list .is-name { min-width:200px; }
+
+  .assembly { display:grid; grid-template-columns:minmax(0, 1fr); gap:20px; }
+  .assembly-back { display:inline-flex; align-items:center; gap:6px; width:fit-content; min-height:32px; color:var(--z-muted); font-size:14px; }
+  .assembly-back:hover { color:var(--z-ink); text-decoration:underline; text-underline-offset:3px; }
+  .assembly-card { display:grid; grid-template-columns:repeat(12, minmax(0, 1fr)); gap:18px 20px; padding:20px; border-radius:8px; background:var(--z-paper); }
+  .assembly-card > * { grid-column:span 3; min-width:0; }
+  .assembly-card > .is-half { grid-column:span 6; }
+  .assembly-card > .is-whole { grid-column:1 / -1; }
+  .assembly-card :is(label, legend, .assembly-fact) { font-size:13px; font-weight:600; }
+  .assembly-card :is(input, textarea, select) { font-weight:400; }
+  .assembly-card input.assembly-name { font-size:18px; font-weight:600; }
+  .assembly-fact strong { display:block; min-height:42px; margin-top:6px; padding-top:9px; font-size:15px; font-weight:500; }
+  .assembly-units { display:flex; margin-top:6px; border:1px solid var(--z-control); border-radius:5px; overflow:hidden; }
+  .assembly-units button { flex:1; min-height:42px; padding:6px 10px; background:var(--z-paper); font-size:14px; font-weight:600; white-space:nowrap; }
+  .assembly-units button:hover:not(:disabled) { background:var(--z-soft); }
+  .assembly-units button[aria-pressed=true] { background:var(--z-accent); color:var(--z-on-accent); }
+  .assembly-units button:focus-visible { outline-offset:-3px; }
+  .assembly-help { max-width:80ch; margin:0; color:var(--z-muted); font-size:14px; line-height:1.5; }
+  .assembly-width { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 20px; padding:12px 16px; border-radius:6px; background:var(--z-attention); color:var(--z-attention-ink); font-size:14px; }
+  .assembly-width p { margin:0; max-width:70ch; }
+  .zaid-app .assembly .records td select { width:100%; min-width:200px; height:40px; padding:0 10px; appearance:auto; border:1px solid var(--z-control); border-radius:4px; background:var(--z-paper); color:var(--z-ink); font-size:14px; }
+  .zaid-app .assembly .records td input { width:88px; text-align:right; }
+  .zaid-app .assembly .records-tools h2 { margin:0 auto 0 0; font-size:18px; font-weight:600; }
+  .assembly-note { margin:0; padding:0 20px 14px; font-size:14px; }
+  .assembly-note.is-error { color:#b32727; }
+  .dark .assembly-note.is-error { color:#fca5a5; }
+  .assembly .records-pen { font-size:20px; }
+  .assembly-total { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 20px; padding:16px 20px; border-top:1px solid var(--z-line); font-size:14px; }
+  .assembly-total strong { font-size:16px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .zaid-app .assembly-remove { width:fit-content; min-height:36px; color:#b32727; font-size:14px; font-weight:600; text-decoration:underline; text-underline-offset:3px; }
+  .zaid-app.dark .assembly-remove { color:#fca5a5; }
+  @media (max-width:800px) {
+    .assembly-card > * { grid-column:span 6; }
+    .assembly-card > .is-half { grid-column:1 / -1; }
+  }
+}

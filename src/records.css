@@ -1,0 +1,92 @@
+/* Lists of things that aren't projects: orders, stock, prices, results. A table
+   where there is room, one compact card per row where there isn't. Screen only. */
+@media screen {
+  .records-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px 24px; margin-bottom:16px; }
+  .records-intro { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 14px; margin:0; color:var(--z-muted); font-size:14px; }
+  .records-intro > strong { color:var(--z-ink); font-size:18px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .records-head > div { display:flex; flex-wrap:wrap; gap:8px; }
+  .records-alert { margin:0 0 16px; color:var(--z-ink); font-size:14px; }
+
+  .records { container-type:inline-size; background:var(--z-paper); border-radius:8px; overflow:hidden; }
+  .zaid-app .records .index-tabs { gap:0 24px; margin:0; padding:0 20px; }
+  .zaid-app .records .index-tabs button { min-height:50px; padding:10px 0; }
+  .records-tools { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:14px 20px; }
+  .zaid-app .records .index-search { flex:1 1 260px; max-width:380px; min-height:42px; border-radius:4px; }
+  .zaid-app .records-tools > select { height:42px; min-width:0; max-width:260px; padding:0 12px; appearance:auto; border:1px solid var(--z-control); border-radius:4px; background:var(--z-paper); color:var(--z-ink); font-size:14px; }
+  .zaid-app .records-tools > button { min-height:42px; }
+  .records-tools > p { margin:0 0 0 auto; color:var(--z-muted); font-size:14px; }
+
+  .zaid-app .records table { width:100%; border-collapse:collapse; background:none; font-size:14px; }
+  .zaid-app .records thead th { padding:10px 8px; background:var(--z-canvas); color:var(--z-muted); font-size:13px; font-weight:600; text-align:left; white-space:nowrap; }
+  .zaid-app .records td { height:56px; padding:8px; border-bottom:1px solid var(--z-line); vertical-align:middle; line-height:1.4; overflow-wrap:break-word; }
+  .zaid-app .records table > tbody:last-child > tr:last-child > td { border-bottom:0; }
+  .zaid-app .records tr > :first-child { padding-left:20px; }
+  .zaid-app .records tr > :last-child { padding-right:20px; }
+  .records thead button { display:inline-flex; align-items:center; gap:4px; padding:0; color:inherit; font-weight:inherit; }
+  .records thead svg { width:13px; height:13px; }
+  .records th[aria-sort=none] svg { opacity:.55; }
+  .records th:not([aria-sort=none])[aria-sort] { color:var(--z-ink); }
+  .records tbody tr:hover > td { background:var(--z-canvas); }
+  .records td small { display:block; color:var(--z-muted); font-size:13px; }
+  .records .is-name { min-width:150px; }
+  .records .is-name > :is(strong, a) { color:var(--z-ink); font-size:15px; font-weight:600; }
+  .records td a:hover, .records td a:focus-visible { text-decoration:underline; text-underline-offset:3px; }
+  .zaid-app .records :is(th, td).is-number { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  @container (min-width:660.1px) { .zaid-app .records :is(th, td).is-number + :not(.is-number, .is-action) { padding-left:24px; } }
+  .records .is-action { width:1%; white-space:nowrap; text-align:right; }
+  .records .is-muted { color:var(--z-muted); }
+  .records-buttons { display:flex; align-items:center; justify-content:flex-end; gap:8px; }
+  .zaid-app .records-pen { display:grid; place-items:center; width:36px; height:36px; border-radius:4px; color:var(--z-muted); }
+  .zaid-app .records-pen:hover { background:var(--z-soft); color:var(--z-ink); }
+  .zaid-app .records-quiet { min-height:36px; padding:0 4px; color:var(--z-ink); font-size:13px; font-weight:600; text-decoration:underline; text-decoration-color:var(--z-control); text-underline-offset:3px; }
+  .zaid-app .records-quiet:hover { text-decoration-color:currentColor; }
+  .zaid-app .records td input:is([type=number], [type=date]) { height:38px; padding:0 10px; border:1px solid var(--z-control); border-radius:4px; background:var(--z-paper); color:var(--z-ink); font-size:14px; }
+  .records-note { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; white-space:pre-line; }
+  /* A title row between groups inside one table. */
+  .zaid-app .records tr.records-group > th { padding:22px 20px 8px; color:var(--z-ink); font-size:15px; font-weight:600; text-align:left; background:none; }
+  .records-group span { margin-left:8px; color:var(--z-muted); font-size:13px; font-weight:400; }
+  .records-more { padding:14px 20px; border-top:1px solid var(--z-line); color:var(--z-muted); font-size:14px; }
+  .records-more summary { width:fit-content; cursor:pointer; color:var(--z-ink); font-weight:600; }
+  .records-more p { max-width:75ch; margin:8px 0 0; }
+
+  .records-empty { display:flex; flex-direction:column; align-items:center; gap:8px; padding:48px 20px; text-align:center; }
+  .zaid-app .records-empty h2 { margin:0; font-size:18px; font-weight:600; }
+  .records-empty p { max-width:56ch; margin:0 0 8px; color:var(--z-muted); font-size:14px; }
+
+  /* A tablet: drop what the row can do without. Its cards bring it back. */
+  @container (min-width:660.1px) and (max-width:800px) { .records .is-extra { display:none; } }
+  @container (max-width:660px) {
+    .zaid-app .records :is(table, tbody) { display:block; }
+    .records thead { display:none; }
+    .zaid-app .records tbody tr { display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:4px 16px; align-items:center; padding:14px 20px; border-bottom:1px solid var(--z-line); }
+    .zaid-app .records tbody:last-child > tr:last-child { border-bottom:0; }
+    .zaid-app .records tbody tr > td:is(td, :first-child, :last-child) { display:block; grid-column:1 / -1; width:auto; min-width:0; height:auto; padding:0; border:0; text-align:left; }
+    .records tbody tr:hover > td { background:none; }
+    .zaid-app .records tbody tr > td.is-name:is(td, :first-child) { grid-column:1; }
+    .zaid-app .records tbody tr > td.is-end:is(td, :first-child) { grid-column:2; grid-row:1; align-self:start; text-align:right; }
+    .records td[data-label]::before { content:attr(data-label); display:inline-block; min-width:92px; margin-right:8px; color:var(--z-muted); }
+    .records td:not(.is-name, .is-end) small:not(.is-late) { display:inline; margin-left:6px; }
+    .records td:empty { display:none !important; }
+    @container (min-width:480px) {
+      .zaid-app .records tbody tr > td.is-action:is(td, :last-child) { grid-column:2; grid-row:2 / span 3; align-self:center; }
+    }
+    .records-buttons { justify-content:flex-start; margin-top:6px; }
+    .records td .is-late { margin-left:0; }
+    .zaid-app .records tr.records-group { display:block; padding:0; border:0; }
+    .zaid-app .records tr.records-group > th { display:block; }
+  }
+  @media (max-width:640px) {
+    .records-head { margin-bottom:14px; }
+    .zaid-app .records .index-tabs { gap:0 20px; padding:0 16px; }
+    .records-tools { padding:12px 16px; }
+    .zaid-app .records .index-search { flex-basis:100%; max-width:none; min-height:44px; }
+    .zaid-app .records .index-search input { font-size:16px; }
+    .zaid-app .records-tools > select { flex:1 1 120px; height:44px; font-size:16px; }
+    .records-tools > p { width:100%; margin:0; }
+    .zaid-app .records tbody tr:not(.records-group) { padding:14px 16px; }
+    .zaid-app .records tr.records-group > th { padding:20px 16px 4px; }
+    .zaid-app :is(.records, .records-head, .records-tools) button:is(.index-primary, .index-secondary, .records-quiet, .records-pen) { min-height:44px; }
+    .zaid-app .records-pen { width:44px; }
+    .zaid-app .records td input:is([type=number], [type=date]) { height:44px; font-size:16px; }
+  }
+}

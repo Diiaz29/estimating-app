@@ -41,29 +41,16 @@
   .zaid-app .quoted::before { content:open-quote; display:inline-block; width:.5em; margin-left:-.5em; }
   .zaid-app .quoted::after { content:close-quote; }
 
-  /* Nothing scrolls sideways on a phone: choices become a menu, rows become cards. */
-  .library-category-select { display:none; }
-  .zaid-app .library-workspace { grid-template-columns:270px minmax(0, 1fr); }
-  @media (max-width:1100px) {
-    .zaid-app .library-workspace { grid-template-columns:minmax(0, 1fr); }
-    .zaid-app .library-category-nav { display:none; }
-    .zaid-app .library-category-select { display:grid; gap:6px; padding:16px 16px 0; color:var(--z-muted); font-size:13px; }
-    .zaid-app .library-category-select > select { width:100%; min-height:44px; padding:10px 12px; border:1px solid var(--z-control); font-size:16px; }
-  }
+  /* Nothing scrolls sideways on a phone: rows become cards. */
   @media (max-width:800px) {
     .zaid-app .estimate-area-nav { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:4px; overflow:visible; }
     .zaid-app .estimate-area-nav[hidden] { display:none; }
     .zaid-app .estimate-area-nav h2 { grid-column:1 / -1; }
     .zaid-app .estimate-area-nav button { min-width:0; min-height:44px; }
   }
-  @media (max-width:1100px) {
-    .zaid-app .zaid-reports { grid-template-columns:minmax(0, 1fr); }
-    .zaid-app .zaid-reports > * { grid-column:1; }
-  }
   @media (max-width:360px) { .zaid-app .estimate-area-nav { grid-template-columns:minmax(0, 1fr); } }
   .zaid-app .construction-heading-actions { flex-wrap:wrap; min-width:0; }
   @media (max-width:800px) { .zaid-app .construction-time-report-heading { flex-wrap:wrap; } }
-  @media (min-width:701px) and (max-width:1000px) { .zaid-app .team-calendar-create-actions { flex-direction:column; } }
   @media (max-width:640px) {
     .zaid-app table.phone-cards:not(.light-doc *) { min-width:0; }
     .zaid-app .phone-cards, .zaid-app .phone-cards :is(tbody, tfoot) { display:block; }
@@ -86,7 +73,6 @@
     .zaid-app .actuals-compare :is(th:first-child, td:empty) { display:none; }
   }
   .zaid-app .zaid-header-tools select { min-width:92px; }
-  .zaid-app .library-records label:has(> input[type=number]) { display:flex; align-items:center; gap:8px; }
   @media (max-width:800px) {
     .workspace-menu-open .workspace-sidebar { height:auto; bottom:0; }
   }

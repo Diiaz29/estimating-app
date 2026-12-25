@@ -10,6 +10,8 @@ import { checkedWrite } from '../../lib/saveQueue'
 import { useAutosave } from '../../lib/useAutosave'
 import type { Assembly, AssemblyMaterial, Material } from '../../lib/types'
 import { fmtCost } from '../../lib/format'
+import { sentenceCase, unitWords } from '../../lib/libraryPrices'
+import { ListEmpty } from '../../components/ListBits'
 import ConfirmDialog from '../../components/ConfirmDialog'
 
 export const SLOTS = ['CABINET_LAM', 'PLAM 1', 'PLAM 2', 'PLAM 3', 'PLAM 4', 'SS 1', 'SS 2', 'SS 3', 'SS 4', 'BOX']
@@ -23,6 +25,7 @@ export default function AssemblyDetail() {
   const [materials, setMaterials] = useState<Material[]>([])
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [removed, setRemoved] = useState<AssemblyMaterial | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [removeError, setRemoveError] = useState<string | null>(null)
 
@@ -53,7 +56,7 @@ export default function AssemblyDetail() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id])
 
-  if (error)
+  if (error && !assembly)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
   if (!assembly) return <Loading />
 
@@ -61,6 +64,7 @@ export default function AssemblyDetail() {
   const isEA = assembly.pricing_unit === 'EA'
   const isSF = assembly.pricing_unit === 'SF'
   const unitWord = isEA ? 'box' : isSF ? 'sq ft' : 'foot'
+  const width = Number(assembly.typical_width_in) || (isSF ? 25 : 24)
 
   function patch(fields: Partial<Assembly>) {
     setAssembly((a) => (a ? { ...a, ...fields } : a))
@@ -75,25 +79,27 @@ export default function AssemblyDetail() {
 
   async function saveBomRow(row: AssemblyMaterial, fields: Partial<AssemblyMaterial>) {
     const { error } = await supabase!.from('assembly_materials').update(fields).eq('id', row.id)
-    if (error) setError(error.message)
+    setError(error?.message ?? null)
     void load()
   }
 
-  async function addBomRow() {
-    const first = materials[0]
-    if (!first) return
-    await supabase!.from('assembly_materials').insert({
-      assembly_id: assembly!.id,
-      material_id: first.id,
-      label: first.name,
-      qty: 1,
-      waste_pct: 0,
-    })
+  async function addBomRow(source: string) {
+    const { error } = await supabase!.from('assembly_materials').insert({ assembly_id: assembly!.id, qty: 1, waste_pct: 0, ...sourceFields(source, materials) })
+    setError(error?.message ?? null)
     void load()
   }
 
   async function removeBomRow(row: AssemblyMaterial) {
-    await supabase!.from('assembly_materials').delete().eq('id', row.id)
+    const { error } = await supabase!.from('assembly_materials').delete().eq('id', row.id)
+    setError(error?.message ?? null)
+    if (!error) setRemoved(row)
+    void load()
+  }
+
+  async function restoreBomRow({ id, assembly_id, material_id, slot, label, qty, waste_pct }: AssemblyMaterial) {
+    const { error } = await supabase!.from('assembly_materials').insert({ id, assembly_id, material_id, slot, label, qty, waste_pct })
+    setError(error?.message ?? null)
+    if (!error) setRemoved(null)
     void load()
   }
 
@@ -116,196 +122,60 @@ export default function AssemblyDetail() {
   const knownCost = bom.reduce((sum, r) => sum + (r.material?.cost != null ? Number(r.qty) * (1 + Number(r.waste_pct)) * Number(r.material.cost) : 0), 0)
   const hasSlots = bom.some((r) => r.slot)
 
+  const number = (field: 'build_minutes' | 'install_minutes' | 'typical_width_in', label: string, extra?: Partial<Assembly>) => <Field label={label} error={invalid[field]}>
+    <input type="number" step="any" min="0" inputMode="decimal" disabled={!canEdit} className="input" aria-invalid={!!invalid[field]}
+      value={assembly[field] == null ? '' : Number(assembly[field])}
+      onChange={event => patch({ [field]: event.target.value === '' ? null : Number(event.target.value), ...extra } as Partial<Assembly>)} />
+  </Field>
+
   return (
-    <div className="zaid-page zaid-assemblydetail space-y-5" onBlur={() => saver.leave()}>
-      <div className="flex flex-wrap items-center gap-3">
-        <Link to="/libraries/assemblies" className="text-sm text-slate-500 hover:text-slate-900">
-          <UiIcon name="left" /> Assemblies
-        </Link>
-        <span className="rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-slate-500">
-          {assemblyCategory(assembly)}
-        </span>
-        {productNumber && <span className="font-mono text-sm tabular-nums">Product # {productNumber}</span>}
-        {canEdit ? (
-          <span className="flex gap-1" title="How this assembly is priced. Labor minutes and BOM quantities below are per this unit — re-check them after switching.">
-            {(['EA', 'LF', 'SF'] as const).map((u) => (
-              <button
-                key={u}
-                onClick={() => choose({ pricing_unit: u })}
-                className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${
-                  assembly.pricing_unit === u
-                    ? 'border-slate-900 bg-slate-900 text-white'
-                    : 'border-slate-300 bg-white text-slate-500 hover:border-slate-500'
-                }`}
-              >
-                {u}
-              </button>
-            ))}
-          </span>
-        ) : (
-          <span className="rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-slate-500">
-            {assembly.pricing_unit}
-          </span>
-        )}
-      </div>
+    <div className="assembly" onBlur={() => saver.leave()}>
+      <Link to="/libraries/assemblies" className="assembly-back"><UiIcon name="left" /> All assemblies</Link>
 
-      <div>
-      <input
-        aria-label="Assembly name"
-        aria-invalid={!!invalid.name}
-        value={assembly.name}
-        onChange={(e) => patch({ name: e.target.value })}
-        disabled={!canEdit}
-        className="w-full border-0 border-b-2 border-slate-300 bg-transparent px-0 py-1 text-2xl font-semibold tracking-tight focus:border-slate-900 disabled:border-transparent"
-      />
-      {invalid.name && <p className="detail-field-error" role="alert">{invalid.name}</p>}
-      </div>
-      <textarea
-        rows={2}
-        value={assembly.description ?? ''}
-        onChange={(e) => patch({ description: e.target.value || null })}
-        disabled={!canEdit}
-        placeholder="Description…"
-        className="input mt-0"
-      />
-
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <Field label={`Build minutes / ${unitWord}`} error={invalid.build_minutes}>
-          <input
-            type="number" step="any" min="0"
-            value={assembly.build_minutes ?? ''}
-            onChange={(e) => patch({ build_minutes: e.target.value === '' ? null : Number(e.target.value) } as Partial<Assembly>)}
-            disabled={!canEdit}
-            className="input"
-          />
-        </Field>
-        <Field label={`Install minutes / ${unitWord}`} error={invalid.install_minutes}>
-          <input
-            type="number" step="any" min="0"
-            value={assembly.install_minutes ?? ''}
-            onChange={(e) => patch({ install_minutes: e.target.value === '' ? null : Number(e.target.value) } as Partial<Assembly>)}
-            disabled={!canEdit}
-            className="input"
-          />
-        </Field>
-        {(isEA || isSF) && (
-          <>
-            <Field label={isSF ? 'Countertop depth (in)' : 'Typical width along wall (in)'} error={invalid.typical_width_in}>
-              <input
-                type="number" step="any" min="0"
-                value={assembly.typical_width_in == null ? '' : Number(assembly.typical_width_in)}
-                onChange={(e) => patch({ typical_width_in: e.target.value === '' ? null : Number(e.target.value), width_confirmed: false })}
-                disabled={!canEdit}
-                className="input"
-              />
-            </Field>
-            <Field label="Width status">
-              <div className="mt-1">
-                {assembly.width_confirmed ? (
-                  <span className="inline-block rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700">
-                    Confirmed ✓
-                  </span>
-                ) : canEdit ? (
-                  <button
-                    onClick={() => choose({ width_confirmed: true })}
-                    className="w-full rounded-md border border-amber-400 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800 hover:bg-amber-100"
-                    title="Mark this width (and the per-box quantities below) as reviewed"
-                  >
-                    Confirm width
-                  </button>
-                ) : (
-                  <span className="inline-block rounded-md border border-amber-400 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-                    Unconfirmed
-                  </span>
-                )}
-              </div>
-            </Field>
-          </>
-        )}
-      </div>
-
-      {isEA && (
-        <p className="text-xs text-slate-500">
-          This is how much wall run one unit takes up — not a physical dimension. It only matters
-          when a takeoff is entered in feet: a 12-ft run of{' '}
-          {Number(assembly.typical_width_in ?? 24)}″ cabinets = {Math.round((12 / ((Number(assembly.typical_width_in) || 24) / 12)) * 10) / 10} boxes.
-          Items counted per piece (end panels, benches) ignore it. Labor and the quantities below
-          are per box.
-        </p>
-      )}
-      {isSF && (
-        <p className="text-xs text-slate-500">
-          Depth turns a feet takeoff into square feet: a 12-ft run at{' '}
-          {Number(assembly.typical_width_in ?? 25)}″ deep ={' '}
-          {Math.round(12 * ((Number(assembly.typical_width_in) || 25) / 12) * 10) / 10} SF. Labor and
-          the quantities below are per square foot.
-        </p>
-      )}
-
-      <section>
-        <div className="mb-2 flex items-center">
-          <h2 className="font-mono text-[11px] uppercase tracking-widest text-slate-500">
-            Bill of materials — per {unitWord}
-          </h2>
-          {canEdit && (
-            <button
-              onClick={() => void addBomRow()}
-              className="ml-auto rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100"
-            >
-              + Add row
-            </button>
-          )}
-        </div>
-
-        <div className="overflow-x-auto rounded-lg border-2 border-slate-800 bg-white">
-          <table className="phone-cards w-full text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 text-left font-mono text-[10px] uppercase tracking-wider text-slate-400">
-                <th className="px-4 py-2 font-medium">Material / finish slot</th>
-                <th className="px-2 py-2 font-medium text-right">Qty per {unitWord}</th>
-                <th className="px-2 py-2 font-medium text-right">Waste %</th>
-                <th className="px-2 py-2 font-medium text-right">Unit cost</th>
-                <th className="px-2 py-2 font-medium text-right">Line cost</th>
-                <th className="px-3 py-2"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {bom.map((row) => (
-                <BomRow
-                  key={row.id}
-                  row={row}
-                  materials={materials}
-                  canEdit={canEdit}
-                  onSave={(fields) => void saveBomRow(row, fields)}
-                  onRemove={() => void removeBomRow(row)}
-                />
-              ))}
-            </tbody>
-            <tfoot>
-              <tr className="border-t-2 border-slate-800">
-                <td colSpan={4} className="is-wide px-4 py-2 text-right font-mono text-[10px] uppercase tracking-wider text-slate-400">
-                  Material cost per {unitWord} {hasSlots && '(+ finish slots priced per job)'}
-                </td>
-                <td className="px-2 py-2 text-right font-semibold tabular-nums">{fmtCost(knownCost)}</td>
-                <td></td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-        <p className="mt-1.5 text-xs text-slate-500">
-          Slot rows (PLAM, SS, CABINET_LAM) don't have a fixed cost — each job assigns its actual
-          finish to the slot and the price follows.
+      <section className="assembly-card" aria-label="Assembly details">
+        <div className="is-half"><Field label="Name" error={invalid.name}>
+          <input value={assembly.name} onChange={event => patch({ name: event.target.value })} disabled={!canEdit} className="input assembly-name" aria-invalid={!!invalid.name} />
+        </Field></div>
+        <div className="assembly-fact">Category<strong>{sentenceCase(assemblyCategory(assembly))}</strong></div>
+        <div className="assembly-fact">Product number<strong className="code-text">{productNumber ?? 'None yet'}</strong></div>
+        <div className="is-whole"><Field label="Description">
+          <textarea rows={2} value={assembly.description ?? ''} onChange={event => patch({ description: event.target.value || null })} disabled={!canEdit} className="input" />
+        </Field></div>
+        <fieldset disabled={!canEdit}><legend>Priced per</legend>
+          <div className="assembly-units">{([['EA', 'Box'], ['LF', 'Foot'], ['SF', 'Sq ft']] as const).map(([unit, label]) =>
+            <button type="button" key={unit} aria-pressed={assembly.pricing_unit === unit} onClick={() => choose({ pricing_unit: unit })}>{label}</button>)}</div>
+        </fieldset>
+        {number('build_minutes', `Build minutes per ${unitWord}`)}
+        {number('install_minutes', `Install minutes per ${unitWord}`)}
+        {(isEA || isSF) && number('typical_width_in', isSF ? 'Countertop depth, inches' : 'Usual width, inches', { width_confirmed: false })}
+        {(isEA || isSF) && !assembly.width_confirmed && <div className="is-whole assembly-width">
+          <p>{isSF ? 'Nobody has checked this depth yet.' : 'Nobody has checked this width yet.'} Look it over with the materials below, then confirm it.</p>
+          {canEdit && <button type="button" className="index-secondary" onClick={() => choose({ width_confirmed: true })}>{isSF ? 'Depth is right' : 'Width is right'}</button>}
+        </div>}
+        <p className="is-whole assembly-help">
+          {isEA ? <>The usual width turns feet into boxes: a 12 ft run of {width} in cabinets is {Math.round(12 / (width / 12) * 10) / 10} boxes. Things counted one by one, like end panels, ignore it.</>
+            : isSF ? <>The depth turns feet into square feet: a 12 ft run {width} in deep is {Math.round(width * 10) / 10} sq ft.</>
+              : <>Labor and materials are for one foot.</>} {canEdit && 'If you change how it’s priced, check the minutes and quantities again.'}
         </p>
       </section>
 
-      {canEdit && (
-        <div className="border-t border-slate-200 pt-4">
-          {removeError && <p role="alert" className="mb-3 text-sm text-red-700">{removeError}</p>}
-          <button disabled={busy} onClick={() => setConfirmDelete(true)} className="text-xs text-red-700 hover:text-red-700 hover:underline">
-            Remove this assembly
-          </button>
+      <section className="records" aria-labelledby="assembly-materials">
+        <div className="records-tools"><h2 id="assembly-materials">Materials for one {unitWord}</h2>
+          {canEdit && <SourceSelect label="Add a material" placeholder="Add a material or finish…" value="" materials={materials} onChange={source => void addBomRow(source)} />}
         </div>
-      )}
+        {error && <p role="alert" className="assembly-note is-error">{error}</p>}
+        {removed && <p role="status" className="assembly-note">{removed.label ?? 'The material'} removed. <button type="button" className="records-quiet" onClick={() => void restoreBomRow(removed)}>Undo</button></p>}
+        {!bom.length ? <ListEmpty title="No materials yet">Until you add materials, this assembly is priced on labor alone.</ListEmpty> : <table>
+          <thead><tr><th scope="col">Material or finish</th><th scope="col" className="is-number">Quantity</th><th scope="col" className="is-number">Waste %</th><th scope="col" className="is-number">Price</th><th scope="col" className="is-number">Cost</th>{canEdit && <th scope="col"><span className="sr-only">Actions</span></th>}</tr></thead>
+          <tbody>{bom.map(row => <BomRow key={row.id} row={row} materials={materials} canEdit={canEdit} onSave={fields => void saveBomRow(row, fields)} onRemove={() => void removeBomRow(row)} />)}</tbody>
+        </table>}
+        {bom.length > 0 && <div className="assembly-total"><span>Material cost per {unitWord}{hasSlots && <>, plus the finishes each job picks</>}</span><strong>{fmtCost(knownCost)}</strong></div>}
+      </section>
+
+      {canEdit && <div>
+        {removeError && <p role="alert" className="mb-3 text-sm text-red-700">{removeError}</p>}
+        <button type="button" disabled={busy} onClick={() => setConfirmDelete(true)} className="assembly-remove">Remove this assembly</button>
+      </div>}
 
       {confirmDelete && (
         <ConfirmDialog
@@ -326,13 +196,22 @@ export function checkAssembly(field: string, value: unknown): string | null {
   return typeof value === 'number' && value < 0 ? 'Enter zero or more.' : null
 }
 
-function BomRow({
-  row,
-  materials,
-  canEdit,
-  onSave,
-  onRemove,
-}: {
+/** What a choice in the material list saves: a finish slot each job fills in, or one material. */
+function sourceFields(source: string, materials: Material[]): Pick<AssemblyMaterial, 'material_id' | 'slot' | 'label'> {
+  if (source.startsWith('slot:')) return { material_id: null, slot: source.slice(5), label: source.slice(5) }
+  const id = source.slice(4)
+  return { material_id: id, slot: null, label: materials.find(m => m.id === id)?.name ?? null }
+}
+
+function SourceSelect({ label, value, placeholder, materials, onChange }: { label: string; value: string; placeholder?: string; materials: Material[]; onChange: (source: string) => void }) {
+  return <select aria-label={label} value={value} onChange={event => { if (event.target.value) onChange(event.target.value) }}>
+    {placeholder && <option value="">{placeholder}</option>}
+    <optgroup label="Finishes each job picks">{SLOTS.map(slot => <option key={slot} value={`slot:${slot}`}>{slot}</option>)}</optgroup>
+    <optgroup label="Materials">{materials.map(m => <option key={m.id} value={`mat:${m.id}`}>{m.name}</option>)}</optgroup>
+  </select>
+}
+
+function BomRow({ row, materials, canEdit, onSave, onRemove }: {
   row: AssemblyMaterial
   materials: Material[]
   canEdit: boolean
@@ -347,80 +226,26 @@ function BomRow({
     setWaste(String(Math.round(Number(row.waste_pct) * 10000) / 100))
   }, [row.qty, row.waste_pct])
 
-  const sourceValue = row.slot ? `slot:${row.slot}` : `mat:${row.material_id}`
+  const name = row.slot ?? row.material?.name ?? row.label ?? 'this material'
   const unitCost = row.material?.cost ?? null
   const lineCost = unitCost != null ? Number(row.qty) * (1 + Number(row.waste_pct)) * unitCost : null
-
-  function changeSource(v: string) {
-    if (v.startsWith('slot:')) {
-      const slot = v.slice(5)
-      onSave({ material_id: null, slot, label: slot })
-    } else {
-      const id = v.slice(4)
-      const m = materials.find((x) => x.id === id)
-      onSave({ material_id: id, slot: null, label: m?.name ?? null })
-    }
-  }
+  // An empty or negative box goes back to what was saved instead of pricing at zero.
+  const usable = (text: string) => text.trim() !== '' && Number(text) >= 0
+  // A material taken out of the library stays on the assemblies that use it.
+  const choices = row.material && !materials.some(m => m.id === row.material_id) ? [row.material, ...materials] : materials
 
   return (
-    <tr className="border-t border-slate-100">
-      <td className="is-wide px-4 py-1.5">
-        {canEdit ? (
-          <select value={sourceValue} onChange={(e) => changeSource(e.target.value)} className="input mt-0 py-1.5">
-            <optgroup label="Finish slots (assigned per job)">
-              {SLOTS.map((s) => (
-                <option key={s} value={`slot:${s}`}>
-                  ◇ {s}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label="Materials">
-              {materials.map((m) => (
-                <option key={m.id} value={`mat:${m.id}`}>
-                  {m.name}
-                </option>
-              ))}
-            </optgroup>
-          </select>
-        ) : row.slot ? (
-          <span className="font-mono text-xs">◇ {row.slot}</span>
-        ) : (
-          row.material?.name ?? row.label
-        )}
-      </td>
-      <td data-label="Quantity" className="px-2 py-1.5 text-right">
-        <input
-          aria-label="Quantity"
-          type="number" step="any" min="0"
-          value={qty}
-          onChange={(e) => setQty(e.target.value)}
-          onBlur={() => Number(qty) !== Number(row.qty) && onSave({ qty: Number(qty) })}
-          disabled={!canEdit}
-          className="w-20 rounded-md border border-slate-200 px-1.5 py-1 text-right text-sm focus:border-slate-800 disabled:border-transparent disabled:bg-transparent"
-        />
-      </td>
-      <td data-label="Waste %" className="px-2 py-1.5 text-right">
-        <input
-          aria-label="Waste percent"
-          type="number" step="any" min="0"
-          value={waste}
-          onChange={(e) => setWaste(e.target.value)}
-          onBlur={() => Number(waste) / 100 !== Number(row.waste_pct) && onSave({ waste_pct: Number(waste) / 100 })}
-          disabled={!canEdit}
-          className="w-16 rounded-md border border-slate-200 px-1.5 py-1 text-right text-sm focus:border-slate-800 disabled:border-transparent disabled:bg-transparent"
-        />
-      </td>
-      <td data-label="Unit cost" className="px-2 py-1.5 text-right text-xs text-slate-500 tabular-nums whitespace-nowrap">
-        {row.slot ? 'per job' : fmtCost(unitCost)}
-      </td>
-      <td data-label="Line cost" className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap">{row.slot ? '—' : fmtCost(lineCost)}</td>
-      <td className="px-3 py-1.5 text-right">
-        {canEdit && (
-          <button onClick={onRemove} aria-label="Remove row" className="text-xs text-slate-300 hover:text-red-600">
-            ×
-          </button>
-        )}
-      </td>
+    <tr>
+      <td className="is-name">{canEdit
+        ? <SourceSelect label={`Material: ${name}`} value={row.slot ? `slot:${row.slot}` : `mat:${row.material_id}`} materials={choices} onChange={source => onSave(sourceFields(source, choices))} />
+        : <strong>{name}</strong>}</td>
+      <td data-label="Quantity" className="is-number">{canEdit ? <input aria-label={`Quantity of ${name}`} type="number" step="any" min="0" inputMode="decimal" value={qty} onChange={event => setQty(event.target.value)}
+        onBlur={() => { if (!usable(qty)) setQty(String(Number(row.qty))); else if (Number(qty) !== Number(row.qty)) onSave({ qty: Number(qty) }) }} /> : Number(row.qty)}</td>
+      <td data-label="Waste %" className="is-number">{canEdit ? <input aria-label={`Waste percent for ${name}`} type="number" step="any" min="0" inputMode="decimal" value={waste} onChange={event => setWaste(event.target.value)}
+        onBlur={() => { if (!usable(waste)) setWaste(String(Math.round(Number(row.waste_pct) * 10000) / 100)); else if (Number(waste) / 100 !== Number(row.waste_pct)) onSave({ waste_pct: Number(waste) / 100 }) }} /> : waste}</td>
+      <td data-label="Price" className="is-number is-muted">{row.slot ? 'Per job' : unitCost == null ? <span className="is-due">No price</span> : <>{fmtCost(unitCost)}<small>{row.material && unitWords(row.material.unit)}</small></>}</td>
+      <td data-label="Cost" className="is-number">{row.slot || lineCost == null ? '—' : fmtCost(lineCost)}</td>
+      {canEdit && <td className="is-action"><button type="button" className="records-pen" onClick={onRemove} title="Take it off this assembly" aria-label={`Remove ${name}`}>×</button></td>}
     </tr>
   )
 }
@@ -428,7 +253,7 @@ function BomRow({
 function Field({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="font-mono text-[11px] uppercase tracking-widest text-slate-500">{label}</span>
+      {label}
       {children}
       {error && <small className="detail-field-error" role="alert">{error}</small>}
     </label>

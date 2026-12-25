@@ -85,13 +85,9 @@
   .zaid-app.phone-mode .estimate-summary-lines > div:has(> .text-lg) > span:last-child { font-size:20px; }
 
 
-  .phone-mode .team-calendar-create { min-height:48px !important; margin:0; border-radius:6px; justify-content:center; }
-  .phone-mode .team-calendar-create > span { display:none; }
-  .zaid-app.phone-mode .team-calendar-event-body strong { font-size:15px; }
   .zaid-app .phone-past { min-height:44px; margin-bottom:8px; }
   .zaid-app .phone-fold > summary { min-height:28px; color:var(--z-ink); font-size:17px; font-weight:600; cursor:pointer; }
   .phone-fold[open] > summary { margin-bottom:14px; }
-  .zaid-app.phone-mode .material-orders-table tbody tr { gap:8px 16px; }
-  .zaid-app.phone-mode .material-orders-table td[data-label="Requested by"],
+  .zaid-app.phone-mode .records tbody tr > td.is-extra:is(td, :first-child, :last-child),
   .zaid-app.phone-mode .zaid-customers td:is([data-label="Type"], [data-label="Notes"]) { display:none; }
 }

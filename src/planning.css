@@ -7,7 +7,7 @@
     font-variant-numeric: tabular-nums; container: planning / inline-size;
   }
   .dark .plan-page { --good: #bca895; --alert: #eab178; --bad: #ff8d8d; }
-  .plan-page .plan-positive { color: var(--good); }
+  .plan-page .profit-gap { color:var(--z-ink); font-weight:500; }
   .plan-page .plan-negative { color: var(--bad); }
   .plan-page small, .plan-form small { font-size: 12px; color: var(--z-muted); display: block; font-weight: 400; }
   .plan-title, .capacity-toolbar, .profit-scope, .plan-scenario {
