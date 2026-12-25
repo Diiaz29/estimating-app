@@ -80,8 +80,12 @@ jobs:
         with: { name: android-screenshots, path: '${{ runner.temp }}/shots' }
 
   iphone:
-    runs-on: xcode-27
-    concurrency: { group: "phone-apps-iphone-${{ github.ref }}", cancel-in-progress: true }
+    # GitHub is often short of xcode-27 Macs, so the more common macos-26 ones try too.
+    strategy:
+      fail-fast: false
+      matrix: { mac: [macos-26, xcode-27] }
+    runs-on: ${{ matrix.mac }}
+    concurrency: { group: "phone-apps-iphone-${{ matrix.mac }}-${{ github.ref }}", cancel-in-progress: true }
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -119,4 +123,4 @@ jobs:
           done
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: iphone-screenshots, path: '${{ runner.temp }}/shots' }
+        with: { name: 'iphone-screenshots-${{ matrix.mac }}', path: '${{ runner.temp }}/shots' }
