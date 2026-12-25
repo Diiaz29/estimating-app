@@ -16,7 +16,7 @@ revoke all on public.push_devices from anon, authenticated;
 -- A row means "don't send me these", so a new kind of alert is on until someone turns it off.
 create table public.alert_mutes (
   user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
-  kind text not null check (kind in ('bid_due', 'bid_status', 'materials', 'reviews', 'receipts', 'dates', 'change_orders')),
+  kind text not null check (kind in ('bid_due', 'bid_status', 'follow_ups', 'materials', 'reviews', 'receipts', 'dates', 'change_orders')),
   primary key (user_id, kind)
 );
 alter table public.alert_mutes enable row level security;
@@ -166,6 +166,22 @@ begin
       case when r.due::date = v_today then 'This bid is due today at ' || to_char(r.due, 'FMHH12:MI AM') || '.'
         else 'This bid is due in 3 days, ' || private.day_label(r.due::date) || '.' end,
       '/bids/' || r.id, 'due:' || r.id || ':' || r.due::date || ':' || v_today);
+  end loop;
+
+  -- The same dates as "Follow up" on Today (followUpSummary in proposalFollowUps.ts): the latest one
+  -- picked since the bid was sent, or the usual number of days after sending.
+  for r in
+    select b.id, b.job_number || ' ' || b.name as job, a.estimator_id
+    from public.bids b left join public.bid_estimator_assignments a on a.bid_id = b.id
+    where b.status = 'sent' and not exists (select 1 from public.bid_archives x where x.bid_id = b.id)
+      and v_today = coalesce(
+        (select f.next_on from public.bid_followups f
+          where f.bid_id = b.id and f.next_on is not null and f.created_at >= coalesce(b.sent_at, '-infinity') order by f.created_at desc limit 1),
+        ((b.sent_at + coalesce(b.followup_days, (select value from public.settings where key = 'followup_days'), 7) * interval '24 hours') at time zone c_zone)::date)
+  loop
+    perform private.queue_alert(
+      private.people_with_role('admin', 'office') || case when r.estimator_id is null then private.people_with_role('estimator') else array[r.estimator_id] end,
+      'follow_ups', r.job, 'Time to follow up on this bid.', '/bids/' || r.id || '#follow-ups', 'follow:' || r.id || ':' || v_today);
   end loop;
 
   for r in
