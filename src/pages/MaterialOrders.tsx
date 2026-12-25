@@ -7,7 +7,7 @@ import { errorMessage } from '../lib/loadResults'
 import { orderNote } from '../lib/orderCoverage'
 import { daysAgo, daysLate, localDay, sortOrders } from '../lib/orderList'
 import { shortDay, toDay } from '../lib/schedule'
-import { loadMaterialRequests, saveMaterialRequest, ORDER_STATUSES, type MaterialRequest, type OrderStatus } from '../lib/materialRequests'
+import { loadMaterialRequests, receiveMaterialRequest, saveMaterialRequest, ORDER_STATUSES, type MaterialRequest, type OrderStatus } from '../lib/materialRequests'
 import { useAutosave } from '../lib/useAutosave'
 import { ListEmpty, ListSearch, ListViews } from '../components/ListBits'
 import Loading from '../components/Loading'
@@ -30,7 +30,8 @@ export default function MaterialOrders() {
 }
 
 function Orders() {
-  const { session, canSchedule } = useAuth()
+  const { session, canSchedule, canReceive } = useAuth()
+  const receiveOnly = canReceive && !canSchedule // the shop
   const phone = usePhone()
   const userId = session!.user.id
   const today = toDay(new Date())
@@ -52,7 +53,7 @@ function Orders() {
   // Links from Today and the order sheet name a job, whatever state its orders are in.
   const jobFilter = params.get('job') ?? ''
   const wanted = params.get('status')
-  const view: View = isView(wanted) ? wanted : jobFilter ? 'all' : 'requested'
+  const view: View = isView(wanted) ? wanted : jobFilter ? 'all' : receiveOnly ? 'ordered' : 'requested'
   function change(fields: { status?: string; job?: string }) {
     setBefore(new Map())
     setNotice('')
@@ -88,7 +89,7 @@ function Orders() {
     const job = row.bid_id ? jobMap.get(row.bid_id) : undefined
     return job ? jobLabel(job) : row.bid_id ? 'Job unavailable' : 'Shop'
   }
-  const mine = canSchedule ? rows : rows.filter(row => row.requested_by === userId)
+  const mine = canSchedule ? rows : rows.filter(row => row.requested_by === userId || (receiveOnly && (row.status === 'ordered' || row.status === 'delivered')))
   const matching = mine.filter(row => (!jobFilter || (row.bid_id ?? 'shop') === jobFilter)
     && `${row.title} ${orderNote(row.notes)} ${destination(row)} ${personName(row.requested_by)}`.toLowerCase().includes(search.trim().toLowerCase()))
   const place = (row: MaterialRequest) => before.get(row.id) ?? row
@@ -106,7 +107,8 @@ function Orders() {
     setBusy(row.id); setMoveError('')
     try {
       const { bid_id, title, quantity, unit, notes } = row
-      const saved = await saveMaterialRequest(userId, { bid_id, title, quantity, unit, notes, status, expected_on: status === 'requested' ? null : row.expected_on }, preview, row)
+      const saved = receiveOnly && !preview ? await receiveMaterialRequest(row, status === 'delivered')
+        : await saveMaterialRequest(userId, { bid_id, title, quantity, unit, notes, status, expected_on: status === 'requested' ? null : row.expected_on }, preview, row)
       setBefore(current => {
         const next = new Map(current)
         if (undo && next.get(row.id)?.status === status) next.delete(row.id); else if (!next.has(row.id)) next.set(row.id, row)
@@ -127,8 +129,10 @@ function Orders() {
   return <div className="material-orders">
     <div className="records-head">
       <p className="records-intro">
-        <strong>{waiting ? `${waiting} to order` : 'Nothing to order'}</strong>
-        <span>{coming.length} on the way</span>
+        {receiveOnly ? <strong>{coming.length ? `${coming.length} on the way` : 'Nothing on the way'}</strong> : <>
+          <strong>{waiting ? `${waiting} to order` : 'Nothing to order'}</strong>
+          <span>{coming.length} on the way</span>
+        </>}
         {late > 0 && <span className="is-late">{late} late</span>}
       </p>
       <div><button type="button" className="index-primary" onClick={() => setEditing('new')}>Request materials</button></div>
@@ -148,17 +152,17 @@ function Orders() {
       </div>
       {!shown.length ? <ListEmpty title={filtered ? 'No orders match' : view === 'requested' ? 'Nothing to order' : view === 'ordered' ? 'Nothing on the way' : 'Nothing here yet'}
         action={filtered ? undefined : <button type="button" className="index-secondary" onClick={() => setEditing('new')}>Request materials</button>}>
-        {filtered ? 'Check the spelling, or look under another tab above.' : canSchedule ? 'Requests from the team show up here as they come in.' : 'Ask for something a job or the shop needs, and follow it here.'}
+        {filtered ? 'Check the spelling, or look under another tab above.' : canSchedule ? 'Requests from the team show up here as they come in.' : receiveOnly && view === 'ordered' ? 'Orders show up here once they’re placed. Mark them received when they arrive.' : 'Ask for something a job or the shop needs, and follow it here.'}
       </ListEmpty> : <table>
         <thead><tr>
           <th scope="col">Item</th><th scope="col" className="is-number">Quantity</th><th scope="col">Job</th><th scope="col" className="is-extra">Requested by</th><th scope="col">Status</th>
-          {canSchedule && <th scope="col"><span className="sr-only">Actions</span></th>}
+          {canReceive && <th scope="col"><span className="sr-only">Actions</span></th>}
         </tr></thead>
         <tbody>{shown.map(row => {
           const job = row.bid_id ? jobMap.get(row.bid_id) : undefined
           const moved = before.get(row.id)
           return <tr key={row.id}>
-            <td className="is-name"><strong>{row.title}</strong>{orderNote(row.notes).trim() && <small className={canSchedule ? 'records-note' : undefined}>{orderNote(row.notes).trim()}</small>}</td>
+            <td className="is-name"><strong>{row.title}</strong>{orderNote(row.notes).trim() && <small className={canReceive ? 'records-note' : undefined}>{orderNote(row.notes).trim()}</small>}</td>
             <td className="is-number is-end">{Number(row.quantity).toLocaleString()} {row.unit}</td>
             <td>{job ? <Link to={`/bids/${job.id}`}>{job.name}<small className="code-text">{job.job_number}</small></Link> : destination(row)}</td>
             <td className="is-muted is-extra">{personName(row.requested_by)}</td>
@@ -166,12 +170,12 @@ function Orders() {
               const { bid_id, title, quantity, unit, notes, status } = row
               put(await saveMaterialRequest(userId, { bid_id, title, quantity, unit, notes, status, expected_on }, preview, row))
             } : undefined} /></td>
-            {canSchedule && <td className="is-action"><div className="records-buttons">
+            {canReceive && <td className="is-action"><div className="records-buttons">
               {moved && moved.status !== row.status && <button type="button" className="records-quiet" disabled={!!busy} aria-label={`Undo the change to ${row.title}`} onClick={() => void move(row, stepBack(row.status, moved.status), true)}>Undo</button>}
-              {row.status === 'requested' && (!moved || moved.status === 'requested') && <button type="button" className="index-secondary" disabled={!!busy} aria-label={`Mark ordered: ${row.title}`} onClick={() => void move(row, 'ordered')}>{busy === row.id ? 'Saving…' : 'Mark ordered'}</button>}
+              {canSchedule && row.status === 'requested' && (!moved || moved.status === 'requested') && <button type="button" className="index-secondary" disabled={!!busy} aria-label={`Mark ordered: ${row.title}`} onClick={() => void move(row, 'ordered')}>{busy === row.id ? 'Saving…' : 'Mark ordered'}</button>}
               {/* It takes the place of "Mark ordered", so the second half of a double click doesn't count. */}
               {row.status === 'ordered' && <button type="button" className="index-secondary" disabled={!!busy} aria-label={`Received: ${row.title}`} onClick={event => { if (event.detail < 2) void move(row, 'delivered') }}>{busy === row.id ? 'Saving…' : 'Received'}</button>}
-              <button type="button" className="records-pen" title="Edit order" aria-label={`Edit ${row.title}`} onClick={() => setEditing(row)}><UiIcon name="pen" /></button>
+              {canSchedule && <button type="button" className="records-pen" title="Edit order" aria-label={`Edit ${row.title}`} onClick={() => setEditing(row)}><UiIcon name="pen" /></button>}
             </div></td>}
           </tr>
         })}</tbody>

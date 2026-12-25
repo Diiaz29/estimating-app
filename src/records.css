@@ -32,7 +32,7 @@
   .records .is-name > :is(strong, a) { color:var(--z-ink); font-size:15px; font-weight:600; }
   .records td a:hover, .records td a:focus-visible { text-decoration:underline; text-underline-offset:3px; }
   .zaid-app .records :is(th, td).is-number { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
-  .zaid-app .records :is(th, td).is-number + :not(.is-number, .is-action) { padding-left:24px; }
+  @container (min-width:660.1px) { .zaid-app .records :is(th, td).is-number + :not(.is-number, .is-action) { padding-left:24px; } }
   .records .is-action { width:1%; white-space:nowrap; text-align:right; }
   .records .is-muted { color:var(--z-muted); }
   .records-buttons { display:flex; align-items:center; justify-content:flex-end; gap:8px; }
