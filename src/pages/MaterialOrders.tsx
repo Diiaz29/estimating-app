@@ -165,8 +165,11 @@ function Orders() {
             } : undefined} /></td>
             {canSchedule && <td className="is-action"><div className="records-buttons">
               {moved && moved.status !== row.status ? <button type="button" className="records-quiet" disabled={!!busy} aria-label={`Undo the change to ${row.title}`} onClick={() => void move(row, moved.status, true)}>Undo</button>
-                : row.status === 'requested' ? <button type="button" className="index-secondary" disabled={!!busy} aria-label={`Mark ${row.title} ordered`} onClick={() => void move(row, 'ordered')}>{busy === row.id ? 'Saving…' : 'Mark ordered'}</button>
-                  : row.status === 'ordered' && <button type="button" className="index-secondary" disabled={!!busy} aria-label={`Mark ${row.title} delivered`} onClick={() => void move(row, 'delivered')}>{busy === row.id ? 'Saving…' : 'Mark delivered'}</button>}
+                : <>
+                  {row.status === 'requested' && <button type="button" className="index-secondary" disabled={!!busy} aria-label={`Mark ordered: ${row.title}`} onClick={() => void move(row, 'ordered')}>{busy === row.id ? 'Saving…' : 'Mark ordered'}</button>}
+                  {/* Things picked up in person are received without ever being marked ordered. */}
+                  {(row.status === 'requested' || row.status === 'ordered') && <button type="button" className="index-secondary" disabled={!!busy} aria-label={`Received: ${row.title}`} onClick={() => void move(row, 'delivered')}>{busy === row.id && row.status === 'ordered' ? 'Saving…' : 'Received'}</button>}
+                </>}
               <button type="button" className="records-pen" title="Edit order" aria-label={`Edit ${row.title}`} onClick={() => setEditing(row)}><UiIcon name="pen" /></button>
             </div></td>}
           </tr>
