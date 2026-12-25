@@ -38,6 +38,7 @@ export default function Assemblies() {
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null)
   const [assemblies, setAssemblies] = useState<Assembly[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [copyError, setCopyError] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [categoryEditor, setCategoryEditor] = useState<{ original?: AssemblyNumberSeries } | null>(null)
   const [savedCategories, setSavedCategories] = useState<string[]>([])
@@ -99,10 +100,15 @@ export default function Assemblies() {
   // copy the assembly AND its bill of materials
   async function duplicate(a: Assembly) {
     // removed items are only hidden, so their names are still taken — number past them
-    const { data: nameRows } = await supabase!
+    setCopyError(null)
+    const { data: nameRows, error: nameError } = await supabase!
       .from('assemblies')
       .select('name')
       .ilike('name', `${a.name} COPY%`)
+    if (nameError) {
+      setCopyError(`${a.name} wasn’t copied. ${nameError.message}`)
+      return
+    }
     const taken = new Set([...(nameRows ?? []), ...previewAssemblies].map(row => row.name))
     let copyName = `${a.name} COPY`
     for (let n = 2; taken.has(copyName); n++) copyName = `${a.name} COPY ${n}`
@@ -112,6 +118,16 @@ export default function Assemblies() {
       const currentSeries = series.find(row => row.prefix === originalSeries)
       const number = currentSeries ? nextAssemblyNumber(currentSeries) : null
       if (number) savePreviewAssembly({ ...a, id: crypto.randomUUID(), name: copyName, product_number: number })
+      return
+    }
+
+    // read the materials first, so a failed read leaves no half-made copy behind
+    const { data: bomRows, error: bomError } = await supabase!
+      .from('assembly_materials')
+      .select('material_id, slot, label, qty, waste_pct')
+      .eq('assembly_id', a.id)
+    if (bomError) {
+      setCopyError(`${a.name} wasn’t copied. ${bomError.message}`)
       return
     }
 
@@ -132,15 +148,12 @@ export default function Assemblies() {
       .select('id')
       .single()
     if (error) {
-      setError(error.message)
+      setCopyError(`${a.name} wasn’t copied. ${error.message}`)
       return
     }
-    const { data: bomRows } = await supabase!
-      .from('assembly_materials')
-      .select('material_id, slot, label, qty, waste_pct')
-      .eq('assembly_id', a.id)
-    if (bomRows && bomRows.length > 0) {
-      await supabase!.from('assembly_materials').insert(bomRows.map((r) => ({ ...r, assembly_id: data.id })))
+    if (bomRows.length > 0) {
+      const { error: materialsError } = await supabase!.from('assembly_materials').insert(bomRows.map((r) => ({ ...r, assembly_id: data.id })))
+      if (materialsError) setCopyError(`${copyName} was added without its materials, so it will price too low. Open it to add them, or remove it. ${materialsError.message}`)
     }
     void load()
   }
@@ -225,6 +238,7 @@ export default function Assemblies() {
           <button type="button" className="index-primary" onClick={() => setAdding(true)}>Add assembly</button>
         </div>}
       </div>
+      {copyError && <p role="alert" className="assembly-note is-error">{copyError}</p>}
       {savedNumber && <p role="status" className="records-alert">
         {numberingPreview ? 'Preview assembly added as' : 'Assembly added as'} <span className="code-text">{formatAssemblyNumber(savedNumber)}</span>.
       </p>}
