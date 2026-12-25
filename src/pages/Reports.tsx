@@ -2,15 +2,22 @@ import Loading from '../components/Loading'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import Profitability from '../components/Profitability'
+import UiIcon from '../components/UiIcon'
 import '../planning.css'
+import '../records.css'
+import '../reports.css'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import type { Bid, Customer } from '../lib/types'
 import { useWonJobContracts } from '../lib/useWonJobContracts'
-import { jobSummary, winningContractors } from '../lib/jobReporting'
+import { jobSummary, winRate, winningContractors } from '../lib/jobReporting'
 import { fmtMoney } from '../lib/format'
+import { ListEmpty } from '../components/ListBits'
 import LoadError from '../components/LoadError'
 import { requireLoaded, errorMessage } from '../lib/loadResults'
+
+type SortKey = 'company' | 'total' | 'won' | 'lost' | 'rate' | 'value'
+const percent = (share: number, digits = 0) => `${(share * 100).toFixed(digits)}%`
 
 interface BidCustomerRow {
   bid_id: string
@@ -24,9 +31,7 @@ export default function Reports() {
   const showProfit = search.get('view') === 'profitability'
   if (!isAdmin) {
     return (
-      <p className="rounded-lg border-2 border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
-        Admins only.
-      </p>
+      <p className="records-alert">Reports show what each job earned, so only admins can open them.</p>
     )
   }
   const tabs = <nav className="index-tabs analysis-tabs print:hidden" aria-label="Reports">
@@ -66,6 +71,7 @@ function BidResults() {
     return () => { cancelled = true }
   }, [reload, isAdmin])
 
+  const [sort, setSort] = useState<{ key: SortKey; descending: boolean }>({ key: 'value', descending: true })
   const { loading: contractLoading, error: contractError, draftError, contracts, valueFor: bidValue, valueNote, isWorkingValue, proposalRevision } = useWonJobContracts(bids, isAdmin, reload, true)
 
   const winners = useMemo(() => winningContractors(links), [links])
@@ -77,18 +83,17 @@ function BidResults() {
       const myBids = myLinks.map((l) => bidById.get(l.bid_id)).filter(Boolean) as Bid[]
       const won = myBids.filter(b => b.status === 'won' && winners.get(b.id) === c.id)
       const lost = myBids.filter((b) => b.status === 'lost')
-      const decided = won.length + lost.length
       const totals = jobSummary(won, contracts, bidValue)
       return {
         customer: c,
         total: myBids.length,
         won: won.length,
         lost: lost.length,
-        winRate: decided > 0 ? won.length / decided : null,
+        winRate: winRate(won.length, lost.length),
         ...totals,
       }
     })
-    return rows.filter((r) => r.total > 0).sort((a, b) => b.confirmedValue - a.confirmedValue)
+    return rows.filter((r) => r.total > 0)
   }, [bids, customers, links, bidValue, contracts, contractLoading, winners])
 
   if (error || contractError)
@@ -108,119 +113,74 @@ function BidResults() {
     .map(Number)
   const avgMargin = margins.length > 0 ? margins.reduce((s, m) => s + m, 0) / margins.length : null
 
-  return (
-    <div className="zaid-page zaid-reports space-y-6">
-      <div>
-        <h1 className="text-lg font-semibold tracking-tight">Reports</h1>
-      </div>
+  const waiting = bids.filter(b => b.status === 'sent').length
+  const rate = winRate(wonBids.length, lostBids.length)
 
-      {/* Headline stats */}
-      <div className="construction-report-summary">
-        <div className="construction-report-summary-heading">
-          <h2>Bid results</h2>
-          <p>Confirmed value includes accepted contracts and approved changes before tax. Margins reflect saved proposals.</p>
-          {totals.estimateCount > 0 && <p>{fmtMoney(totals.estimateValue)} in estimates across {totals.estimateCount} unconfirmed jobs, excluded from confirmed value.</p>}
-          {totals.unavailable > 0 && <p role="status">{totals.unavailable} without a value</p>}
-          {draftError && <p role="status">Working estimates unavailable. Refresh to retry.</p>}
-        </div>
-        <dl className="construction-report-metrics">
-        <Stat label="Jobs won" value={String(wonBids.length)} />
-        <Stat label="Jobs lost" value={String(lostBids.length)} />
-        <Stat label="Confirmed value" value={totals.confirmedCount ? fmtMoney(totals.confirmedValue) : '—'} />
-        <Stat label="Avg proposal margin (won)" value={avgMargin == null ? '—' : `${(avgMargin * 100).toFixed(1)}%`} />
+  const sortValue = (r: (typeof byGC)[number]) => sort.key === 'rate' ? r.winRate ?? -1 : sort.key === 'value' ? r.confirmedValue : r[sort.key as 'total' | 'won' | 'lost']
+  const contractors = [...byGC].sort((a, b) => {
+    const order = sort.key === 'company' ? a.customer.company.localeCompare(b.customer.company) : sortValue(a) - sortValue(b)
+    return (sort.descending ? -order : order) || a.customer.company.localeCompare(b.customer.company)
+  })
+  // Numbers are most useful biggest first, names from A.
+  const heading = (key: SortKey, label: string) => {
+    const on = sort.key === key
+    return <th scope="col" className={key === 'company' ? undefined : 'is-number'} aria-sort={on ? sort.descending ? 'descending' : 'ascending' : 'none'}>
+      <button type="button" onClick={() => setSort({ key, descending: on ? !sort.descending : key !== 'company' })}>{label} <UiIcon name={on ? sort.descending ? 'down' : 'up' : 'sort'} /></button>
+    </th>
+  }
+
+  return (
+    <div className="reports">
+      <section className="records" aria-label="Bid results">
+        <dl className="report-figures">
+          <div><dt>Bids won</dt><dd>{rate == null ? '—' : percent(rate)}</dd><small>{rate == null ? 'No answers yet' : `${wonBids.length} won, ${lostBids.length} lost`}</small></div>
+          <div><dt>Waiting for an answer</dt><dd>{waiting}</dd><small>{waiting === 1 ? 'Bid sent to a contractor' : 'Bids sent to contractors'}</small></div>
+          <div><dt>Confirmed value</dt><dd>{totals.confirmedCount ? fmtMoney(totals.confirmedValue) : '—'}</dd>
+            <small>{totals.confirmedCount} of {wonBids.length} won {wonBids.length === 1 ? 'job' : 'jobs'}{totals.estimateCount > 0 && <>, plus {fmtMoney(totals.estimateValue)} not confirmed</>}</small></div>
+          <div><dt>Average margin when won</dt><dd>{avgMargin == null ? '—' : percent(avgMargin, 1)}</dd><small>{margins.length ? `From ${margins.length} saved ${margins.length === 1 ? 'proposal' : 'proposals'}` : 'No saved proposals'}</small></div>
         </dl>
-      </div>
-
-      {/* Win/loss by GC */}
-      <section>
-        <h2 className="mb-2 font-mono text-[11px] uppercase tracking-widest text-slate-500">
-          Win / loss by contractor
-        </h2>
-        <p className="mb-3 text-sm">Only the winning contractor gets credit. Bids won through another contractor are excluded from the win rate.</p>
-        {noWinner.length > 0 && <p className="mb-3 text-sm">Choose a winning contractor for {noWinner.map(b => <Link className="mr-2 underline" to={`/bids/${b.id}`} key={b.id}><span className="code-text">{b.job_number}</span></Link>)}</p>}
-        {byGC.length === 0 ? (
-          <p className="rounded-lg border-2 border-dashed border-slate-300 bg-white p-5 text-sm text-slate-500">
-            No bids linked to contractors yet.
-          </p>
-        ) : (
-          <div className="overflow-x-auto rounded-lg border-2 border-slate-800 bg-white">
-            <table className="responsive-record-table w-full text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 text-left font-mono text-[10px] uppercase tracking-wider text-slate-400">
-                  <th className="px-4 py-2 font-medium">Contractor</th>
-                  <th className="px-2 py-2 font-medium text-right">Bids</th>
-                  <th className="px-2 py-2 font-medium text-right">Won</th>
-                  <th className="px-2 py-2 font-medium text-right">Lost</th>
-                  <th className="px-2 py-2 font-medium text-right">Win rate</th>
-                  <th className="px-4 py-2 font-medium text-right">Confirmed value</th>
-                </tr>
-              </thead>
-              <tbody>
-                {byGC.map((r) => (
-                  <tr key={r.customer.id} className="border-t border-slate-100">
-                    <td data-label="Contractor" className="px-4 py-2">
-                      <Link to={`/contractors/${r.customer.id}`} className="hover:underline">
-                        {r.customer.company}
-                      </Link>
-                    </td>
-                    <td data-label="Bids" className="px-2 py-2 text-right tabular-nums">{r.total}</td>
-                    <td data-label="Won" className="px-2 py-2 text-right tabular-nums text-emerald-700">{r.won}</td>
-                    <td data-label="Lost" className="px-2 py-2 text-right tabular-nums">{r.lost}</td>
-                    <td data-label="Win rate" className="px-2 py-2 text-right tabular-nums">
-                      {r.winRate == null ? '—' : `${Math.round(r.winRate * 100)}%`}
-                    </td>
-                    <td data-label="Confirmed value" className="px-4 py-2 text-right tabular-nums">{r.confirmedCount || !r.won ? fmtMoney(r.confirmedValue) : '—'}{r.estimateCount > 0 && <small className="block font-normal">{fmtMoney(r.estimateValue)} estimated</small>}{r.unavailable > 0 && <small className="block font-normal">{r.unavailable} unavailable</small>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        {totals.unavailable > 0 && <p className="report-note" role="status">{totals.unavailable} won {totals.unavailable === 1 ? 'job has' : 'jobs have'} no value recorded, so {totals.unavailable === 1 ? 'it is' : 'they are'} left out of the totals.</p>}
+        {draftError && <p className="report-note" role="status">Estimates that aren’t confirmed couldn’t be loaded. Refresh to try again.</p>}
+        <details className="records-more"><summary>How this is counted</summary>
+          <p>Confirmed value is the signed contracts plus approved change orders, before tax. Jobs without a recorded award show their latest proposal or estimate instead, and never count as confirmed.</p>
+          <p>Margins come from the saved proposal and don’t change when a change order is approved.</p>
+          <p>Only the winning contractor gets credit for a job. When you win a job through someone else, it doesn’t count against the others who asked for the price.</p>
+        </details>
       </section>
 
-      {/* Won-job margins */}
-      <section>
-        <h2 className="mb-2 font-mono text-[11px] uppercase tracking-widest text-slate-500">
-          Won jobs — contract & proposal margin
-        </h2>
-        {wonBids.length === 0 ? (
-          <p className="rounded-lg border-2 border-dashed border-slate-300 bg-white p-5 text-sm text-slate-500">
-            Nothing won yet — get after it.
-          </p>
-        ) : (
-          <div className="overflow-hidden rounded-lg border-2 border-slate-800 bg-white">
-            {wonBids.map((b, i) => {
-              const rev = proposalRevision(b)
-              const value = bidValue(b)
-              return (
-                <Link
-                  key={b.id}
-                  to={`/bids/${b.id}`}
-                  className={`flex flex-wrap items-center gap-x-3 px-4 py-2.5 hover:bg-slate-50 ${i > 0 ? 'border-t border-slate-100' : ''}`}
-                >
-                  <span className="code-text text-xs text-slate-500">{b.job_number}</span>
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{b.name}</span>
-                  {!winners.has(b.id) && <span className="text-xs">No winning contractor</span>}
-                  {isWorkingValue(b) && <span className="text-xs text-slate-500">Estimate</span>}{valueNote(b) && <span className="text-xs text-slate-500">{valueNote(b)}</span>}
-                  <span className="text-sm font-semibold tabular-nums">{value == null ? '—' : fmtMoney(value)}</span>
-                  <span className="w-14 text-right text-xs tabular-nums text-slate-500" title="Proposal margin, not recalculated for approved change orders">
-                    {rev?.margin_pct == null ? '' : `${(Number(rev.margin_pct) * 100).toFixed(1)}%`}
-                  </span>
-                </Link>
-              )
-            })}
-          </div>
-        )}
+      <section className="records" aria-labelledby="report-contractors">
+        <div className="report-title"><h2 id="report-contractors">Contractors</h2></div>
+        {noWinner.length > 0 && <p className="report-note">These won jobs don’t say who won them, so no contractor gets the credit: {noWinner.map((b, i) => <span key={b.id}>{i > 0 && ', '}<Link to={`/bids/${b.id}`}>{b.name}</Link></span>)}.</p>}
+        {contractors.length === 0 ? <ListEmpty title="No contractors yet">Add a contractor to a bid and their results show up here.</ListEmpty> : <table>
+          <thead><tr>{heading('company', 'Contractor')}{heading('rate', 'Win rate')}{heading('total', 'Bids')}{heading('won', 'Won')}{heading('lost', 'Lost')}{heading('value', 'Confirmed value')}</tr></thead>
+          <tbody>{contractors.map(r => <tr key={r.customer.id}>
+            <td className="is-name"><Link to={`/contractors/${r.customer.id}`}>{r.customer.company}</Link></td>
+            <td data-label="Win rate" className="is-number">{r.winRate == null ? <span className="is-muted">No answers yet</span> : <span className="report-rate"><span aria-hidden="true"><i style={{ width: percent(r.winRate) }} /></span>{percent(r.winRate)}</span>}</td>
+            <td data-label="Bids" className="is-number">{r.total}</td>
+            <td data-label="Won" className="is-number">{r.won}</td>
+            <td data-label="Lost" className="is-number">{r.lost}</td>
+            <td data-label="Confirmed" className="is-number">{r.confirmedCount > 0 ? fmtMoney(r.confirmedValue) : <span className="is-muted">{r.won ? 'Not confirmed' : '—'}</span>}{r.estimateCount > 0 && <small>{fmtMoney(r.estimateValue)} not confirmed</small>}{r.unavailable > 0 && <small>{r.unavailable} without a value</small>}</td>
+          </tr>)}</tbody>
+        </table>}
       </section>
-    </div>
-  )
-}
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="construction-report-metric">
-      <dt>{label}</dt>
-      <dd>{value}</dd>
+      <section className="records" aria-labelledby="report-won">
+        <div className="report-title"><h2 id="report-won">Won jobs</h2></div>
+        {wonBids.length === 0 ? <ListEmpty title="Nothing won yet">Mark a bid as won and it shows up here with its value and margin.</ListEmpty> : <table>
+          <thead><tr><th scope="col">Job</th><th scope="col">Contractor</th><th scope="col" className="is-number">Value</th><th scope="col" className="is-number">Proposal margin</th></tr></thead>
+          <tbody>{wonBids.map(b => {
+            const rev = proposalRevision(b)
+            const value = bidValue(b)
+            const winner = customers.find(c => c.id === winners.get(b.id))
+            return <tr key={b.id}>
+              <td className="is-name"><Link to={`/bids/${b.id}`}>{b.name}</Link><small className="code-text">{b.job_number}</small></td>
+              <td data-label="Contractor">{winner?.company ?? <span className="is-muted">Not chosen</span>}</td>
+              <td data-label="Value" className="is-number">{value == null ? '—' : fmtMoney(value)}{(isWorkingValue(b) || valueNote(b)) && <small>{isWorkingValue(b) ? 'Estimate, award not recorded' : valueNote(b)}</small>}</td>
+              <td data-label="Margin" className="is-number">{rev?.margin_pct == null ? '—' : percent(Number(rev.margin_pct), 1)}</td>
+            </tr>
+          })}</tbody>
+        </table>}
+      </section>
     </div>
   )
 }

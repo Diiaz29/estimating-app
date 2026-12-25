@@ -56,14 +56,9 @@
     .zaid-app .estimate-area-nav h2 { grid-column:1 / -1; }
     .zaid-app .estimate-area-nav button { min-width:0; min-height:44px; }
   }
-  @media (max-width:1100px) {
-    .zaid-app .zaid-reports { grid-template-columns:minmax(0, 1fr); }
-    .zaid-app .zaid-reports > * { grid-column:1; }
-  }
   @media (max-width:360px) { .zaid-app .estimate-area-nav { grid-template-columns:minmax(0, 1fr); } }
   .zaid-app .construction-heading-actions { flex-wrap:wrap; min-width:0; }
   @media (max-width:800px) { .zaid-app .construction-time-report-heading { flex-wrap:wrap; } }
-  @media (min-width:701px) and (max-width:1000px) { .zaid-app .team-calendar-create-actions { flex-direction:column; } }
   @media (max-width:640px) {
     .zaid-app table.phone-cards:not(.light-doc *) { min-width:0; }
     .zaid-app .phone-cards, .zaid-app .phone-cards :is(tbody, tfoot) { display:block; }

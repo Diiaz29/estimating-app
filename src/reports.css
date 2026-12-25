@@ -1,0 +1,20 @@
+@media screen {
+  .reports { display:grid; grid-template-columns:minmax(0, 1fr); gap:20px; }
+  .report-figures { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:20px; margin:0; padding:20px; }
+  .report-figures > div { min-width:0; }
+  .report-figures dt { color:var(--z-muted); font-size:14px; }
+  .report-figures dd { margin:4px 0; font-size:26px; font-weight:600; line-height:1.25; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+  .report-figures small { color:var(--z-muted); font-size:13px; line-height:1.45; }
+  .report-title { padding:18px 20px 14px; }
+  .zaid-app .report-title h2 { margin:0; font-size:18px; font-weight:600; line-height:1.3; }
+  .report-note { max-width:80ch; margin:0; padding:0 20px 16px; color:var(--z-muted); font-size:14px; line-height:1.5; }
+  .report-note a { color:var(--z-ink); text-decoration:underline; text-underline-offset:3px; }
+  .report-rate { display:inline-flex; align-items:center; justify-content:flex-end; gap:10px; }
+  .report-rate > span { width:88px; height:8px; border-radius:4px; background:var(--z-soft); overflow:hidden; }
+  .report-rate i { display:block; height:100%; border-radius:4px; background:var(--z-accent); }
+  @media (max-width:640px) {
+    .report-figures { grid-template-columns:repeat(2, minmax(0, 1fr)); padding:16px; }
+    .report-figures dd { font-size:21px; }
+    .report-title, .report-note { padding-inline:16px; }
+  }
+}

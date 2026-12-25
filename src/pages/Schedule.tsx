@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
+import type { CSSProperties, PointerEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import CapacityPlanner from '../components/CapacityPlanner'
 import '../planning.css'
@@ -7,13 +7,15 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { usePhone } from '../lib/phone'
 import type { Bid } from '../lib/types'
-import { parseDay, toDay } from '../lib/schedule'
+import { parseDay, shortDay, toDay } from '../lib/schedule'
+import { dayOfEvent, nextEventDay, weekLanes } from '../lib/calendarLanes'
 import { calendarDays, eventOnDay, moveEventRange, EVENT_KINDS, eventValidation, JOB_COLORS, sortEvents } from '../lib/calendar'
 import type { CalendarEvent, EventKind } from '../lib/calendar'
 import type { Holiday } from '../lib/holidays'
 import { estimateJobDates } from '../lib/calendarJobDates'
 import Modal from '../components/Modal'
 import ConfirmDialog from '../components/ConfirmDialog'
+import Loading from '../components/Loading'
 import LoadError from '../components/LoadError'
 import UiIcon from '../components/UiIcon'
 import '../calendar.css'
@@ -38,11 +40,8 @@ export default function Schedule() {
   const [chosenView, setView] = useState<'calendar' | 'list'>(() => window.matchMedia('(max-width: 640px)').matches ? 'list' : 'calendar')
   const view = phone ? 'list' : chosenView
   const [selectedJobs, setSelectedJobs] = useState<string[]>([])
-  const [includeGeneral, setIncludeGeneral] = useState(true)
   const [selectedKinds, setSelectedKinds] = useState<EventKind[]>(['custom', 'build', 'install'])
   const [jobSearch, setJobSearch] = useState('')
-  const [selectedDay, setSelectedDay] = useState(() => toDay(new Date()))
-  const [filtersOpen, setFiltersOpen] = useState(() => !window.matchMedia('(max-width: 700px)').matches)
   const [addingJobDates, setAddingJobDates] = useState(false)
   const [dateJob, setDateJob] = useState('')
   const [jobDateError, setJobDateError] = useState<string | null>(null)
@@ -108,12 +107,15 @@ export default function Schedule() {
   }, [loading, loadError, addFor, openFor, events, jobs, canSchedule, setSearch])
 
   const colorFor = (id: string | null) => id && jobs.some(job => job.id === id) ? JOB_COLORS[jobs.findIndex(job => job.id === id) % JOB_COLORS.length] : '#534741'
-  const visible = sortEvents(events.filter(event => selectedKinds.includes(event.kind) && (event.bid_id ? selectedJobs.length === 0 || selectedJobs.includes(event.bid_id) : includeGeneral && selectedJobs.length === 0)))
-  const filtered = selectedJobs.length > 0 || !includeGeneral || selectedKinds.length !== 3
-  const filterSummary = `${selectedJobs.length === 0 ? 'All jobs' : `${selectedJobs.length} ${selectedJobs.length === 1 ? 'job' : 'jobs'}`}${includeGeneral && selectedJobs.length === 0 ? ' + general events' : ''} · ${selectedKinds.length === 3 ? 'All event types' : selectedKinds.length === 0 ? 'No event types' : selectedKinds.map(kind => EVENT_KINDS[kind]).join(', ')}`
+  const today = toDay(new Date())
+  const visible = sortEvents(events.filter(event => selectedKinds.includes(event.kind) && (!selectedJobs.length || (!!event.bid_id && selectedJobs.includes(event.bid_id)))))
+  const filtered = selectedJobs.length > 0 || selectedKinds.length !== 3
   const jobsWithoutDates = jobs.filter(job => !job.completed_at && !events.some(event => event.bid_id === job.id && (event.kind === 'build' || event.kind === 'install')))
-  const matchingJobs = jobs.filter(job => !job.completed_at && `${job.job_number} ${job.name}`.toLowerCase().includes(jobSearch.trim().toLowerCase()))
-  function resetFilters() { setSelectedJobs([]); setIncludeGeneral(true); setSelectedKinds(['custom', 'build', 'install']); setJobSearch('') }
+  // Soonest first, so the list reads as what is coming up.
+  const activeJobs = jobs.filter(job => !job.completed_at).map(job => ({ job, next: nextEventDay(events, job.id, today) }))
+    .sort((a, b) => (a.next ?? '9999').localeCompare(b.next ?? '9999') || a.job.name.localeCompare(b.job.name))
+  const matchingJobs = activeJobs.filter(({ job }) => `${job.job_number} ${job.name}`.toLowerCase().includes(jobSearch.trim().toLowerCase()))
+  function resetFilters() { setSelectedJobs([]); setSelectedKinds(['custom', 'build', 'install']); setJobSearch('') }
   const monthDays = calendarDays(month).filter(day => day.slice(0, 7) === toDay(month).slice(0, 7) && (visible.some(event => eventOnDay(event, day)) || (!filtered && holidays.has(day))))
   // A phone opens on what is coming up, with the days already gone one tap away.
   const [showPast, setShowPast] = useState(false)
@@ -183,26 +185,38 @@ export default function Schedule() {
     if (day !== fromDay) void persist(moveEventRange(event, fromDay, day))
   }
   const holidayNote = (day: string) => holidays.has(day) && <p className="team-calendar-holiday">{holidays.get(day)}<span>Shop closed</span></p>
-  function eventCard(event: CalendarEvent, draggable = false, occurrenceDay = event.event_date) {
+  // A bar can cover several days, so the day comes from where the pointer is across the week.
+  const dayAt = (x: number, y: number) => {
+    const week = document.elementsFromPoint(x, y).map(element => element.closest<HTMLElement>('[data-week]')).find(Boolean)
+    if (!week) return null
+    const box = week.getBoundingClientRect()
+    const date = parseDay(week.dataset.week!)
+    date.setDate(date.getDate() + Math.min(6, Math.max(0, Math.floor((x - box.left) / box.width * 7))))
+    return toDay(date)
+  }
+  function eventCard(event: CalendarEvent, day: string, bar?: { start: number; days: number; lane: number; begins: boolean; ends: boolean }) {
     const job = jobs.find(row => row.id === event.bid_id)
-    return <div key={event.id} className="team-calendar-event" style={{ '--event-color': colorFor(event.bid_id) } as CSSProperties}
-      >
-      <button className="team-calendar-event-body" title={`${event.title}${job ? ` · ${job.name}` : ''}`} data-movable={draggable && canSchedule && !busy} draggable={draggable && canSchedule && !busy}
-        onDragStart={e => { pointerDrag.current = null; e.dataTransfer.setData('text/calendar-event', event.id); e.dataTransfer.setData('text/calendar-day', occurrenceDay); e.dataTransfer.effectAllowed = 'move'; const card = e.currentTarget.closest<HTMLElement>('.team-calendar-event'); if (card) { const rect = card.getBoundingClientRect(); e.dataTransfer.setDragImage(card, e.clientX - rect.left, e.clientY - rect.top) } }}
-        onDragEnd={() => { pointerDrag.current = null; setDropDay(null) }} onClick={e => { if (!draggable || !canSchedule || e.detail === 0) open(event) }}
-        onPointerDown={e => { if (!draggable || !canSchedule || busy || e.button !== 0 || e.pointerType === 'mouse') return; e.currentTarget.setPointerCapture(e.pointerId); suppressClick.current = false; pointerDrag.current = { event, day: occurrenceDay, x: e.clientX, y: e.clientY, moved: false } }}
-        onPointerMove={e => { const drag = pointerDrag.current; if (!drag) return; if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) drag.moved = true; if (drag.moved) setDropDay(document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-calendar-day]')?.dataset.calendarDay ?? null) }}
-        onPointerUp={e => { const drag = pointerDrag.current; pointerDrag.current = null; setDropDay(null); suppressClick.current = !!drag?.moved; const day = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-calendar-day]')?.dataset.calendarDay; if (drag?.moved && day) move(drag.event, day, drag.day) }}
-        onPointerCancel={() => { pointerDrag.current = null; setDropDay(null) }}
-        aria-label={`${event.title}${job ? `, ${job.name}` : ''}, ${dayLabel(occurrenceDay)}`}>
-        <strong>{event.event_time ? `${event.event_time.slice(0, 5)} · ` : ''}{event.kind === 'custom' ? event.title + (job ? ' - ' + job.name : '') : `${EVENT_KINDS[event.kind]} · ${job?.name ?? event.title}`}</strong>
-      </button>
-      {draggable && canSchedule && <button type="button" className="team-calendar-edit" title="Edit event" aria-label={"Edit " + event.title + (job ? " for " + job.name : "")} disabled={busy} onClick={() => open(event)}><UiIcon name="pen" /></button>}
-    </div>
+    const movable = !!bar && canSchedule && !busy
+    const time = event.event_time && new Date(`2000-01-01T${event.event_time}`).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+    const name = job?.name ?? event.title
+    const detail = [job && (event.kind === 'custom' ? event.title : EVENT_KINDS[event.kind]), time, !bar && dayOfEvent(event, day)].filter(Boolean).join(' · ')
+    const last = event.end_date && event.end_date !== event.event_date ? ` to ${dayLabel(event.end_date)}` : ''
+    return <button type="button" key={event.id} className={`team-calendar-event${bar && !bar.begins ? ' runs-in' : ''}${bar && !bar.ends ? ' runs-on' : ''}`} data-movable={movable} draggable={movable}
+      style={{ '--event-color': colorFor(event.bid_id), ...(bar && { gridColumn: `${bar.start + 1} / span ${bar.days}`, gridRow: bar.lane + 2 }) } as CSSProperties}
+      aria-label={`${name}${detail ? `, ${detail}` : ''}, ${dayLabel(event.event_date)}${last}`}
+      onClick={() => { if (suppressClick.current) suppressClick.current = false; else open(event) }}
+      onDragStart={e => { pointerDrag.current = null; e.dataTransfer.setData('text/calendar-event', event.id); e.dataTransfer.setData('text/calendar-day', dayAt(e.clientX, e.clientY) ?? day); e.dataTransfer.effectAllowed = 'move' }}
+      onDragEnd={() => { pointerDrag.current = null; setDropDay(null) }}
+      onPointerDown={e => { suppressClick.current = false; if (!movable || e.button !== 0 || e.pointerType === 'mouse') return; e.currentTarget.setPointerCapture(e.pointerId); pointerDrag.current = { event, day: dayAt(e.clientX, e.clientY) ?? day, x: e.clientX, y: e.clientY, moved: false } }}
+      onPointerMove={(e: PointerEvent) => { const drag = pointerDrag.current; if (!drag) return; if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) drag.moved = true; if (drag.moved) setDropDay(dayAt(e.clientX, e.clientY)) }}
+      onPointerUp={e => { const drag = pointerDrag.current; pointerDrag.current = null; setDropDay(null); suppressClick.current = !!drag?.moved; const to = dayAt(e.clientX, e.clientY); if (drag?.moved && to) move(drag.event, to, drag.day) }}
+      onPointerCancel={() => { pointerDrag.current = null; setDropDay(null) }}>
+      <strong>{name}</strong>{detail && <span>{detail}</span>}
+    </button>
   }
 
   if (loadError) return <LoadError subject="team calendar" error={loadError} retry={() => setReload(n => n + 1)} />
-  if (loading) return <p>Loading calendar…</p>
+  if (loading) return <Loading label="Loading the calendar" />
   const tabs = canSchedule && !phone && <nav className="index-tabs analysis-tabs print:hidden" aria-label="Schedule">
     <button aria-pressed={!capacity} onClick={() => setSearch({})}>Calendar</button>
     <button aria-pressed={capacity} onClick={() => setSearch({ view: 'capacity' })}>Capacity</button>
@@ -211,7 +225,6 @@ export default function Schedule() {
     onCalendar={(job, day) => {
       resetFilters()
       setSelectedJobs([job.id])
-      setSelectedDay(day)
       const target = parseDay(day)
       setMonth(new Date(target.getFullYear(), target.getMonth(), 1))
       if (jobsWithoutDates.some(row => row.id === job.id)) {
@@ -226,45 +239,47 @@ export default function Schedule() {
       <div className="team-calendar-month"><button className="index-secondary" aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}><UiIcon name="left" /></button><h2>{month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h2><button className="index-secondary" aria-label="Next month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}><UiIcon name="right" /></button><button className="index-secondary" onClick={() => setMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1))}>Today</button></div>
       {!phone && <div className="team-calendar-views" aria-label="Calendar view"><button className="index-secondary" aria-pressed={view === 'calendar'} onClick={() => setView('calendar')}>Month</button><button className="index-secondary" aria-pressed={view === 'list'} onClick={() => setView('list')}>List</button></div>}
     </div>
-    <div className="team-calendar-filter-bar">
-      {canSchedule && <div className="team-calendar-create-actions"><button className="index-primary team-calendar-create" onClick={() => open(blank(selectedDay))}><span aria-hidden="true">+</span> Create event</button><button className="index-primary team-calendar-create" onClick={() => { setDateJob(''); setJobDateError(null); setAddingJobDates(true) }}>Add job dates</button></div>}
-      {!phone && <nav className="team-calendar-mini" aria-label="Choose a calendar date">
-        <div className="team-calendar-mini-heading"><strong>{month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</strong><button aria-label="Previous month in mini calendar" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}><UiIcon name="left" /></button><button aria-label="Next month in mini calendar" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}><UiIcon name="right" /></button></div>
-        <div className="team-calendar-mini-grid">{['S','M','T','W','T','F','S'].map((label,index) => <span key={index}>{label}</span>)}{calendarDays(month).map(day => <button key={day} aria-label={`Choose ${dayLabel(day)}`} aria-pressed={selectedDay === day} className={`${day === toDay(new Date()) ? 'mini-today' : ''} ${day.slice(0,7) !== toDay(month).slice(0,7) ? 'mini-outside' : ''}`} onClick={() => { setSelectedDay(day); setMonth(new Date(parseDay(day).getFullYear(),parseDay(day).getMonth(),1)) }}>{parseDay(day).getDate()}</button>)}</div>
-      </nav>}
-      {!phone && <details open={filtersOpen} onToggle={e => setFiltersOpen(e.currentTarget.open)} className="team-calendar-filters" onKeyDown={e => { if (e.key === 'Escape') { setFiltersOpen(false); e.currentTarget.querySelector('summary')?.focus() } }}>
-        <summary>My jobs{filtered && <span>Filtered</span>}<UiIcon name="down" /></summary>
-        <div className="team-calendar-filter-panel">
-          <fieldset className="team-calendar-job-filter"><legend>Jobs</legend>
-            <input type="search" aria-label="Search jobs to show" placeholder="Search job name or number" value={jobSearch} onChange={e => setJobSearch(e.target.value)} />
-            <div className="team-calendar-job-options">
-              {matchingJobs.map(job => <div className="team-calendar-job-row" key={job.id}><label><input type="checkbox" checked={selectedJobs.includes(job.id)} onChange={e => { const checked = e.target.checked; setSelectedJobs(previous => { const ids = previous; return checked ? [...new Set([...ids, job.id])] : ids.filter(id => id !== job.id) }) }} /><i style={{ backgroundColor: colorFor(job.id) }} aria-hidden="true" /><span><strong>{job.name}</strong><small>{job.job_number}{job.completed_at ? ' · Completed' : ''}</small></span></label></div>)}
-              {!matchingJobs.length && <p>No jobs match “{jobSearch}”.</p>}
-            </div>
-            <div className="team-calendar-filter-actions"><button className="index-primary team-calendar-create" type="button" onClick={() => setSelectedJobs([])} disabled={selectedJobs.length === 0}>Clear selection</button></div>
-          </fieldset>
-          <div className="team-calendar-event-filters"><fieldset><legend>Event types</legend>{(Object.keys(EVENT_KINDS) as EventKind[]).map(kind => <label key={kind}><input type="checkbox" checked={selectedKinds.includes(kind)} onChange={e => { const checked = e.target.checked; setSelectedKinds(previous => checked ? [...previous, kind] : previous.filter(value => value !== kind)) }} />{kind === 'custom' ? 'Custom events' : EVENT_KINDS[kind]}</label>)}</fieldset>
-            <fieldset><legend>General events</legend><label><input type="checkbox" checked={includeGeneral} onChange={e => setIncludeGeneral(e.target.checked)} />Include events without a job</label></fieldset>
-          </div>
-        </div>
-      </details>}
-      {(!phone || filtered) && <div className="team-calendar-filter-summary"><span>{filterSummary}</span>{filtered && <button type="button" onClick={resetFilters}>Reset filters</button>}</div>}
+    <div className="team-calendar-side">
+      {canSchedule && <div className="team-calendar-create"><button type="button" className="index-primary" onClick={() => open(blank(month <= new Date() && toDay(month).slice(0, 7) === today.slice(0, 7) ? today : toDay(month)))}>Add event</button><button type="button" className="index-secondary" onClick={() => { setDateJob(''); setJobDateError(null); setAddingJobDates(true) }}>Add job dates</button></div>}
+      {!phone && <>
+        <section className="team-calendar-jobs" aria-labelledby="calendar-jobs">
+          <div><h3 id="calendar-jobs">Jobs</h3>{selectedJobs.length > 0 && <button type="button" onClick={() => setSelectedJobs([])}>Show all</button>}</div>
+          {activeJobs.length > 12 && <input type="search" aria-label="Search jobs" placeholder="Job name or number" value={jobSearch} onChange={e => setJobSearch(e.target.value)} />}
+          <ul>{matchingJobs.map(({ job, next }) => {
+            const on = selectedJobs.includes(job.id)
+            const undated = canSchedule && jobsWithoutDates.some(row => row.id === job.id)
+            return <li key={job.id}>
+              <button type="button" aria-pressed={on} title={on ? 'Stop showing only this job' : 'Show only this job'} onClick={() => setSelectedJobs(previous => on ? previous.filter(id => id !== job.id) : [...previous, job.id])}>
+                <i style={{ backgroundColor: colorFor(job.id) }} aria-hidden="true" /><span>{job.name}<small>{next ? next === today ? 'Today' : shortDay(next, today) : 'Nothing coming up'}</small></span>
+              </button>
+              {undated && <button type="button" className="team-calendar-add-dates" aria-label={`Add dates for ${job.name}`} onClick={() => { setDateJob(job.id); setJobDateError(null); setAddingJobDates(true) }}>Add dates</button>}
+            </li>
+          })}</ul>
+          {!matchingJobs.length && <p>{activeJobs.length ? `No jobs match “${jobSearch}”.` : 'Won jobs show up here.'}</p>}
+        </section>
+        <fieldset className="team-calendar-kinds"><legend>Show</legend>{(['build', 'install', 'custom'] as const).map(kind => <label key={kind}><input type="checkbox" checked={selectedKinds.includes(kind)} onChange={e => { const checked = e.target.checked; setSelectedKinds(previous => checked ? [...previous, kind] : previous.filter(value => value !== kind)) }} />{kind === 'custom' ? 'Other events' : EVENT_KINDS[kind]}</label>)}</fieldset>
+      </>}
     </div>
-    {filtered && <p className="team-calendar-filter-count" role="status">{monthEvents.length} {monthEvents.length === 1 ? 'event' : 'events'} shown this month{monthEvents.length === 0 ? '. Try selecting more jobs or event types.' : '.'}</p>}
+    {filtered && <p className="team-calendar-filter-count" role="status">{monthEvents.length ? `Showing ${monthEvents.length} ${monthEvents.length === 1 ? 'event' : 'events'} this month${selectedJobs.length ? `, only for ${selectedJobs.length === 1 ? jobs.find(job => job.id === selectedJobs[0])?.name : `${selectedJobs.length} jobs`}` : ''}.` : 'Nothing this month matches what you chose to show.'} <button type="button" onClick={resetFilters}>Show everything</button></p>}
     {error && !editor && <p className="team-calendar-error" role="alert">{error}</p>}
-    {!phone && <p className="team-calendar-hint">{canSchedule ? 'Click a date to add an event. Drag an event to move it, or open it to choose a date.' : 'Open an event to see its details. Your account has view-only access.'}{isAdmin && <> <Link to="/settings?section=holidays">Set company holidays</Link></>}</p>}
+    {!phone && <p className="team-calendar-hint">{canSchedule ? 'Click a day to add an event. Click an event to change it, or drag it to another day.' : 'Click an event to see its details.'}{isAdmin && <> <Link to="/settings?section=holidays">Set company holidays</Link></>}</p>}
     <p className="sr-only" role="status">{notice}</p>
     {view === 'calendar' ? <div className="team-calendar-scroll"><div className="team-calendar-grid">
       {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => <div className="team-calendar-weekday" key={day}>{day}</div>)}
-      {calendarDays(month).map(day => <section key={day} aria-label={dayLabel(day)} data-calendar-day={day} className={`team-calendar-day${day.slice(0, 7) !== toDay(month).slice(0, 7) ? ' outside-month' : ''}${day === toDay(new Date()) ? ' is-today' : ''}${day === selectedDay ? ' is-selected-day' : ''}${holidays.has(day) ? ' is-holiday' : ''}${dropDay === day ? ' is-drop-target' : ''}`}
-        onDragOver={e => { if (canSchedule && !busy && e.dataTransfer.types.includes('text/calendar-event')) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setDropDay(day) } }}
-        onDrop={e => { e.preventDefault(); const event = events.find(row => row.id === e.dataTransfer.getData('text/calendar-event')); if (event && canSchedule && !busy) move(event, day, e.dataTransfer.getData('text/calendar-day') || event.event_date) }}>
-        <button className="team-calendar-day-number" disabled={!canSchedule || busy} aria-label={`Add event on ${dayLabel(day)}`} onClick={() => open(blank(day))}><time dateTime={day}>{parseDay(day).getDate()}</time><span aria-hidden="true">+</span></button>
-        {holidayNote(day)}
-        {visible.filter(event => eventOnDay(event, day)).map(event => eventCard(event, true, day))}
-      </section>)}
-    </div></div> : <div className="team-calendar-agenda">{pastDays.length > 0 && <button type="button" className="index-secondary phone-past" aria-expanded={showPast} onClick={() => setShowPast(!showPast)}>{showPast ? 'Hide earlier days' : 'Show earlier this month'}</button>}{agendaDays.length ? agendaDays.map(day => <section key={day}><h3>{parseDay(day).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</h3><div>{holidayNote(day)}{visible.filter(event => eventOnDay(event, day)).map(event => eventCard(event, false, day))}</div></section>) : <div className="team-calendar-empty"><h3>{pastDays.length ? 'Nothing else this month' : 'No events this month'}</h3><p>Add a ready-to-ship date, an installation, or your own event.</p>{canSchedule && <button className="index-secondary" onClick={() => open(blank(toDay(month)))}>Add event</button>}</div>}</div>}
-    {!phone && <details className="team-calendar-details"><summary>Detailed job schedules</summary><p>Existing production tasks are kept here, separate from your calendar dates.</p>{jobs.map(job => <Link key={job.id} to={`/bids/${job.id}/schedule`}>{job.job_number} · {job.name}</Link>)}</details>}
+      {Array.from({ length: calendarDays(month).length / 7 }, (_, index) => calendarDays(month).slice(index * 7, index * 7 + 7)).map(week => {
+        const bars = weekLanes(week, visible)
+        const lanes = Math.max(0, ...bars.map(bar => bar.lane + 1))
+        return <div key={week[0]} data-week={week[0]} className="team-calendar-week" style={{ gridTemplateRows: `auto ${lanes ? `repeat(${lanes}, auto) ` : ''}minmax(12px, 1fr)` }}
+          onDragOver={e => { if (canSchedule && !busy && e.dataTransfer.types.includes('text/calendar-event')) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setDropDay(dayAt(e.clientX, e.clientY)) } }}
+          onDrop={e => { e.preventDefault(); const event = events.find(row => row.id === e.dataTransfer.getData('text/calendar-event')); const day = dayAt(e.clientX, e.clientY); if (event && day && canSchedule && !busy) move(event, day, e.dataTransfer.getData('text/calendar-day') || event.event_date) }}>
+          {week.map((day, column) => <section key={day} aria-label={dayLabel(day)} data-calendar-day={day} style={{ gridColumn: column + 1 }} className={`team-calendar-day${day.slice(0, 7) !== toDay(month).slice(0, 7) ? ' outside-month' : ''}${day === today ? ' is-today' : ''}${holidays.has(day) ? ' is-holiday' : ''}${dropDay === day ? ' is-drop-target' : ''}`}>
+            <button className="team-calendar-day-number" disabled={!canSchedule || busy} aria-label={`Add event on ${dayLabel(day)}`} onClick={() => open(blank(day))}><time dateTime={day}>{parseDay(day).getDate()}</time>{canSchedule && <span aria-hidden="true">Add</span>}</button>
+            {holidayNote(day)}
+          </section>)}
+          {bars.map(bar => eventCard(bar.event, week[bar.start], bar))}
+        </div>
+      })}
+    </div></div> : <div className="team-calendar-agenda">{pastDays.length > 0 && <button type="button" className="index-secondary phone-past" aria-expanded={showPast} onClick={() => setShowPast(!showPast)}>{showPast ? 'Hide earlier days' : 'Show earlier this month'}</button>}{agendaDays.length ? agendaDays.map(day => <section key={day}><h3>{parseDay(day).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</h3><div>{holidayNote(day)}{visible.filter(event => eventOnDay(event, day)).map(event => eventCard(event, day))}</div></section>) : <div className="team-calendar-empty"><h3>{pastDays.length ? 'Nothing else this month' : 'No events this month'}</h3><p>Add a ready-to-ship date, an installation, or your own event.</p>{canSchedule && <button className="index-secondary" onClick={() => open(blank(toDay(month)))}>Add event</button>}</div>}</div>}
     {addingJobDates && <Modal title="Add job dates" onClose={() => { if (!busy) setAddingJobDates(false) }} className="team-calendar-modal team-calendar-job-dates-modal">
       <form onSubmit={e => { e.preventDefault(); void addJobDates() }}>
         <fieldset disabled={busy}>
@@ -286,9 +301,9 @@ export default function Schedule() {
         </fieldset>
         {editor.bid_id && <p className="team-calendar-job-color"><i style={{ backgroundColor: colorFor(editor.bid_id) }} />Matches this job’s color on the calendar.</p>}
         {error && <p className="team-calendar-error" role="alert">{error}</p>}
-        <div className="app-modal-actions">{canSchedule && events.some(event => event.id === editor.id) && <button type="button" className="modal-danger" disabled={busy} onClick={() => { setRemoving(editor); setEditor(null) }}>Remove event</button>}<button type="button" className="index-secondary" disabled={busy} onClick={() => setEditor(null)}>{canSchedule ? 'Cancel' : 'Close'}</button>{canSchedule && <button type="submit" className="index-primary" disabled={busy}>{busy ? 'Saving…' : 'Save event'}</button>}</div>
+        <div className="app-modal-actions">{canSchedule && events.some(event => event.id === editor.id) && <button type="button" className="modal-danger" disabled={busy} onClick={() => { setRemoving(editor); setEditor(null) }}>Remove</button>}<button type="button" className="index-secondary" disabled={busy} onClick={() => setEditor(null)}>{canSchedule ? 'Cancel' : 'Close'}</button>{canSchedule && <button type="submit" className="index-primary" disabled={busy}>{busy ? 'Saving…' : 'Save event'}</button>}</div>
       </form>
     </Modal>}
-    {removing && <ConfirmDialog title="Remove event?" message={`Remove “${removing.title}” and all its days from the calendar? This does not change the job or its detailed schedule.`} confirmLabel={busy ? 'Removing…' : 'Remove event'} onCancel={() => { if (!busy) setRemoving(null) }} onConfirm={() => void persist(removing, true)} />}
+    {removing && <ConfirmDialog title="Remove event?" message={`Remove “${removing.title}” and all its days from the calendar? This doesn’t change the job.`} confirmLabel={busy ? 'Removing…' : 'Remove event'} onCancel={() => { if (!busy) setRemoving(null) }} onConfirm={() => void persist(removing, true)} />}
   </div></>
 }

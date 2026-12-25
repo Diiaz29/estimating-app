@@ -1,10 +1,10 @@
 /* The request form, plus what only the order and stock lists need. */
 @media screen {
   .order-arrival label { display:flex; align-items:center; gap:8px; color:var(--z-muted); }
-  .order-arrival small { margin-top:4px; }
-  .order-arrival .is-late { margin-left:0; }
-  .stock-count { display:inline-flex; align-items:center; gap:8px; color:var(--z-muted); white-space:nowrap; }
-  .zaid-app .stock-count input { width:88px; text-align:right; }
+  .records .order-arrival small:is(small, .is-late) { display:block; margin-top:4px; }
+  .records .order-arrival small:not(.is-late) { margin-left:0; }
+  .stock-count { display:inline-flex; align-items:center; flex-wrap:wrap; gap:0 8px; color:var(--z-muted); }
+  .zaid-app .stock-count input { width:80px; text-align:right; }
   .records .stock-need { font-weight:600; }
   .stock-count-hint { color:var(--z-muted); font-size:13px; line-height:1.5; }
   .material-orders-error { color:#b32727; }

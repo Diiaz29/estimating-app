@@ -5,13 +5,6 @@ import { parseDay, toDay } from './schedule'
 
 const DAY = 86_400_000
 
-/** "Tue, Dec 29", with the year only when it isn't this one. */
-export function shortDay(day: string, today: string): string {
-  return parseDay(day).toLocaleDateString(undefined, {
-    weekday: 'short', month: 'short', day: 'numeric', ...(day.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }),
-  })
-}
-
 /** A saved moment as a day in the reader's own time zone. */
 export const localDay = (moment: string) => toDay(new Date(moment))
 

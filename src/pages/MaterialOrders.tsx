@@ -5,8 +5,8 @@ import { usePhone } from '../lib/phone'
 import { supabase } from '../lib/supabase'
 import { errorMessage } from '../lib/loadResults'
 import { orderNote } from '../lib/orderCoverage'
-import { daysAgo, daysLate, localDay, shortDay, sortOrders } from '../lib/orderList'
-import { toDay } from '../lib/schedule'
+import { daysAgo, daysLate, localDay, sortOrders } from '../lib/orderList'
+import { shortDay, toDay } from '../lib/schedule'
 import { loadMaterialRequests, saveMaterialRequest, ORDER_STATUSES, type MaterialRequest, type OrderStatus } from '../lib/materialRequests'
 import { useAutosave } from '../lib/useAutosave'
 import { ListEmpty, ListSearch, ListViews } from '../components/ListBits'
@@ -116,7 +116,8 @@ function Orders() {
   }
 
   const views = [
-    ...(Object.entries(ORDER_STATUSES) as [OrderStatus, string][]).map(([key, label]) => ({ key: key as View, label, count: count(key) })),
+    ...(Object.entries(ORDER_STATUSES) as [OrderStatus, string][]).map(([key, label]) => ({ key: key as View, label, count: count(key) }))
+      .filter(tab => tab.key !== 'cancelled' || tab.count > 0 || view === 'cancelled'),
     { key: 'all' as View, label: 'All', count: matching.length },
   ]
 
@@ -147,7 +148,7 @@ function Orders() {
         {filtered ? 'Check the spelling, or look under another tab above.' : canSchedule ? 'Requests from the team show up here as they come in.' : 'Ask for something a job or the shop needs, and follow it here.'}
       </ListEmpty> : <table>
         <thead><tr>
-          <th scope="col">Item</th><th scope="col" className="is-number">Quantity</th><th scope="col">Job</th><th scope="col">Requested by</th><th scope="col">Status</th>
+          <th scope="col">Item</th><th scope="col" className="is-number">Quantity</th><th scope="col">Job</th><th scope="col" className="is-extra">Requested by</th><th scope="col">Status</th>
           {canSchedule && <th scope="col"><span className="sr-only">Actions</span></th>}
         </tr></thead>
         <tbody>{shown.map(row => {
@@ -157,7 +158,7 @@ function Orders() {
             <td className="is-name"><strong>{row.title}</strong>{orderNote(row.notes).trim() && <small className={canSchedule ? 'records-note' : undefined}>{orderNote(row.notes).trim()}</small>}</td>
             <td className="is-number is-end">{Number(row.quantity).toLocaleString()} {row.unit}</td>
             <td>{job ? <Link to={`/bids/${job.id}`}>{job.name}<small className="code-text">{job.job_number}</small></Link> : destination(row)}</td>
-            <td className="is-muted">{personName(row.requested_by)}<small>{shortDay(localDay(row.created_at), today)}</small></td>
+            <td className="is-muted is-extra">{personName(row.requested_by)}</td>
             <td><OrderState row={row} today={today} edit={canSchedule ? async expected_on => {
               const { bid_id, title, quantity, unit, notes, status } = row
               put(await saveMaterialRequest(userId, { bid_id, title, quantity, unit, notes, status, expected_on }, preview, row))
