@@ -173,7 +173,7 @@ function Orders() {
         })}</tbody>
       </table>}
     </section>
-    {editing && <RequestForm key={editing === 'new' ? 'new' : editing.id} existing={editing === 'new' ? undefined : editing} jobs={jobs} onClose={() => setEditing(null)} onSave={async input => {
+    {editing && <RequestForm key={editing === 'new' ? 'new' : editing.id} existing={editing === 'new' ? undefined : editing} job={jobFilter} jobs={jobs} onClose={() => setEditing(null)} onSave={async input => {
       const existing = editing === 'new' ? undefined : editing
       const saved = await saveMaterialRequest(userId, input, preview, existing)
       if (existing) {

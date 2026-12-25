@@ -11,9 +11,11 @@ export const jobLabel = (job: Pick<OrderJob, 'job_number' | 'name'>) => `${job.j
 const UNITS = ['each', 'case', 'gal', 'ft']
 
 /** Ask for materials, or change an order that is already on the list. */
-export default function RequestForm({ existing, initial, jobs, onClose, onSave }: {
+export default function RequestForm({ existing, initial, job = '', jobs, onClose, onSave }: {
   existing?: MaterialRequest
   initial?: RequestInput
+  /** the job or "shop" already being looked at */
+  job?: string
   jobs: OrderJob[]
   onClose: () => void
   onSave: (input: RequestInput | RequestUpdate) => Promise<void>
@@ -22,7 +24,7 @@ export default function RequestForm({ existing, initial, jobs, onClose, onSave }
   const [title, setTitle] = useState(values?.title ?? '')
   const [quantity, setQuantity] = useState(String(values?.quantity ?? 1))
   const [unit, setUnit] = useState(values?.unit ?? 'each')
-  const [bidId, setBidId] = useState(values ? values.bid_id ?? 'shop' : '')
+  const [bidId, setBidId] = useState(values ? values.bid_id ?? 'shop' : job)
   const tag = orderTag(values?.notes ?? '')
   const [notes, setNotes] = useState(orderNote(values?.notes ?? ''))
   const [status, setStatus] = useState<OrderStatus>(existing?.status ?? 'requested')

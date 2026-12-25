@@ -2,7 +2,7 @@ import Loading from '../../components/Loading'
 import { assemblyCategory, assemblyProductNumber, formatAssemblyNumber, matchesAssembly } from '../../lib/assemblySearch'
 import { nextAssemblyNumber, previewAssemblyNumberSeries, type AssemblyNumberSeries } from '../../lib/assemblyNumberSeries'
 import ConfirmDialog from '../../components/ConfirmDialog'
-import LibraryCategories from '../../components/LibraryCategories'
+import { ListEmpty, ListSearch, ListViews } from '../../components/ListBits'
 import Modal from '../../components/Modal'
 import UiIcon from '../../components/UiIcon'
 import { useEffect, useMemo, useState } from 'react'
@@ -15,7 +15,7 @@ import { checkedWrite } from '../../lib/saveQueue'
 import { useAutosave } from '../../lib/useAutosave'
 import { checkAssembly } from './AssemblyDetail'
 import type { Assembly } from '../../lib/types'
-import { GroupTitle } from '../../components/LibraryBits'
+import { sentenceCase } from '../../lib/libraryPrices'
 
 const categoryNumbers = new Map([
   ['Base Cabinets', '10'],
@@ -34,6 +34,7 @@ type PreviewAssembly = Assembly & { product_number: string }
 export default function Assemblies() {
   const { canEdit } = useAuth()
   const [query, setQuery] = useState('')
+  const [view, setView] = useState<'all' | 'width'>('all')
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null)
   const [assemblies, setAssemblies] = useState<Assembly[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -193,136 +194,87 @@ export default function Assemblies() {
       .sort(([a, , aPrefix], [b, , bPrefix]) => Number(aPrefix ?? Infinity) - Number(bPrefix ?? Infinity) || a.localeCompare(b))
   }, [assemblies, savedCategories, previewAssemblies, series])
 
-  const sidebarCategories = grouped.map(([name, items, prefix]) => ({
-    name, count: items.length, number: prefix?.padStart(3, '0'),
-  }))
-
   const selectedCategory = grouped.some(([category]) => category === categoryFilter) ? categoryFilter : null
   const editableCategory = selectedCategory && !categoryNumbers.has(selectedCategory)
     ? series.find(row => row.category === selectedCategory && row.subcategory === null)
     : undefined
+  const needsWidth = (a: Assembly) => a.pricing_unit === 'EA' && !a.width_confirmed
+  // A category you picked shows even when it's empty, so there is somewhere to add to.
   const visibleGroups = grouped
     .filter(([category]) => selectedCategory === null || category === selectedCategory)
-    .map(([category, items]) => ({ category, items: items.filter(a => matchesAssembly(a, query)) }))
-    .filter(({ items }) => !query.trim() || items.length > 0)
+    .map(([category, items, prefix]) => ({ category, prefix, items: items.filter(a => matchesAssembly(a, query) && (view === 'all' || needsWidth(a))) }))
+    .filter(({ items }) => items.length > 0)
 
   if (error)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
   if (!assemblies) return <Loading />
 
-  const unconfirmed = assemblies.filter((a) => a.pricing_unit === 'EA' && !a.width_confirmed).length
+  const total = assemblies.length + previewAssemblies.length
+  const unconfirmed = assemblies.filter(needsWidth).length
+  const narrowed = !!query.trim() || view !== 'all'
 
   return (
-    <div className="zaid-page zaid-assemblies">
-      <div className="flex flex-wrap items-center gap-3">
-        <p className="text-sm text-slate-500">
-          Build and install minutes are total labor minutes for one assembly unit, not per person.
-          Priced per box (EA) or per foot (LF).
+    <div>
+      <div className="records-head">
+        <p className="records-intro">
+          <strong>{total} {total === 1 ? 'assembly' : 'assemblies'}</strong>
+          {unconfirmed > 0 && <span>{unconfirmed} with a width to check</span>}
         </p>
-        {canEdit && (
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            {editableCategory && (
-              <button type="button" className="index-secondary" onClick={() => setCategoryEditor({ original: editableCategory })}>Edit category</button>
-            )}
-            <button type="button" className="index-secondary" onClick={() => setCategoryEditor({})}>+ Add category</button>
-            <button type="button" className="index-primary" onClick={() => setAdding(true)}>+ Add assembly</button>
-          </div>
-        )}
+        {canEdit && <div>
+          <button type="button" className="index-secondary" onClick={() => setCategoryEditor({})}>Add category</button>
+          <button type="button" className="index-primary" onClick={() => setAdding(true)}>Add assembly</button>
+        </div>}
       </div>
-
-      {unconfirmed > 0 && (
-        <p className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
-          <span className="font-semibold">{unconfirmed} cabinet types</span> have proposed typical
-          widths that came from the spreadsheet conversion — open each one, check the width and the
-          per-box quantities, and hit <span className="font-semibold">Confirm width</span>.
-        </p>
-      )}
-
-      {savedNumber && <p role="status" className="mt-3 text-sm text-slate-500">
-        {numberingPreview ? 'Preview assembly added as' : 'Assembly added as'} {formatAssemblyNumber(savedNumber)}.
+      {savedNumber && <p role="status" className="records-alert">
+        {numberingPreview ? 'Preview assembly added as' : 'Assembly added as'} <span className="code-text">{formatAssemblyNumber(savedNumber)}</span>.
       </p>}
-
-      <div className="library-workspace">
-        <LibraryCategories
-          categories={sidebarCategories}
-          selected={selectedCategory}
-          onSelect={setCategoryFilter}
-        />
-        <div className="library-records">
-      <input type="search" aria-label="Search assemblies" placeholder="Search by product number or name"
-        className="input mt-0 mb-3 w-full max-w-sm" value={query} onChange={e => setQuery(e.target.value)} />
-      {visibleGroups.length === 0 && query.trim() && <p className="py-2 text-sm text-slate-500">No matching assemblies.</p>}
-      {visibleGroups.map(({ category, items }) => (
-        <section key={category} id={`library-${category}`}>
-          <GroupTitle>{category}</GroupTitle>
-          {items.length === 0 ? <p className="py-2 text-sm text-slate-500">No assemblies in this category yet.</p> : (
-          <div className="overflow-hidden rounded-lg border-2 border-slate-800 bg-white">
-            {items.map((a, i) => {
+      <section className="records assembly-list" aria-label="Assemblies">
+        <ListViews label="Which assemblies to show" view={view} onChange={setView} views={[{ key: 'all', label: 'All', count: total }, { key: 'width', label: 'Check width', count: unconfirmed }]} />
+        <div className="records-tools">
+          <ListSearch label="Search assemblies" placeholder="Name or product number" value={query} onChange={setQuery} />
+          <select aria-label="Category" value={selectedCategory ?? ''} onChange={event => setCategoryFilter(event.target.value || null)}>
+            <option value="">Every category</option>
+            {grouped.map(([name, items, prefix]) => <option key={name} value={name}>{prefix ? `${prefix.padStart(3, '0')} · ` : ''}{sentenceCase(name)} ({items.length})</option>)}
+          </select>
+          {canEdit && editableCategory && <button type="button" className="index-secondary" onClick={() => setCategoryEditor({ original: editableCategory })}>Edit category</button>}
+          {(narrowed || selectedCategory) && <button type="button" className="index-secondary" onClick={() => { setQuery(''); setCategoryFilter(null); setView('all') }}>Clear</button>}
+        </div>
+        {visibleGroups.length === 0 ? <ListEmpty title={narrowed ? view === 'width' && !query.trim() ? 'Every width is checked' : 'No assemblies match' : selectedCategory ? 'This category is empty' : 'No assemblies yet'}
+          action={!narrowed && canEdit ? <button type="button" className="index-secondary" onClick={() => setAdding(true)}>Add assembly</button> : undefined}>
+          {narrowed ? view === 'width' && !query.trim() ? 'New cabinets show up here until someone checks how wide they usually are.' : 'Check the spelling, or choose another category.' : 'An assembly is a cabinet, top or panel with its materials and labor, ready to add to a bid.'}
+        </ListEmpty> : <table>
+          <thead><tr>
+            <th scope="col">Assembly</th><th scope="col">Priced per</th><th scope="col" className="is-number">Build min</th><th scope="col" className="is-number">Install min</th><th scope="col">Usual width</th>
+            {canEdit && <th scope="col"><span className="sr-only">Actions</span></th>}
+          </tr></thead>
+          {visibleGroups.map(({ category, prefix, items }) => <tbody key={category}>
+            <tr className="records-group"><th colSpan={canEdit ? 6 : 5} scope="rowgroup">{sentenceCase(category)}<span>{prefix && <><span className="code-text">{prefix.padStart(3, '0')}</span>, </>}{items.length}</span></th></tr>
+            {items.map(a => {
               const productNumber = assemblyProductNumber(a)
               const previewRow = previewAssemblies.find(row => row.id === a.id)
-              return (
-                <div
-                  key={a.id}
-                  className={`relative flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 hover:bg-slate-50 ${i > 0 ? 'border-t border-slate-200' : ''}`}
-                >
-                  <span className="rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-slate-500">
-                    {a.pricing_unit}
-                  </span>
-                  {previewRow ? (
-                    <span className="flex min-w-0 flex-1 basis-40 flex-wrap items-baseline gap-x-2">
-                      {productNumber && <span className="font-mono text-xs tabular-nums text-slate-500">{productNumber}</span>}
-                      <span className="min-w-0 truncate text-sm font-medium">{a.name}</span>
-                      <span className="text-xs text-slate-500">Preview</span>
-                    </span>
-                  ) : (
-                    <Link to={`/libraries/assemblies/${a.id}`}
-                      className="flex min-w-0 flex-1 basis-40 flex-wrap items-baseline gap-x-2 before:absolute before:inset-0 focus-visible:underline">
-                      {productNumber && <span className="font-mono text-xs tabular-nums text-slate-500">{productNumber}</span>}
-                      <span className="min-w-0 truncate text-sm font-medium">{a.name}</span>
-                    </Link>
-                  )}
-                  {canEdit && !previewRow ? (
-                    <AssemblyMinutesEditor assembly={a} onSaved={minutes => {
-                      setAssemblies(current => current?.map(row => row.id === a.id ? { ...row, ...minutes } : row) ?? null)
-                    }} />
-                  ) : (
-                    <span className="text-xs text-slate-500 tabular-nums whitespace-nowrap">
-                      {Number(a.build_minutes)} min build · {Number(a.install_minutes)} min install
-                    </span>
-                  )}
-                  {a.pricing_unit === 'EA' && (
-                    <span
-                      className={`whitespace-nowrap rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider ${
-                        a.width_confirmed
-                          ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
-                          : 'border-amber-400 bg-amber-50 text-amber-800'
-                      }`}
-                    >
-                      {a.typical_width_in ? `${Number(a.typical_width_in)}"` : '?'} {a.width_confirmed ? '✓' : 'unconfirmed'}
-                    </span>
-                  )}
-                  {previewRow && <button type="button" className="relative z-10 text-xs text-red-600" onClick={event => {
-                    event.preventDefault()
-                    setRemovingPreview(previewRow)
-                  }}>Remove preview assembly</button>}
-                  {canEdit && !previewRow && series.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => void duplicate(a)}
-                      title="Duplicate this assembly with its bill of materials"
-                      className="relative z-10 text-slate-300 hover:text-slate-900"
-                    >
-                      <UiIcon name="copy" />
-                    </button>
-                  )}
-                </div>
-              )
+              return <tr key={a.id}>
+                <td className="is-name">
+                  {previewRow ? <strong>{a.name}</strong> : <Link to={`/libraries/assemblies/${a.id}`}>{a.name}</Link>}
+                  {(productNumber || previewRow) && <small>{productNumber && <span className="code-text">{productNumber}</span>}{previewRow && ' Preview'}</small>}
+                </td>
+                <td data-label="Priced per">{a.pricing_unit === 'EA' ? 'Box' : a.pricing_unit === 'LF' ? 'Foot' : 'Sq ft'}</td>
+                {canEdit && !previewRow ? <AssemblyMinutesEditor assembly={a} onSaved={minutes => {
+                  setAssemblies(current => current?.map(row => row.id === a.id ? { ...row, ...minutes } : row) ?? null)
+                }} /> : <><td data-label="Build min" className="is-number">{Number(a.build_minutes)}</td><td data-label="Install min" className="is-number">{Number(a.install_minutes)}</td></>}
+                <td data-label="Usual width">{a.pricing_unit !== 'EA' ? <span className="is-muted">—</span> : <>{a.typical_width_in ? `${Number(a.typical_width_in)} in` : 'Not set'}{!a.width_confirmed && <small className="is-due">Check width</small>}</>}</td>
+                {canEdit && <td className="is-action">
+                  {previewRow ? <button type="button" className="records-quiet" onClick={() => setRemovingPreview(previewRow)}>Remove preview</button>
+                    : series.length > 0 && <button type="button" className="records-pen" onClick={() => void duplicate(a)} title="Make a copy with its materials" aria-label={`Copy ${a.name}`}><UiIcon name="copy" /></button>}
+                </td>}
+              </tr>
             })}
-          </div>
-          )}
-        </section>
-      ))}
-      </div></div>
+          </tbody>)}
+        </table>}
+        <details className="records-more"><summary>How this works</summary>
+          <p>Build and install minutes are the total labor for one unit, not per person. They save as you leave the box, and new estimates use them right away.</p>
+          <p>The usual width turns feet of cabinets into a number of boxes. Open an assembly to check its width and materials.</p>
+        </details>
+      </section>
 
       {removingPreview && <ConfirmDialog
         title="Remove preview assembly"
@@ -406,9 +358,8 @@ function AssemblyMinutesEditor({ assembly, onSaved }: {
   const [typed, setTyped] = useState<Record<string, string>>(() =>
     Object.fromEntries(Object.entries(saver.drafts()).map(([field, value]) => [field, String(value ?? '')])))
   const box = (field: keyof AssemblyMinutes, label: string, name: string) => (
-    <label className="block text-xs text-slate-500">
-      {label}
-      <input type="number" min="0" step="any" className="input mt-1 w-20 tabular-nums"
+    <td data-label={label} className="is-number">
+      <input type="number" min="0" step="any" inputMode="decimal" className="assembly-minutes"
         aria-label={`${name} for ${assembly.name}`} aria-invalid={!!invalid[field]}
         value={typed[field] ?? String(Number(assembly[field]))}
         onChange={event => {
@@ -418,17 +369,11 @@ function AssemblyMinutesEditor({ assembly, onSaved }: {
         }}
         onBlur={() => saver.leave()}
         onKeyDown={event => { if (event.key === 'Enter') void saver.flush() }} />
-    </label>
+      {invalid[field] && <small role="alert" className="detail-field-error">{invalid[field]}</small>}
+    </td>
   )
-  const problem = invalid.build_minutes ?? invalid.install_minutes
 
-  return (
-    <div className="relative z-10 flex flex-wrap items-end gap-x-2 gap-y-1">
-      {box('build_minutes', 'Build min', 'Build minutes')}
-      {box('install_minutes', 'Install min', 'Install minutes')}
-      {problem && <p role="alert" className="detail-field-error basis-full">{problem}</p>}
-    </div>
-  )
+  return <>{box('build_minutes', 'Build min', 'Build minutes')}{box('install_minutes', 'Install min', 'Install minutes')}</>
 }
 
 function AddAssemblyForm({
@@ -541,7 +486,7 @@ function AddAssemblyForm({
                         : 'border-slate-300 bg-white text-slate-600 hover:border-slate-500'
                     }`}
                   >
-                    {u === 'EA' ? 'Box (EA)' : u === 'LF' ? 'Foot (LF)' : 'Sq ft (SF)'}
+                    {u === 'EA' ? 'Box' : u === 'LF' ? 'Foot' : 'Sq ft'}
                   </button>
                 ))}
               </div>

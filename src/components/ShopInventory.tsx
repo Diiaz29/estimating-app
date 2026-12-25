@@ -6,6 +6,7 @@ import { loadInventory, saveStock, type StockInput, type StockItem } from '../li
 import { STOCK_UNITS, needsWeeklyCheck } from '../lib/inventoryMath'
 import { loadMaterialRequests, saveMaterialRequest, type MaterialRequest, type RequestInput } from '../lib/materialRequests'
 import { daysAgo, stockNeed } from '../lib/orderList'
+import { sentenceCase } from '../lib/libraryPrices'
 import { toDay } from '../lib/schedule'
 import { useAutosave } from '../lib/useAutosave'
 import { ListEmpty, ListSearch, ListViews } from './ListBits'
@@ -101,9 +102,9 @@ export default function ShopInventory() {
                 setNotice(`${row.title} counted.`)
               }} /> : `${amount(row.on_hand)} ${row.unit}`}</td>
               <td data-label="Keep at least">{amount(row.minimum)} {row.unit}</td>
-              <td data-label="To order">{need.toOrder > 0 ? <span className="stock-need">{amount(need.toOrder)} {row.unit}</span> : <span className="is-muted">{need.short ? 'On its way' : 'Enough'}</span>}
-                {need.coming > 0 && <small>{amount(need.coming)} {row.unit} already requested</small>}</td>
-              <td data-label="Last counted"><span className={countDue ? 'is-due' : undefined}>{daysAgo(row.checked_at, today)}</span><small>{(row.checked_by && people[row.checked_by]) ?? 'Former team member'}</small></td>
+              <td data-label="To order">{need.toOrder > 0 ? <span className="stock-need">{amount(need.toOrder)} {row.unit}</span> : <span className="is-muted">{need.short ? 'Already requested' : 'Enough'}</span>}
+                {need.coming > 0 && <small>{amount(need.coming)} {row.unit}{(need.toOrder > 0 || !need.short) && ' already requested'}</small>}</td>
+              <td data-label="Last counted"><span className={countDue ? 'is-due' : undefined}>{sentenceCase(daysAgo(row.checked_at, today))}</span><small>{(row.checked_by && people[row.checked_by]) ?? 'Former team member'}</small></td>
               <td className="is-action"><div className="records-buttons">
                 {need.toOrder > 0 && <button type="button" className="index-secondary" aria-label={`Request ${row.title}`} onClick={() => setRequesting({ title: row.title, quantity: need.toOrder, unit: row.unit, notes: row.notes, bid_id: null })}>Request</button>}
                 {canSchedule && <button type="button" className="records-pen" title="Edit item" aria-label={`Edit ${row.title}`} onClick={() => setEditing(row)}><UiIcon name="pen" /></button>}

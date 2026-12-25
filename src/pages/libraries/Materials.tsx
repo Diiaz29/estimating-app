@@ -2,14 +2,13 @@ import Loading from '../../components/Loading'
 import SaveFeedback from '../../components/SaveFeedback'
 import { useSaveQueue } from '../../lib/useSaveQueue'
 import { checkedWrite } from '../../lib/saveQueue'
-import LibraryCategories from '../../components/LibraryCategories'
+import PriceList from '../../components/PriceList'
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
 import type { Material } from '../../lib/types'
-import { fmtCost } from '../../lib/format'
-import { GroupTitle, StaleBadge, confirmPrice } from '../../components/LibraryBits'
+import { confirmPrice } from '../../components/LibraryBits'
 import ConfirmDialog from '../../components/ConfirmDialog'
 import Modal from '../../components/Modal'
 
@@ -20,7 +19,6 @@ const HARDWARE_CATEGORIES = ['HARDWARE', 'EQUIPMENT']
 export default function Materials({ mode = 'general' }: { mode?: 'general' | 'hardware' }) {
   const { canEdit } = useAuth()
   const saves = useSaveQueue()
-  const [categoryFilter, setCategoryFilter] = useState<{ mode: typeof mode; category: string | null }>({ mode, category: null })
   const [materials, setMaterials] = useState<Material[] | null>(null)
   const [staleDays, setStaleDays] = useState(90)
   const [error, setError] = useState<string | null>(null)
@@ -42,24 +40,18 @@ export default function Materials({ mode = 'general' }: { mode?: 'general' | 'ha
     void load()
   }, [])
 
-  const grouped = useMemo(() => {
-    const map = new Map<string, Material[]>()
-    for (const m of materials ?? []) {
-      const isHardware = HARDWARE_CATEGORIES.includes(m.category)
-      if (mode === 'hardware' ? !isHardware : isHardware) continue
-      if (!map.has(m.category)) map.set(m.category, [])
-      map.get(m.category)!.push(m)
-    }
-    return [...map.entries()]
-  }, [materials, mode])
-
-  const selectedCategory = categoryFilter.mode === mode && grouped.some(([category]) => category === categoryFilter.category) ? categoryFilter.category : null
-  const visibleGroups = grouped.filter(([category]) => selectedCategory === null || category === selectedCategory)
+  const items = useMemo(() => (materials ?? []).filter(m => HARDWARE_CATEGORIES.includes(m.category) === (mode === 'hardware')), [materials, mode])
 
   async function saveCost(m: Material, cost: number | null) {
     const cost_updated_at = new Date().toISOString()
     setMaterials(previous => previous!.map(row => row.id === m.id ? { ...row, cost, cost_updated_at } : row))
     saves.queue.enqueue(`Price for ${m.name}`, () => checkedWrite(supabase!.from('materials').update({ cost, cost_updated_at }).eq('id', m.id).select('id').single()))
+  }
+
+  function stillGood(m: Material) {
+    const cost_updated_at = new Date().toISOString()
+    setMaterials(previous => previous!.map(row => row.id === m.id ? { ...row, cost_updated_at } : row))
+    saves.queue.enqueue(`Price check for ${m.name}`, async () => { const problem = await confirmPrice('materials', m.id); if (problem) throw new Error(problem) })
   }
 
   async function remove(m: Material) {
@@ -74,97 +66,18 @@ export default function Materials({ mode = 'general' }: { mode?: 'general' | 'ha
   if (!materials) return <Loading />
 
   return (
-    <div className="zaid-page zaid-materials">
-      <SaveFeedback state={saves} retry={saves.queue.retry} explanation="" />
+    <div>
+      {saves.error && <SaveFeedback state={saves} retry={saves.queue.retry} />}
       {error && <p role="alert" className="save-feedback save-failed">{error}<button onClick={() => setError(null)}>Dismiss</button></p>}
-      <div className="flex items-center">
-        <p className="text-sm text-slate-500">
-          {mode === 'hardware'
-            ? 'Pulls, hinges, slides, and the rest. Each job picks its hardware from this list.'
-            : 'Raw material prices. Every cabinet price is built from these — keep them current.'}
-          {canEdit && ' Click a price to change just the number, or "edit" for everything else.'}
-        </p>
-        {canEdit && (
-          <button
-            onClick={() => setFormTarget('new')}
-            className="ml-auto shrink-0 rounded-md bg-slate-900 px-3 py-1.5 text-sm font-semibold text-white hover:bg-slate-700"
-          >
-            {mode === 'hardware' ? '+ Add hardware' : '+ Add material'}
-          </button>
-        )}
-      </div>
-
-      <div className="library-workspace">
-        <LibraryCategories
-          categories={grouped.map(([name, items]) => ({ name, count: items.length }))}
-          selected={selectedCategory}
-          onSelect={(category) => setCategoryFilter({ mode, category })}
-        />
-        <div className="library-records">
-      {visibleGroups.map(([category, items]) => (
-        <section key={category} id={`library-${category}`}>
-          <GroupTitle>{category}</GroupTitle>
-          <div className="overflow-x-auto rounded-lg border-2 border-slate-800 bg-white">
-            <table className="responsive-record-table w-full text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 text-left font-mono text-[10px] uppercase tracking-wider text-slate-400">
-                  <th className="px-4 py-2 font-medium">Material</th>
-                  <th className="px-2 py-2 font-medium">Unit</th>
-                  <th className="px-2 py-2 font-medium text-right">Cost</th>
-                  <th className="px-2 py-2 font-medium">Supplier</th>
-                  <th className="px-4 py-2"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((m) => (
-                  <tr key={m.id} className="border-t border-slate-100 first:border-t-0">
-                    <td data-label="Material" className="px-4 py-2">
-                      {m.name}
-                      {m.notes && <div className="text-xs text-slate-400">{m.notes}</div>}
-                    </td>
-                    <td data-label="Unit" className="px-2 py-2 text-xs text-slate-500 whitespace-nowrap">{m.unit}</td>
-                    <td data-label="Cost" className="px-2 py-2 text-right tabular-nums">
-                      {canEdit ? <CostCell label={`Cost for ${m.name}`} value={m.cost} onSave={(v) => void saveCost(m, v)} /> : fmtCost(m.cost)}
-                    </td>
-                    <td data-label="Supplier" className="px-2 py-2 text-xs text-slate-500">{m.supplier ?? '—'}</td>
-                    <td data-label="Actions" className="px-4 py-2 text-right whitespace-nowrap">
-                      <div className="library-row-actions"><span className="library-price-status">
-                      <StaleBadge
-                        costUpdatedAt={m.cost_updated_at}
-                        thresholdDays={staleDays}
-                        onConfirm={canEdit && !saves.pending ? () => void confirmPrice('materials', m.id).then((e) => { if (e) setError(e); void load() }) : undefined}
-                      />
-                      </span><span className="library-record-actions">
-                      {canEdit && (
-                        <>
-                          <button onClick={() => setFormTarget(m)} className="ml-3 text-xs text-slate-400 hover:text-slate-900">
-                            edit
-                          </button>
-                          <button
-                            onClick={() => setDupTarget(m)}
-                            title="Start a new entry prefilled from this one"
-                            className="ml-2 text-xs text-slate-400 hover:text-slate-900"
-                          >
-                            copy
-                          </button>
-                          <button onClick={() => setRemoving(m)} className="ml-2 text-xs text-slate-300 hover:text-red-600">
-                            remove
-                          </button>
-                        </>
-                      )}
-                      </span></div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      ))}
-      </div></div>
+      <PriceList key={mode} kind={mode === 'hardware' ? 'Hardware' : 'Materials'} items={items} staleDays={staleDays} canEdit={canEdit}
+        addLabel={mode === 'hardware' ? 'Add hardware' : 'Add material'} saveNote={saves.pending ? 'Saving…' : saves.saved ? 'Saved' : ''} placeholder="Name or supplier"
+        onAdd={() => setFormTarget('new')} onEdit={setFormTarget} onCost={(m, cost) => void saveCost(m, cost)} onStillGood={stillGood}
+        groupOf={m => m.category} detail={m => m.notes} searchText={m => `${m.supplier ?? ''} ${m.notes ?? ''}`}
+        extra={{ label: 'Supplier', of: m => m.supplier || '—' }} />
 
       {dupTarget && canEdit && (
         <MaterialForm
+          key={`copy-${dupTarget.id}`}
           material={dupTarget}
           duplicate
           categories={
@@ -191,6 +104,8 @@ export default function Materials({ mode = 'general' }: { mode?: 'general' | 'ha
                   (c) => !HARDWARE_CATEGORIES.includes(c),
                 )
           }
+          onCopy={formTarget === 'new' ? undefined : () => { setDupTarget(formTarget); setFormTarget(null) }}
+          onRemove={formTarget === 'new' ? undefined : () => { setRemoving(formTarget); setFormTarget(null) }}
           onClose={() => setFormTarget(null)}
           onSaved={() => {
             setFormTarget(null)
@@ -201,7 +116,7 @@ export default function Materials({ mode = 'general' }: { mode?: 'general' | 'ha
       {removing && (
         <ConfirmDialog
           title="Remove material"
-          message={`Remove ${removing.name} from the library? Assemblies that reference it keep their history, but it disappears from lists.`}
+          message={`Remove ${removing.name} from the library? Assemblies that already use it keep it, but nobody can pick it for new work.`}
           confirmLabel="Remove"
           onConfirm={() => void remove(removing)}
           onCancel={() => setRemoving(null)}
@@ -211,63 +126,20 @@ export default function Materials({ mode = 'general' }: { mode?: 'general' | 'ha
   )
 }
 
-/** Click-to-edit cost cell; Enter or click away saves. */
-export function CostCell({ value, onSave, label = 'Cost' }: { label?: string; value: number | null; onSave: (v: number | null) => void }) {
-  const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState('')
-
-  if (!editing) {
-    return (
-      <button
-        onClick={() => {
-          setDraft(value == null ? '' : String(value))
-          setEditing(true)
-        }}
-        className={`group rounded px-1.5 py-0.5 tabular-nums underline decoration-dotted decoration-slate-300 underline-offset-4 hover:bg-amber-50 hover:decoration-amber-500 ${
-          value == null ? 'text-red-700 font-medium' : ''
-        }`}
-        aria-label={`${label}: ${value == null ? 'not set' : fmtCost(value)}`}
-        title="Click to edit price"
-      >
-        {value == null ? 'no cost!' : fmtCost(value)}
-        <span className="ml-1 text-slate-300 group-hover:text-amber-600">✎</span>
-      </button>
-    )
-  }
-  return (
-    <input
-      autoFocus
-      aria-label={label}
-      type="number"
-      step="any"
-      min="0"
-      value={draft}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={(e) => {
-        if (!e.currentTarget.reportValidity()) return
-        setEditing(false)
-        const v = draft === '' ? null : Number(draft)
-        if (v !== value) onSave(v)
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
-        if (e.key === 'Escape') setEditing(false)
-      }}
-      className="w-24 rounded-md border border-slate-400 px-1.5 py-0.5 text-right text-sm focus:border-slate-800"
-    />
-  )
-}
-
 function MaterialForm({
   material,
   categories,
   duplicate = false,
+  onCopy,
+  onRemove,
   onClose,
   onSaved,
 }: {
   material: Material | null
   categories: string[]
   duplicate?: boolean
+  onCopy?: () => void
+  onRemove?: () => void
   onClose: () => void
   onSaved: () => void
 }) {
@@ -303,7 +175,7 @@ function MaterialForm({
   }
 
   return (
-    <Modal title={duplicate ? 'Duplicate material' : material ? 'Edit material' : 'Add material'} onClose={onClose}>
+    <Modal title={duplicate ? 'Copy material' : material ? 'Edit material' : 'Add material'} onClose={onClose}>
         <form onSubmit={handleSubmit} className="space-y-4 p-5">
           <label className="block">
             <span className="font-mono text-[11px] uppercase tracking-widest text-slate-500">Name</span>
@@ -340,11 +212,11 @@ function MaterialForm({
             <input value={notes} onChange={(e) => setNotes(e.target.value)} className="input" placeholder="Sold 100/pack · price varies by grade…" />
           </label>
           {error && <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={onClose} className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100">
-              Cancel
-            </button>
-            <button type="submit" disabled={busy} className="rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-50">
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            {onRemove && <button type="button" onClick={onRemove} className="modal-quiet modal-quiet-danger">Remove</button>}
+            {onCopy && <button type="button" onClick={onCopy} className="modal-quiet mr-auto">Make a copy</button>}
+            <button type="button" onClick={onClose} className="index-secondary">Cancel</button>
+            <button type="submit" disabled={busy} className="index-primary">
               {busy ? 'Saving…' : material && !duplicate ? 'Save changes' : 'Add'}
             </button>
           </div>
