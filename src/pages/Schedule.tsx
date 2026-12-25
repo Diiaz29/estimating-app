@@ -10,6 +10,7 @@ import type { Bid } from '../lib/types'
 import { parseDay, toDay } from '../lib/schedule'
 import { calendarDays, eventOnDay, moveEventRange, EVENT_KINDS, eventValidation, JOB_COLORS, sortEvents } from '../lib/calendar'
 import type { CalendarEvent, EventKind } from '../lib/calendar'
+import type { Holiday } from '../lib/holidays'
 import { estimateJobDates } from '../lib/calendarJobDates'
 import Modal from '../components/Modal'
 import ConfirmDialog from '../components/ConfirmDialog'
@@ -21,13 +22,14 @@ const blank = (day: string): CalendarEvent => ({ id: crypto.randomUUID(), bid_id
 const dayLabel = (day: string) => parseDay(day).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
 
 export default function Schedule() {
-  const { canSchedule: canManageSchedules, isOffice, session } = useAuth()
+  const { canSchedule: canManageSchedules, isAdmin, isOffice, session } = useAuth()
   const canSchedule = canManageSchedules || isOffice
   const [search, setSearch] = useSearchParams()
   const phone = usePhone()
   const capacity = canSchedule && !phone && search.get('view') === 'capacity'
   const [jobs, setJobs] = useState<Bid[]>([])
   const [events, setEvents] = useState<CalendarEvent[]>([])
+  const [holidays, setHolidays] = useState<Map<string, string>>(new Map())
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [reload, setReload] = useState(0)
@@ -61,11 +63,13 @@ export default function Schedule() {
     setLoadError(null)
     void (async () => {
       try {
-        const [jobRes, eventRes] = await Promise.all([
+        const [jobRes, eventRes, holidayRes] = await Promise.all([
           supabase!.from('bids').select('*').eq('status', 'won').order('created_at'),
           supabase!.from('calendar_events').select('id,bid_id,kind,title,event_date,end_date,event_time,notes').is('deleted_at', null).order('event_date'),
+          supabase!.from('holidays').select('day,name').order('day'),
         ])
         if (jobRes.error) throw jobRes.error
+        if (holidayRes.error) throw holidayRes.error
         const localPreview = import.meta.env.DEV && ['PGRST205', '42P01'].includes(eventRes.error?.code ?? '')
         if (eventRes.error && !localPreview) throw eventRes.error
         let rows = (eventRes.data ?? []) as CalendarEvent[]
@@ -75,6 +79,7 @@ export default function Schedule() {
         }
         if (cancelled) return
         setJobs(jobRes.data as Bid[])
+        setHolidays(new Map((holidayRes.data as Holiday[]).map(h => [h.day, h.name?.trim() || 'Holiday'])))
         setPreview(localPreview)
         setEvents(rows.map(event => ({ ...event, end_date: event.end_date ?? event.event_date })))
       } catch (e) { if (!cancelled) setLoadError((e as { message?: string }).message ?? 'Could not load the calendar.') }
@@ -109,7 +114,7 @@ export default function Schedule() {
   const jobsWithoutDates = jobs.filter(job => !job.completed_at && !events.some(event => event.bid_id === job.id && (event.kind === 'build' || event.kind === 'install')))
   const matchingJobs = jobs.filter(job => !job.completed_at && `${job.job_number} ${job.name}`.toLowerCase().includes(jobSearch.trim().toLowerCase()))
   function resetFilters() { setSelectedJobs([]); setIncludeGeneral(true); setSelectedKinds(['custom', 'build', 'install']); setJobSearch('') }
-  const monthDays = calendarDays(month).filter(day => day.slice(0, 7) === toDay(month).slice(0, 7) && visible.some(event => eventOnDay(event, day)))
+  const monthDays = calendarDays(month).filter(day => day.slice(0, 7) === toDay(month).slice(0, 7) && (visible.some(event => eventOnDay(event, day)) || (!filtered && holidays.has(day))))
   // A phone opens on what is coming up, with the days already gone one tap away.
   const [showPast, setShowPast] = useState(false)
   const pastDays = phone && toDay(month).slice(0, 7) === toDay(new Date()).slice(0, 7) ? monthDays.filter(day => day < toDay(new Date())) : []
@@ -177,6 +182,7 @@ export default function Schedule() {
     setDropDay(null)
     if (day !== fromDay) void persist(moveEventRange(event, fromDay, day))
   }
+  const holidayNote = (day: string) => holidays.has(day) && <p className="team-calendar-holiday">{holidays.get(day)}<span>Shop closed</span></p>
   function eventCard(event: CalendarEvent, draggable = false, occurrenceDay = event.event_date) {
     const job = jobs.find(row => row.id === event.bid_id)
     return <div key={event.id} className="team-calendar-event" style={{ '--event-color': colorFor(event.bid_id) } as CSSProperties}
@@ -246,17 +252,18 @@ export default function Schedule() {
     </div>
     {filtered && <p className="team-calendar-filter-count" role="status">{monthEvents.length} {monthEvents.length === 1 ? 'event' : 'events'} shown this month{monthEvents.length === 0 ? '. Try selecting more jobs or event types.' : '.'}</p>}
     {error && !editor && <p className="team-calendar-error" role="alert">{error}</p>}
-    {!phone && <p className="team-calendar-hint">{canSchedule ? 'Click a date to add an event. Drag an event to move it, or open it to choose a date.' : 'Open an event to see its details. Your account has view-only access.'}</p>}
+    {!phone && <p className="team-calendar-hint">{canSchedule ? 'Click a date to add an event. Drag an event to move it, or open it to choose a date.' : 'Open an event to see its details. Your account has view-only access.'}{isAdmin && <> <Link to="/settings?section=holidays">Set company holidays</Link></>}</p>}
     <p className="sr-only" role="status">{notice}</p>
     {view === 'calendar' ? <div className="team-calendar-scroll"><div className="team-calendar-grid">
       {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => <div className="team-calendar-weekday" key={day}>{day}</div>)}
-      {calendarDays(month).map(day => <section key={day} aria-label={dayLabel(day)} data-calendar-day={day} className={`team-calendar-day${day.slice(0, 7) !== toDay(month).slice(0, 7) ? ' outside-month' : ''}${day === toDay(new Date()) ? ' is-today' : ''}${day === selectedDay ? ' is-selected-day' : ''}${dropDay === day ? ' is-drop-target' : ''}`}
+      {calendarDays(month).map(day => <section key={day} aria-label={dayLabel(day)} data-calendar-day={day} className={`team-calendar-day${day.slice(0, 7) !== toDay(month).slice(0, 7) ? ' outside-month' : ''}${day === toDay(new Date()) ? ' is-today' : ''}${day === selectedDay ? ' is-selected-day' : ''}${holidays.has(day) ? ' is-holiday' : ''}${dropDay === day ? ' is-drop-target' : ''}`}
         onDragOver={e => { if (canSchedule && !busy && e.dataTransfer.types.includes('text/calendar-event')) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setDropDay(day) } }}
         onDrop={e => { e.preventDefault(); const event = events.find(row => row.id === e.dataTransfer.getData('text/calendar-event')); if (event && canSchedule && !busy) move(event, day, e.dataTransfer.getData('text/calendar-day') || event.event_date) }}>
         <button className="team-calendar-day-number" disabled={!canSchedule || busy} aria-label={`Add event on ${dayLabel(day)}`} onClick={() => open(blank(day))}><time dateTime={day}>{parseDay(day).getDate()}</time><span aria-hidden="true">+</span></button>
+        {holidayNote(day)}
         {visible.filter(event => eventOnDay(event, day)).map(event => eventCard(event, true, day))}
       </section>)}
-    </div></div> : <div className="team-calendar-agenda">{pastDays.length > 0 && <button type="button" className="index-secondary phone-past" aria-expanded={showPast} onClick={() => setShowPast(!showPast)}>{showPast ? 'Hide earlier days' : 'Show earlier this month'}</button>}{agendaDays.length ? agendaDays.map(day => <section key={day}><h3>{parseDay(day).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</h3><div>{visible.filter(event => eventOnDay(event, day)).map(event => eventCard(event, false, day))}</div></section>) : <div className="team-calendar-empty"><h3>{pastDays.length ? 'Nothing else this month' : 'No events this month'}</h3><p>Add a ready-to-ship date, an installation, or your own event.</p>{canSchedule && <button className="index-secondary" onClick={() => open(blank(toDay(month)))}>Add event</button>}</div>}</div>}
+    </div></div> : <div className="team-calendar-agenda">{pastDays.length > 0 && <button type="button" className="index-secondary phone-past" aria-expanded={showPast} onClick={() => setShowPast(!showPast)}>{showPast ? 'Hide earlier days' : 'Show earlier this month'}</button>}{agendaDays.length ? agendaDays.map(day => <section key={day}><h3>{parseDay(day).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</h3><div>{holidayNote(day)}{visible.filter(event => eventOnDay(event, day)).map(event => eventCard(event, false, day))}</div></section>) : <div className="team-calendar-empty"><h3>{pastDays.length ? 'Nothing else this month' : 'No events this month'}</h3><p>Add a ready-to-ship date, an installation, or your own event.</p>{canSchedule && <button className="index-secondary" onClick={() => open(blank(toDay(month)))}>Add event</button>}</div>}</div>}
     {!phone && <details className="team-calendar-details"><summary>Detailed job schedules</summary><p>Existing production tasks are kept here, separate from your calendar dates.</p>{jobs.map(job => <Link key={job.id} to={`/bids/${job.id}/schedule`}>{job.job_number} · {job.name}</Link>)}</details>}
     {addingJobDates && <Modal title="Add job dates" onClose={() => { if (!busy) setAddingJobDates(false) }} className="team-calendar-modal team-calendar-job-dates-modal">
       <form onSubmit={e => { e.preventDefault(); void addJobDates() }}>

@@ -6,9 +6,11 @@ import { savesSettled } from '../lib/autosave'
 import LoadError from '../components/LoadError'
 import { validateSettingDraft } from '../lib/settingValidation'
 import Overhead from './Overhead'
+import CompanyHolidays from '../components/CompanyHolidays'
 import HourlyCostRates from '../components/HourlyCostRates'
 import { writeHourlyCostRates } from '../lib/hourlyCostRates'
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import type { Setting } from '../lib/types'
@@ -160,7 +162,9 @@ export default function Settings() {
   const { isAdmin } = useAuth()
   const [settings, setSettings] = useState<Setting[] | null>(null)
   const [drafts, setDrafts] = useState<Record<string, string>>({})
-  const [active, setActive] = useState('Markups')
+  const [search] = useSearchParams()
+  // The calendar links straight to its holidays.
+  const [active, setActive] = useState(() => search.get('section') === 'holidays' ? 'Holidays' : 'Markups')
   const [error, setError] = useState<string | null>(null)
   // The value each rate had when this page opened, so a slip can be put back.
   const [before, setBefore] = useState<Record<string, number>>({})
@@ -248,7 +252,7 @@ export default function Settings() {
         {/* Category sidebar (horizontal chips on phones) */}
         <nav className="shrink-0 sm:w-44">
           <div className="flex gap-1 overflow-x-auto sm:flex-col">
-            {[...grouped.map(([g]) => g), 'Terms', 'Overhead'].map((group) => (
+            {[...grouped.map(([g]) => g), 'Terms', 'Overhead', 'Holidays'].map((group) => (
               <button
                 key={group}
                 aria-pressed={active === group}
@@ -279,6 +283,7 @@ export default function Settings() {
           {active === 'Overhead' && <Overhead embedded onRateApplied={(rate, share) => {
             setSettings((previous) => previous!.map((setting) => setting.key === 'cost_shop_rate' ? { ...setting, value: rate } : setting.key === 'cost_labor_share' ? { ...setting, value: share } : setting))
           }} />}
+          {active === 'Holidays' && <CompanyHolidays />}
           {active === 'Company' && (
             <>
               <ImageCard
@@ -302,7 +307,7 @@ export default function Settings() {
               multiline={true}
             />
           )}
-          <div className={`overflow-hidden rounded-lg border-2 border-slate-800 bg-white ${active === 'Terms' || active === 'Overhead' || activeItems.length === 0 ? 'hidden' : ''}`}>
+          <div className={`overflow-hidden rounded-lg border-2 border-slate-800 bg-white ${active === 'Terms' || active === 'Overhead' || active === 'Holidays' || activeItems.length === 0 ? 'hidden' : ''}`}>
             {activeItems.map((s, i) => {
               const suffix = settingSuffix(s.format)
               const was = before[s.key]
