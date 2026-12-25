@@ -10,7 +10,7 @@
   .zaid-app .estimate-area-nav button { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:baseline; gap:2px 8px; padding:9px 10px; }
   .zaid-app .estimate-area-nav button > .room-nav-name { grid-column:1/-1; color:var(--z-ink); font-size:14px; overflow-wrap:anywhere; }
   .zaid-app .estimate-area-nav button > .room-nav-price { color:var(--z-ink); font-size:13px; font-variant-numeric:tabular-nums; }
-  .zaid-app .estimate-area-nav button > small { margin:0; font-size:12px; }
+  .zaid-app .estimate-area-nav button > small { min-width:0; margin:0; font-size:12px; overflow-wrap:normal; white-space:normal; }
   .room-nav-flag { margin-left:5px; color:#9a4d00; }
   .dark .room-nav-flag { color:#eab178; }
   .zaid-app .estimate-area-nav .room-nav-add { display:block; margin-top:8px; border:1px dashed var(--z-control); font-weight:600; text-align:center; }

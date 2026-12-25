@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { fmtDueDate } from '../lib/format'
 import ConfirmDialog from './ConfirmDialog'
+import { deleteStoredFile, uploadStoredFiles } from '../lib/storedFiles'
 
 interface CustomerDoc {
   id: string
@@ -23,8 +24,9 @@ export default function CustomerDocs({ customerId }: { customerId: string }) {
   const [error, setError] = useState<string | null>(null)
 
   async function load() {
-    const { data } = await supabase!
+    const { data, error } = await supabase!
       .from('customer_documents').select('*').eq('customer_id', customerId).order('created_at', { ascending: false })
+    if (error) return setError(`These files could not be loaded. Refresh to try again. (${error.message})`)
     setDocs((data ?? []) as CustomerDoc[])
   }
 
@@ -36,20 +38,7 @@ export default function CustomerDocs({ customerId }: { customerId: string }) {
   async function uploadFiles(files: File[]) {
     if (!canEdit || files.length === 0) return
     setUploading(true)
-    for (const file of files) {
-      const path = `${customerId}/${Date.now()}_${file.name.replace(/[^\w.\-]/g, '_')}`
-      const { error: upErr } = await supabase!.storage.from('customer-docs').upload(path, file)
-      if (upErr) {
-        setError(upErr.message)
-        continue
-      }
-      const { error } = await supabase!.from('customer_documents').insert({
-        customer_id: customerId,
-        file_path: path,
-        uploaded_by: session?.user.email ?? null,
-      })
-      if (error) setError(error.message)
-    }
+    setError(await uploadStoredFiles('customer-docs', 'customer_documents', customerId, files, { customer_id: customerId, uploaded_by: session?.user.email ?? null }))
     setUploading(false)
     void load()
   }
@@ -62,8 +51,12 @@ export default function CustomerDocs({ customerId }: { customerId: string }) {
 
   async function remove(d: CustomerDoc) {
     setRemoving(null)
-    await supabase!.storage.from('customer-docs').remove([d.file_path])
-    await supabase!.from('customer_documents').delete().eq('id', d.id)
+    setError(null)
+    try {
+      await deleteStoredFile('customer-docs', 'customer_documents', d)
+    } catch (e) {
+      setError(`This file was not deleted. (${e instanceof Error ? e.message : String(e)})`)
+    }
     void load()
   }
 
@@ -110,7 +103,7 @@ export default function CustomerDocs({ customerId }: { customerId: string }) {
           </div>
         )}
 
-        {error && <p className="mb-2 text-sm text-red-600">{error}</p>}
+        {error && <p role="alert" className="mb-2 text-sm text-red-600">{error}</p>}
 
         {docs.length === 0 ? (
           <p className="text-sm text-slate-400">No documents on file for this contractor yet.</p>

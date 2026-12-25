@@ -47,7 +47,9 @@ export class SaveQueue {
   }
 }
 
-export async function checkedWrite(request: PromiseLike<{ error: { message: string } | null }>) {
+export async function checkedWrite(request: PromiseLike<{ error: { message: string; code?: string } | null }>) {
   const result = await request
+  // PostgREST's answer when a write touched no row: either it is gone or this role may not change it.
+  if (result.error?.code === 'PGRST116') throw new Error('Someone may have deleted it already, or your role can’t change it.')
   if (result.error) throw new Error(result.error.message)
 }
