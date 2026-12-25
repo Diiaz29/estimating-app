@@ -1,0 +1,20 @@
+.zaid-app .zaid-settings .holidays { display:grid; gap:36px; padding:22px; border-radius:6px; }
+.holidays h2 { font-size:15px; font-weight:600; }
+.holidays p:not(.detail-field-error) { margin-top:4px; max-width:62ch; color:var(--z-muted); font-size:14px; line-height:1.5; }
+.holidays ul { display:grid; gap:4px; margin-top:12px; }
+.holidays li { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:48px; }
+.holidays li > div { min-width:0; }
+.holidays li strong { display:block; font-size:14px; font-weight:600; overflow-wrap:anywhere; }
+.holidays li span { color:var(--z-muted); font-size:13px; }
+.holidays li .index-secondary { flex:none; min-width:84px; }
+.holidays-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; }
+.holidays form { display:grid; grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1.2fr)); gap:16px; align-items:start; margin-top:12px; }
+.holidays form label { display:block; margin-bottom:6px; font-size:13px; font-weight:500; }
+.holidays form > button { justify-self:start; }
+.holidays-status:not(:empty) { display:flex; flex-wrap:wrap; align-items:center; gap:4px 14px; margin-top:12px; padding:10px 14px; border-radius:6px; background:var(--z-soft); font-size:14px; }
+.holidays-undo { min-height:28px; font-weight:600; text-decoration:underline; text-underline-offset:3px; }
+.holidays summary { width:fit-content; margin-top:16px; padding:8px 0; cursor:pointer; font-size:14px; font-weight:500; }
+@media (max-width:700px) {
+  .holidays form { grid-template-columns:1fr; }
+  .zaid-app .holidays :is(.index-primary,.index-secondary,.holidays-undo) { min-height:44px; }
+}
