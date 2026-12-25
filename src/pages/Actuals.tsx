@@ -326,7 +326,7 @@ export default function Actuals() {
               <td className="px-4 py-2">Total cost</td>
               <td className="px-2 py-2 text-right tabular-nums">{fmtMoney(estTotal)}</td>
               <td className="px-2 py-2 text-right tabular-nums">{anyEntered ? fmtMoney(actTotal) : '—'}</td>
-              <td className={`px-4 py-2 text-right tabular-nums ${!anyEntered ? '' : actTotal > estTotal ? 'text-red-600' : 'text-emerald-700'}`}>
+              <td className={`px-4 py-2 text-right tabular-nums ${!anyEntered ? '' : actTotal > estTotal ? 'text-red-600' : 'text-gain'}`}>
                 {anyEntered ? gap(actTotal - estTotal, 'over', 'under') : ''}
               </td>
             </tr>
@@ -348,7 +348,7 @@ export default function Actuals() {
                   <td className={`px-2 py-2 text-right tabular-nums ${!anyEntered ? '' : actProfit != null && actProfit < 0 ? 'text-red-600' : ''}`}>
                     {anyEntered ? <>{fmtMoney(actProfit)}{actProfit != null && actProfit < 0 && ' loss'}</> : '—'}
                   </td>
-                  <td className={`px-4 py-2 text-right tabular-nums ${!anyEntered ? '' : actProfit != null && estProfit != null && actProfit < estProfit ? 'text-red-600' : 'text-emerald-700'}`}>
+                  <td className={`px-4 py-2 text-right tabular-nums ${!anyEntered ? '' : actProfit != null && estProfit != null && actProfit < estProfit ? 'text-red-600' : 'text-gain'}`}>
                     {anyEntered && actProfit != null && estProfit != null ? gap(actProfit - estProfit, 'more', 'less') : ''}
                   </td>
                 </tr>
@@ -704,7 +704,7 @@ function Row({
         )}
         {actualMoney != null && <div className="text-xs text-slate-400">{fmtMoney(actualMoney)}</div>}
       </td>
-      <td className={`px-4 py-2 text-right tabular-nums ${diff == null ? '' : diff > 0 ? 'text-red-600' : 'text-emerald-700'}`}>
+      <td className={`px-4 py-2 text-right tabular-nums ${diff == null ? '' : diff > 0 ? 'text-red-600' : 'text-gain'}`}>
         {diff == null ? '' : gap(diff, 'over', 'under')}
       </td>
     </tr>

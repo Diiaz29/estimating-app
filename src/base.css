@@ -120,6 +120,7 @@ input[type='month']::-webkit-date-and-time-value {
 .dark .bg-emerald-100 { background-color: rgba(84, 69, 54, 0.26); }
 .dark .text-emerald-800, .dark .text-emerald-700 { color: #ab937b; }
 .dark .text-emerald-600 { color: #a1866b; }
+.dark .text-gain { color: #5fc79b; }
 .dark .border-emerald-300, .dark .border-emerald-600 { border-color: #685542; }
 .dark .bg-red-50 { background-color: rgba(185, 55, 55, 0.16); }
 .dark .bg-red-100 { background-color: rgba(185, 55, 55, 0.26); }
