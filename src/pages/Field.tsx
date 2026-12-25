@@ -10,7 +10,9 @@ import type { FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { usePhone } from '../lib/phone'
+import { canTakePhoto } from '../lib/nativeApp'
 import type { Bid } from '../lib/types'
+import TakePhotoButton from '../components/TakePhotoButton'
 import ConfirmDialog from '../components/ConfirmDialog'
 
 export interface FieldPhoto {
@@ -148,7 +150,8 @@ export default function Field() {
       <section>
         <div className="mb-2 flex items-center">
           <h2 className="font-mono text-[11px] uppercase tracking-widest text-slate-500">Job photos</h2>
-          <label className={`ml-auto cursor-pointer rounded-md px-3 py-1.5 text-sm font-semibold text-white ${uploading ? 'bg-slate-400' : 'bg-slate-900 hover:bg-slate-700'}`}>
+          <TakePhotoButton onPhoto={file => void uploadPhotos([file])} onError={setError} disabled={uploading} className="index-secondary ml-auto mr-2" />
+          <label className={`${canTakePhoto ? '' : 'ml-auto'} cursor-pointer rounded-md px-3 py-1.5 text-sm font-semibold text-white ${uploading ? 'bg-slate-400' : 'bg-slate-900 hover:bg-slate-700'}`}>
             {uploading ? 'Uploading…' : '+ Add photos'}
             <input
               type="file"

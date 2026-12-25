@@ -10,6 +10,7 @@ import { profileName } from '../lib/profileName'
 import { canUseChangeList } from '../lib/changeListAccess'
 import { computerOnlyPage, currentPlace, mainMenu, phoneMenu } from '../lib/navigation'
 import { setFullVersion, useVersion } from '../lib/phone'
+import { matchStatusBar } from '../lib/nativeApp'
 import ComputerOnly from './ComputerOnly'
 import '../phone.css'
 import '../today.css'
@@ -128,6 +129,7 @@ function WorkspaceLayout() {
     localStorage.setItem('theme', next)
   }
   const dark = theme === 'dark'
+  useEffect(() => { matchStatusBar(dark) }, [dark])
 
   const currentPage = place?.page.label ?? 'Project workspace'
   const pageTitle = place?.page.label === 'Shop inventory' ? 'Shop inventory' : pageTitles[pathname.replace(/\/$/, '') || '/']

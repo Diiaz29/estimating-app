@@ -1,5 +1,6 @@
 import Loading from '../components/Loading'
 import ProfileNameForm from '../components/ProfileNameForm'
+import { LockSetting } from '../components/AppLock'
 import { useAuth } from '../lib/auth'
 
 export default function Account() {
@@ -9,6 +10,7 @@ export default function Account() {
     <div className="zaid-page zaid-account max-w-2xl">
       <h1>My profile</h1>
       <ProfileNameForm key={profile.id} profile={profile} onSaved={refreshProfile} />
+      <LockSetting userId={profile.id} />
     </div>
   )
 }

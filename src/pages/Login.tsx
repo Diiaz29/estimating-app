@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { LOGO_URL } from '../lib/branding'
+import { markUnlocked } from '../lib/appLock'
 
 export default function Login() {
   const [email, setEmail] = useState('')
@@ -16,6 +17,8 @@ export default function Login() {
     if (!supabase) return
     setBusy(true)
     setError(null)
+    // Set first: the app shows itself before signing in returns here.
+    markUnlocked()
     const { error } = await supabase.auth.signInWithPassword({ email, password })
     if (error) setError(error.message)
     setBusy(false)

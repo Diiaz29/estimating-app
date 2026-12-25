@@ -1,0 +1,119 @@
+name: Phone apps
+
+# Builds the iPhone and Android apps and opens each one, so a change that breaks
+# them shows up here. Nothing is sent to a store.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'ios/**'
+      - 'mobile/**'
+      - 'capacitor.config.json'
+      - 'package-lock.json'
+      - 'src/lib/nativeApp.ts'
+      - 'src/lib/appLock.ts'
+      - 'src/native-app.css'
+      - '.github/workflows/phone-apps.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phone-apps-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Made-up values: the test copy only has to reach the sign-in page.
+  VITE_SUPABASE_URL: https://example.supabase.co
+  VITE_SUPABASE_ANON_KEY: test
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - name: Build the app
+        run: |
+          npx cap sync android
+          cd android && ./gradlew --no-daemon assembleDebug
+          mkdir -p "$RUNNER_TEMP/out"
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/out/SpotOnBid.apk"
+      - name: Build a copy that shows this change instead of the live site
+        run: |
+          npm run build
+          node mobile/use-this-copy.mjs
+          npx cap sync android
+          cd android && ./gradlew --no-daemon assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/this-change.apk"
+      - uses: actions/upload-artifact@v4
+        with: { name: android-app, path: '${{ runner.temp }}/out' }
+      - name: Open both on a pretend phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          SDK="$ANDROID_HOME/cmdline-tools/latest/bin"; IMAGE='system-images;android-36;google_apis;x86_64'
+          yes | "$SDK/sdkmanager" --install "$IMAGE" emulator platform-tools > /dev/null
+          echo no | "$SDK/avdmanager" create avd -n test -k "$IMAGE" -d pixel_7
+          "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          timeout 420 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          mkdir -p "$RUNNER_TEMP/shots"
+          for app in out/SpotOnBid this-change; do
+            adb install -r "$RUNNER_TEMP/$app.apk"
+            adb shell am start -W -n com.spotonbid.app/.MainActivity
+            sleep 25
+            adb exec-out screencap -p > "$RUNNER_TEMP/shots/android-$(basename $app).png"
+            adb shell pidof com.spotonbid.app
+          done
+          adb logcat -d | grep -E 'Capacitor|AndroidRuntime' > "$RUNNER_TEMP/shots/android-log.txt" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: android-screenshots, path: '${{ runner.temp }}/shots' }
+
+  iphone:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - name: Build the app and a copy that shows this change
+        run: |
+          build() {
+            npx cap sync ios
+            xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
+              -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/build" CODE_SIGNING_ALLOWED=NO -quiet build
+            mkdir -p "$RUNNER_TEMP/$1"
+            cp -R "$RUNNER_TEMP/build/Build/Products/Debug-iphonesimulator/App.app" "$RUNNER_TEMP/$1/"
+          }
+          build live
+          npm run build
+          node mobile/use-this-copy.mjs
+          build this-change
+      - name: Check it also builds for real iPhones
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/build" CODE_SIGNING_ALLOWED=NO -quiet build
+      - name: Open both on a pretend phone
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots"
+          PHONE=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for v in json.load(sys.stdin)['devices'].values() for d in v if d['name'].startswith('iPhone')][-1])")
+          xcrun simctl boot "$PHONE" && xcrun simctl bootstatus "$PHONE"
+          for app in live this-change; do
+            xcrun simctl install "$PHONE" "$RUNNER_TEMP/$app/App.app"
+            xcrun simctl launch --terminate-running-process "$PHONE" com.spotonbid.app
+            sleep 25
+            xcrun simctl io "$PHONE" screenshot "$RUNNER_TEMP/shots/iphone-$app.png"
+            xcrun simctl spawn "$PHONE" launchctl list | grep com.spotonbid.app
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: iphone-screenshots, path: '${{ runner.temp }}/shots' }
