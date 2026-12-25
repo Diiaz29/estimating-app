@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { signOut, useAuth } from '../lib/auth'
 import { LOGO_URL } from '../lib/branding'
 import { supabase } from '../lib/supabase'
+import { inDemo } from '../lib/demo'
 import type { Role } from '../lib/types'
 import UiIcon from './UiIcon'
 import SaveStatus, { SaveFailed } from './SaveStatus'
@@ -175,6 +176,7 @@ function WorkspaceLayout() {
           <button ref={menuButton} className={`workspace-menu-button ${fullWidth ? 'workspace-menu-always' : ''}`} aria-label={menuOpen ? 'Close workspace navigation' : 'Open workspace navigation'} aria-expanded={menuOpen} aria-controls="workspace-navigation" onClick={() => setMenuOpen(!menuOpen)}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg></button>
           <div className="workspace-context-label">{pageTitle ? <h1 className="workspace-page-title">{pageTitle}</h1> : <span>{currentPage}</span>}</div>
           <div className="zaid-header-tools ml-auto flex items-center gap-3">
+            {inDemo && <span className="demo-tag">Demo<span className="sr-only">, made-up jobs only</span></span>}
             <SaveStatus />
             {version === 'full-on-phone' && <button type="button" className="index-secondary" onClick={() => setFullVersion(false)}>Phone version</button>}
             {/* Previewing a role is computer work, but never leave someone stuck in one. */}

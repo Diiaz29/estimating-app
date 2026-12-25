@@ -1,8 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import { createClient } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
+import { demoKey, demoReady, demoUrl, inDemo, isDemoEmail, setDemo } from '../lib/demo'
 import { LOGO_URL } from '../lib/branding'
 import { markUnlocked } from '../lib/appLock'
+
+function leaveDemo() {
+  setDemo(false)
+  window.location.replace('/')
+}
 
 export default function Login() {
   const [email, setEmail] = useState('')
@@ -12,17 +19,28 @@ export default function Login() {
   const [logoOk, setLogoOk] = useState(true)
   const [dark] = useState(() => localStorage.getItem('theme') === 'dark')
 
+  // Signing out of the demo brings back the real sign-in.
+  useEffect(() => { if (inDemo) leaveDemo() }, [])
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     if (!supabase) return
     setBusy(true)
     setError(null)
+    if (demoReady && isDemoEmail(email)) {
+      const { error } = await createClient(demoUrl, demoKey).auth.signInWithPassword({ email: email.trim(), password })
+      if (error) { setError(error.message); setBusy(false) }
+      else { setDemo(true); window.location.replace('/') }
+      return
+    }
     // Set first: the app shows itself before signing in returns here.
     markUnlocked()
     const { error } = await supabase.auth.signInWithPassword({ email, password })
     if (error) setError(error.message)
     setBusy(false)
   }
+
+  if (inDemo) return null
 
   return (
     <div className={`zaid-login zaid-app min-h-svh flex items-center justify-center p-6 ${dark ? 'dark' : ''}`}>
