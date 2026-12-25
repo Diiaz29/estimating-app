@@ -1,49 +1,67 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { orderNote, orderTag } from '../lib/orderCoverage'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { usePhone } from '../lib/phone'
 import { supabase } from '../lib/supabase'
 import { errorMessage } from '../lib/loadResults'
-import { loadMaterialRequests, saveMaterialRequest, ORDER_STATUSES, type MaterialRequest, type OrderStatus, type RequestInput } from '../lib/materialRequests'
-import Modal from '../components/Modal'
+import { orderNote } from '../lib/orderCoverage'
+import { daysAgo, daysLate, localDay, shortDay, sortOrders } from '../lib/orderList'
+import { toDay } from '../lib/schedule'
+import { loadMaterialRequests, saveMaterialRequest, ORDER_STATUSES, type MaterialRequest, type OrderStatus } from '../lib/materialRequests'
+import { useAutosave } from '../lib/useAutosave'
+import { ListEmpty, ListSearch, ListViews } from '../components/ListBits'
+import Loading from '../components/Loading'
+import LoadError from '../components/LoadError'
+import RequestForm, { jobLabel, type OrderJob } from '../components/RequestForm'
 import ShopInventory from '../components/ShopInventory'
-import '../material-orders.css'
+import UiIcon from '../components/UiIcon'
 
-type Job = { id: string; name: string; job_number: string; status: string; completed_at: string | null }
 type Person = { id: string; first_name: string | null; last_name: string | null; email: string }
-const jobLabel = (job: Job) => `${job.job_number} · ${job.name}`
-const shortDate = (value: string) => new Date(value.length === 10 ? `${value}T12:00:00` : value).toLocaleDateString()
+type View = OrderStatus | 'all'
+const isView = (value: string | null): value is View => value === 'all' || (!!value && value in ORDER_STATUSES)
 
 export default function MaterialOrders() {
   const [params] = useSearchParams()
-  const navigate = useNavigate()
-  const [stockRequest, setStockRequest] = useState<RequestInput | null>(null)
   // The tabs between orders and inventory are part of the Purchasing menu.
-  return params.get('section') === 'inventory'
-    ? <div className="material-orders project-index"><ShopInventory onRequest={input => { setStockRequest(input); navigate('/material-orders') }} /></div>
-    : <Orders key={params.get('job') ?? ''} stockRequest={stockRequest} clearStockRequest={() => setStockRequest(null)} />
+  return params.get('section') === 'inventory' ? <ShopInventory /> : <Orders />
 }
 
-function Orders({ stockRequest, clearStockRequest }: { stockRequest: RequestInput | null; clearStockRequest: () => void }) {
+function Orders() {
   const { session, canSchedule } = useAuth()
   const phone = usePhone()
   const userId = session!.user.id
-  const [rows, setRows] = useState<MaterialRequest[]>([])
-  const [jobs, setJobs] = useState<Job[]>([])
+  const today = toDay(new Date())
+  const [rows, setRows] = useState<MaterialRequest[] | null>(null)
+  const [jobs, setJobs] = useState<OrderJob[]>([])
   const [people, setPeople] = useState<Person[]>([])
   const [preview, setPreview] = useState(false)
-  const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [moveError, setMoveError] = useState('')
   const [notice, setNotice] = useState('')
   const [search, setSearch] = useState('')
-  const [params] = useSearchParams()
-  const [jobFilter, setJobFilter] = useState(params.get('job') || 'all')
-  const [statusFilter, setStatusFilter] = useState<OrderStatus | 'all'>(params.has('job') ? 'all' : 'requested')
-  const [editing, setEditing] = useState<MaterialRequest | 'new' | null>(stockRequest ? 'new' : null)
+  const [params, setParams] = useSearchParams()
+  const [editing, setEditing] = useState<MaterialRequest | 'new' | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+  // What each row was when the tab opened. A row that moves on stays put, in its
+  // new state, so someone can work down the list and undo a wrong tap.
+  const [before, setBefore] = useState<ReadonlyMap<string, MaterialRequest>>(new Map())
+
+  // Links from Today and the order sheet name a job, whatever state its orders are in.
+  const jobFilter = params.get('job') ?? ''
+  const wanted = params.get('status')
+  const view: View = isView(wanted) ? wanted : jobFilter ? 'all' : 'requested'
+  function change(fields: { status?: string; job?: string }) {
+    setBefore(new Map())
+    setNotice('')
+    setParams(current => {
+      const next = new URLSearchParams(current)
+      for (const [key, value] of Object.entries(fields)) { if (value) next.set(key, value); else next.delete(key) }
+      return next
+    }, { replace: true })
+  }
 
   const load = useCallback(async () => {
-    setLoading(true); setError('')
+    setError('')
     try {
       const [orders, jobResult, peopleResult] = await Promise.all([
         loadMaterialRequests(userId),
@@ -54,98 +72,145 @@ function Orders({ stockRequest, clearStockRequest }: { stockRequest: RequestInpu
       if (peopleResult.error) throw new Error(peopleResult.error.message)
       setRows(orders.rows); setPreview(orders.preview); setJobs(jobResult.data); setPeople(peopleResult.data)
     } catch (e) { setError(errorMessage(e)) }
-    finally { setLoading(false) }
   }, [userId])
   useEffect(() => { void load() }, [load])
+
   const jobMap = useMemo(() => new Map(jobs.map(job => [job.id, job])), [jobs])
-  const destination = (row: MaterialRequest) => row.bid_id ? jobMap.has(row.bid_id) ? jobLabel(jobMap.get(row.bid_id)!) : 'Job unavailable' : 'Shop'
-  const personName = (id: string | null) => {
-    const p = people.find(person => person.id === id)
-    return p ? [p.first_name, p.last_name].filter(Boolean).join(' ') || p.email : 'Former team member'
+  const names = useMemo(() => new Map(people.map(p => [p.id, [p.first_name, p.last_name].filter(Boolean).join(' ') || p.email])), [people])
+  if (error) return <LoadError subject="material orders" error={error} retry={() => void load()} />
+  if (!rows) return <Loading label="Loading material orders" />
+
+  const personName = (id: string | null) => (id && names.get(id)) || 'Former team member'
+  const destination = (row: MaterialRequest) => {
+    const job = row.bid_id ? jobMap.get(row.bid_id) : undefined
+    return job ? jobLabel(job) : row.bid_id ? 'Job unavailable' : 'Shop'
   }
-  const visibleRows = canSchedule ? rows : rows.filter(row => row.requested_by === userId)
-  const matching = visibleRows.filter(row => (jobFilter === 'all' || (row.bid_id ?? 'shop') === jobFilter)
+  const mine = canSchedule ? rows : rows.filter(row => row.requested_by === userId)
+  const matching = mine.filter(row => (!jobFilter || (row.bid_id ?? 'shop') === jobFilter)
     && `${row.title} ${orderNote(row.notes)} ${destination(row)} ${personName(row.requested_by)}`.toLowerCase().includes(search.trim().toLowerCase()))
-  const filtered = matching.filter(row => statusFilter === 'all' || row.status === statusFilter)
-  const filterJobs = jobs.filter(job => job.id === jobFilter || visibleRows.some(row => row.bid_id === job.id))
-  return <div className="material-orders project-index">
-    <div className="material-orders-heading">
-      <p hidden={phone}>{canSchedule ? 'Requests for the shop and your jobs, from order to delivery.' : 'Request materials for a job or the shop and track your requests here.'}</p>
-      <div>{!phone && <button className="index-secondary" disabled={loading} onClick={() => void load()}>Refresh</button>}<button className="index-primary" disabled={loading || !!error} onClick={() => setEditing('new')}>+ Request materials</button></div>
+  const place = (row: MaterialRequest) => before.get(row.id) ?? row
+  const shown = sortOrders(matching.map(place).filter(row => view === 'all' || row.status === view), view).map(row => rows.find(r => r.id === row.id)!)
+  const count = (status: OrderStatus) => matching.filter(row => row.status === status).length
+  const waiting = mine.filter(row => row.status === 'requested').length
+  const coming = mine.filter(row => row.status === 'ordered')
+  const late = coming.filter(row => daysLate(row, today) > 0).length
+  const filterJobs = jobs.filter(job => job.id === jobFilter || mine.some(row => row.bid_id === job.id))
+  const filtered = !!search.trim() || !!jobFilter
+
+  function put(row: MaterialRequest) { setRows(current => current!.map(old => old.id === row.id ? row : old)) }
+  async function move(row: MaterialRequest, status: OrderStatus, undo = false) {
+    if (busy) return
+    setBusy(row.id); setMoveError('')
+    try {
+      const { bid_id, title, quantity, unit, notes } = row
+      const saved = await saveMaterialRequest(userId, { bid_id, title, quantity, unit, notes, status, expected_on: status === 'requested' ? null : row.expected_on }, preview, row)
+      setBefore(current => {
+        const next = new Map(current)
+        if (undo) next.delete(row.id); else if (!next.has(row.id)) next.set(row.id, row)
+        return next
+      })
+      put(saved)
+      setNotice(`${row.title}: ${ORDER_STATUSES[status].toLowerCase()}.`)
+    } catch (e) { setMoveError(`${row.title} didn’t change. ${errorMessage(e)}`) }
+    finally { setBusy(null) }
+  }
+
+  const views = [
+    ...(Object.entries(ORDER_STATUSES) as [OrderStatus, string][]).map(([key, label]) => ({ key: key as View, label, count: count(key) })),
+    { key: 'all' as View, label: 'All', count: matching.length },
+  ]
+
+  return <div className="material-orders">
+    <div className="records-head">
+      <p className="records-intro">
+        <strong>{waiting ? `${waiting} to order` : 'Nothing to order'}</strong>
+        <span>{coming.length} on the way</span>
+        {late > 0 && <span className="is-late">{late} late</span>}
+      </p>
+      <div><button type="button" className="index-primary" onClick={() => setEditing('new')}>Request materials</button></div>
     </div>
-    {preview && <p className="material-orders-preview" role="status">Local preview — requests are saved only in this browser. Shared ordering will be enabled when this feature is published.</p>}
-    {error && <p role="alert" className="material-orders-error">{error}</p>}
-    {notice && <p role="status">{notice}</p>}
-    <section className="material-orders-register construction-register" aria-label="Material requests">
-      <div className="project-index-tools">
-      <div className="index-tabs material-orders-tabs" aria-label="Order status">
-        {(Object.entries(ORDER_STATUSES) as [OrderStatus, string][]).map(([status, label]) => <button key={status} aria-pressed={statusFilter === status} onClick={() => setStatusFilter(status)}>{label} <span>{matching.filter(row => row.status === status).length}</span></button>)}
-        <button aria-pressed={statusFilter === 'all'} onClick={() => setStatusFilter('all')}>All</button>
+    {preview && <p className="records-alert" role="status">Local preview. Requests are saved only in this browser.</p>}
+    {moveError && <p className="records-alert material-orders-error" role="alert">{moveError} <button type="button" className="records-quiet" onClick={() => { setMoveError(''); void load() }}>Reload the list</button></p>}
+    <p className="sr-only" role="status">{notice}</p>
+    <section className="records" aria-label="Material orders">
+      <ListViews label="Which orders to show" views={views} view={view} onChange={status => change({ status })} />
+      <div className="records-tools">
+        <ListSearch label="Search orders" placeholder="Item, job or person" value={search} onChange={setSearch} />
+        {(!phone || jobFilter) && <select aria-label="Job or shop" value={jobFilter} onChange={e => change({ job: e.target.value, status: view })}>
+          <option value="">Every job and the shop</option><option value="shop">Shop</option>
+          {filterJobs.map(job => <option key={job.id} value={job.id}>{jobLabel(job)}</option>)}
+        </select>}
+        {filtered && <button type="button" className="index-secondary" onClick={() => { setSearch(''); change({ job: undefined, status: view }) }}>Clear</button>}
       </div>
-      <div className="construction-register-filters">
-        <label className="construction-register-filter"><span>Search</span><span className="index-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4.5 4.5" /></svg><input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Item, job, or requester" /></span></label>
-        {(!phone || jobFilter !== 'all') && <label className="construction-register-filter"><span>Job or shop</span><select value={jobFilter} onChange={e => setJobFilter(e.target.value)}><option value="all">All locations</option><option value="shop">Shop</option>{filterJobs.map(job => <option key={job.id} value={job.id}>{jobLabel(job)}</option>)}</select></label>}
-        {(search || jobFilter !== 'all') && <button className="index-secondary construction-clear-filters" onClick={() => { setSearch(''); setJobFilter('all') }}>Clear filters</button>}
-      </div>
-      </div>
-      <div className="construction-register-caption"><span>{filtered.length} {filtered.length === 1 ? 'request' : 'requests'}</span></div>
-      {loading ? <p className="material-orders-empty" role="status">Loading material requests…</p> : error ? <p className="material-orders-empty">Refresh to try loading the list again.</p> : !filtered.length ? <p className="material-orders-empty">{visibleRows.length ? 'No requests match these filters.' : 'No material requests yet. Add the first item your team needs.'}</p> :
-        <div className="construction-table-scroll"><table className="responsive-record-table construction-register-table material-orders-table">
-          <thead><tr><th scope="col">Material / item</th><th scope="col">Quantity</th><th scope="col">Job / shop</th><th scope="col">Requested by</th><th scope="col">Status</th><th scope="col">Expected arrival</th>{canSchedule && <th scope="col"><span className="sr-only">Update order</span></th>}</tr></thead>
-          <tbody>{filtered.map(row => <tr key={row.id}>
-            <td data-label="Material"><strong>{row.title}</strong>{orderNote(row.notes) && <details className="material-order-details"><summary>Details</summary><p>{orderNote(row.notes)}</p></details>}</td>
-            <td data-label="Quantity">{row.quantity} {row.unit}</td>
-            <td data-label="Job">{row.bid_id ? <Link to={`/bids/${row.bid_id}`}>{destination(row)}</Link> : 'Shop'}</td>
-            <td data-label="Requested by">{personName(row.requested_by)}<small>{shortDate(row.created_at)}</small></td>
-            <td data-label="Status">{ORDER_STATUSES[row.status]}{row.status === 'delivered' && row.delivered_at ? <small>{shortDate(row.delivered_at)}</small> : row.ordered_at && <small>Ordered {shortDate(row.ordered_at)}</small>}</td>
-            <td data-label="Expected arrival">{row.expected_on ? shortDate(row.expected_on) : '—'}</td>
-            {canSchedule && <td data-label="Actions"><button className="index-secondary" onClick={() => setEditing(row)} aria-label={`Update ${row.title}`}>Update</button></td>}
-          </tr>)}</tbody>
-        </table></div>}
-      <div className="index-list-foot">{filtered.length} {filtered.length === 1 ? 'request' : 'requests'}</div>
+      {!shown.length ? <ListEmpty title={filtered ? 'No orders match' : view === 'requested' ? 'Nothing to order' : view === 'ordered' ? 'Nothing on the way' : 'Nothing here yet'}
+        action={filtered ? undefined : <button type="button" className="index-secondary" onClick={() => setEditing('new')}>Request materials</button>}>
+        {filtered ? 'Check the spelling, or look under another tab above.' : canSchedule ? 'Requests from the team show up here as they come in.' : 'Ask for something a job or the shop needs, and follow it here.'}
+      </ListEmpty> : <table>
+        <thead><tr>
+          <th scope="col">Item</th><th scope="col" className="is-number">Quantity</th><th scope="col">Job</th><th scope="col">Requested by</th><th scope="col">Status</th>
+          {canSchedule && <th scope="col"><span className="sr-only">Actions</span></th>}
+        </tr></thead>
+        <tbody>{shown.map(row => {
+          const job = row.bid_id ? jobMap.get(row.bid_id) : undefined
+          const moved = before.get(row.id)
+          return <tr key={row.id}>
+            <td className="is-name"><strong>{row.title}</strong>{orderNote(row.notes).trim() && <small className={canSchedule ? 'records-note' : undefined}>{orderNote(row.notes).trim()}</small>}</td>
+            <td className="is-number is-end">{Number(row.quantity).toLocaleString()} {row.unit}</td>
+            <td>{job ? <Link to={`/bids/${job.id}`}>{job.name}<small className="code-text">{job.job_number}</small></Link> : destination(row)}</td>
+            <td className="is-muted">{personName(row.requested_by)}<small>{shortDay(localDay(row.created_at), today)}</small></td>
+            <td><OrderState row={row} today={today} edit={canSchedule ? async expected_on => {
+              const { bid_id, title, quantity, unit, notes, status } = row
+              put(await saveMaterialRequest(userId, { bid_id, title, quantity, unit, notes, status, expected_on }, preview, row))
+            } : undefined} /></td>
+            {canSchedule && <td className="is-action"><div className="records-buttons">
+              {moved && moved.status !== row.status ? <button type="button" className="records-quiet" disabled={!!busy} aria-label={`Undo the change to ${row.title}`} onClick={() => void move(row, moved.status, true)}>Undo</button>
+                : row.status === 'requested' ? <button type="button" className="index-secondary" disabled={!!busy} aria-label={`Mark ${row.title} ordered`} onClick={() => void move(row, 'ordered')}>{busy === row.id ? 'Saving…' : 'Mark ordered'}</button>
+                  : row.status === 'ordered' && <button type="button" className="index-secondary" disabled={!!busy} aria-label={`Mark ${row.title} delivered`} onClick={() => void move(row, 'delivered')}>{busy === row.id ? 'Saving…' : 'Mark delivered'}</button>}
+              <button type="button" className="records-pen" title="Edit order" aria-label={`Edit ${row.title}`} onClick={() => setEditing(row)}><UiIcon name="pen" /></button>
+            </div></td>}
+          </tr>
+        })}</tbody>
+      </table>}
     </section>
-    {editing && !loading && !error && <RequestForm key={editing === 'new' ? 'new' : editing.id} existing={editing === 'new' ? undefined : editing} initial={editing === 'new' ? stockRequest ?? undefined : undefined} jobs={jobs} onClose={() => { setEditing(null); clearStockRequest() }} onSave={async input => {
+    {editing && <RequestForm key={editing === 'new' ? 'new' : editing.id} existing={editing === 'new' ? undefined : editing} jobs={jobs} onClose={() => setEditing(null)} onSave={async input => {
       const existing = editing === 'new' ? undefined : editing
-      const result = await saveMaterialRequest(userId, input, preview, existing)
-      setRows(previous => existing ? previous.map(row => row.id === result.id ? result : row) : [result, ...previous])
-      setStatusFilter(result.status); setSearch(''); if (jobFilter !== (result.bid_id ?? 'shop')) setJobFilter('all'); setNotice(existing ? 'Order updated.' : 'Material request added.'); setEditing(null); clearStockRequest()
+      const saved = await saveMaterialRequest(userId, input, preview, existing)
+      if (existing) {
+        if (saved.status !== existing.status) setBefore(current => current.has(saved.id) ? current : new Map(current).set(saved.id, existing))
+        put(saved)
+      } else {
+        setRows(current => [saved, ...current!])
+        setSearch('')
+        change({ job: jobFilter === (saved.bid_id ?? 'shop') ? jobFilter : undefined, status: 'requested' })
+      }
+      setNotice(existing ? `${saved.title} updated.` : `${saved.title} added.`)
+      setEditing(null)
     }} />}
   </div>
 }
 
-function RequestForm({ existing, initial, jobs, onClose, onSave }: { existing?: MaterialRequest; initial?: RequestInput; jobs: Job[]; onClose: () => void; onSave: (input: RequestInput | (RequestInput & { status: OrderStatus; expected_on: string | null })) => Promise<void> }) {
-  const values = existing ?? initial
-  const [title, setTitle] = useState(values?.title ?? '')
-  const [quantity, setQuantity] = useState(String(values?.quantity ?? 1))
-  const [unit, setUnit] = useState(values?.unit ?? 'each')
-  const [bidId, setBidId] = useState(values ? values.bid_id ?? 'shop' : '')
-  const tag = orderTag(values?.notes ?? '')
-  const [notes, setNotes] = useState(orderNote(values?.notes ?? ''))
-  const [status, setStatus] = useState<OrderStatus>(existing?.status ?? 'requested')
-  const [expected, setExpected] = useState(existing?.expected_on ?? '')
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    if (!title.trim() || !unit.trim() || !bidId || !Number.isFinite(Number(quantity)) || Number(quantity) <= 0 || Number(quantity) > 1000000) { setError('Enter an item, a valid quantity, a unit, and a job or Shop.'); return }
-    setSaving(true); setError('')
-    try {
-      const input: RequestInput = { title: title.trim(), quantity: Number(quantity), unit: unit.trim(), bid_id: bidId === 'shop' ? null : bidId, notes: notes.trim() + (title.trim() === existing?.title && bidId === existing.bid_id ? tag : '') }
-      const expectedOn = String(new FormData(e.currentTarget).get('expected_on') ?? '') || null
-      await onSave(existing ? { ...input, status, expected_on: status === 'requested' ? null : expectedOn } : input)
-    } catch (e) { setError(errorMessage(e)); setSaving(false) }
-  }
-  return <Modal title={existing ? 'Update material order' : 'Request materials'} onClose={() => { if (!saving) onClose() }} className="material-order-modal">
-    <form onSubmit={e => void submit(e)} className="material-order-form">
-      <fieldset disabled={saving}>
-        <label>Item or material<input data-modal-autofocus className="input" required maxLength={200} value={title} onChange={e => setTitle(e.target.value)} /></label>
-        <div className="material-order-form-pair"><label>Quantity<input className="input" type="number" required min="0.001" max="1000000" step="any" value={quantity} onChange={e => setQuantity(e.target.value)} /></label><label>Unit<select className="input" required value={unit} onChange={e => setUnit(e.target.value)}>{!['each', 'case', 'gal', 'ft'].includes(unit) && <option value={unit}>{unit} (current)</option>}{['each', 'case', 'gal', 'ft'].map(option => <option key={option} value={option}>{option}</option>)}</select></label></div>
-        <label>For job or shop<select className="input" required value={bidId} onChange={e => setBidId(e.target.value)}><option value="" disabled>Choose a job or Shop</option><option value="shop">Shop</option>{jobs.filter(job => (job.status === 'won' && !job.completed_at) || job.id === existing?.bid_id).map(job => <option key={job.id} value={job.id}>{jobLabel(job)}</option>)}</select></label>
-        <label>Details (optional)<textarea className="input" rows={3} maxLength={4000 - tag.length} placeholder="Size, supplier, product link, or other details" value={notes} onChange={e => setNotes(e.target.value)} /></label>
-        {existing && <div className="material-order-form-pair"><label>Status<select className="input" value={status} onChange={e => setStatus(e.target.value as OrderStatus)}>{Object.entries(ORDER_STATUSES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><label>Expected arrival<input className="input" type="date" name="expected_on" disabled={status === 'requested'} value={status === 'requested' ? '' : expected} onInput={e => setExpected(e.currentTarget.value)} onChange={e => setExpected(e.target.value)} /></label></div>}
-      </fieldset>
-      {error && <p role="alert" className="material-orders-error">{error}</p>}
-      <div className="app-modal-actions"><button type="button" className="index-secondary" disabled={saving} onClick={onClose}>Cancel</button><button type="submit" className="index-primary" disabled={saving}>{saving ? 'Saving…' : existing ? 'Save order' : 'Add request'}</button></div>
-    </form>
-  </Modal>
+/** Where an order stands, in words. Someone who runs the orders can set the arrival right here. */
+function OrderState({ row, today, edit }: { row: MaterialRequest; today: string; edit?: (day: string | null) => Promise<void> }) {
+  if (row.status === 'cancelled') return <span className="is-muted">Cancelled</span>
+  if (row.status === 'delivered') return <>Delivered{row.delivered_at && <small>{shortDay(localDay(row.delivered_at), today)}</small>}</>
+  if (row.status === 'requested') return <span className="is-muted">To order<small>Asked {daysAgo(row.created_at, today)}</small></span>
+  const late = daysLate(row, today)
+  return <div className="order-arrival">
+    {edit ? <ArrivalDate row={row} save={edit} /> : row.expected_on ? <span>Arrives {shortDay(row.expected_on, today)}</span> : <span className="is-muted">No arrival date yet</span>}
+    {late > 0 ? <small className="is-late">{late === 1 ? '1 day late' : `${late} days late`}</small> : row.ordered_at && <small>Ordered {shortDay(localDay(row.ordered_at), today)}</small>}
+  </div>
+}
+
+function ArrivalDate({ row, save }: { row: MaterialRequest; save: (day: string | null) => Promise<void> }) {
+  const [day, setDay] = useState(row.expected_on ?? '')
+  const { saver, invalid } = useAutosave(`order-arrival:${row.id}`, {
+    label: `Arrival of ${row.title}`,
+    delay: 800,
+    // A half-typed year is still a date to the browser.
+    check: (_, value) => value && !/^20\d\d-/.test(String(value)) ? 'Enter a full date.' : null,
+    write: async fields => { await save((fields.expected_on as string) || null) },
+    onDiscard: () => setDay(row.expected_on ?? ''),
+  })
+  return <label>Arrives <input type="date" value={day} aria-label={`Arrival date for ${row.title}`} aria-invalid={!!invalid.expected_on}
+    onChange={event => { setDay(event.target.value); saver.edit({ expected_on: event.target.value }) }} onBlur={() => saver.leave()} /></label>
 }
