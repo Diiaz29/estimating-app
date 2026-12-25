@@ -6,6 +6,7 @@ import { useAuth } from '../lib/auth'
 import { usePhone } from '../lib/phone'
 import { fmtDueDate } from '../lib/format'
 import ConfirmDialog from './ConfirmDialog'
+import { deleteStoredFile, uploadStoredFiles } from '../lib/storedFiles'
 import PlanDownloadButton from './PlanDownloadButton'
 
 interface Plan {
@@ -29,8 +30,9 @@ export default function PlansSection({ bidId, kind = 'plan' }: { bidId: string; 
   const isDocs = kind === 'document'
 
   async function load() {
-    const { data } = await supabase!
+    const { data, error } = await supabase!
       .from('plans').select('*').eq('bid_id', bidId).eq('kind', kind).order('created_at', { ascending: false })
+    if (error) return setError(`These files could not be loaded. Refresh to try again. (${error.message})`)
     setPlans((data ?? []) as Plan[])
   }
 
@@ -42,21 +44,7 @@ export default function PlansSection({ bidId, kind = 'plan' }: { bidId: string; 
   async function uploadFiles(files: File[]) {
     if (!canEdit || files.length === 0) return
     setUploading(true)
-    for (const file of files) {
-      const path = `${bidId}/${Date.now()}_${file.name.replace(/[^\w.\-]/g, '_')}`
-      const { error: upErr } = await supabase!.storage.from('plans').upload(path, file)
-      if (upErr) {
-        setError(upErr.message)
-        continue
-      }
-      const { error } = await supabase!.from('plans').insert({
-        bid_id: bidId,
-        file_path: path,
-        kind,
-        uploaded_by: session?.user.email ?? null,
-      })
-      if (error) setError(error.message)
-    }
+    setError(await uploadStoredFiles('plans', 'plans', bidId, files, { bid_id: bidId, kind, uploaded_by: session?.user.email ?? null }))
     setUploading(false)
     void load()
   }
@@ -64,8 +52,9 @@ export default function PlansSection({ bidId, kind = 'plan' }: { bidId: string; 
   async function view(p: Plan) {
     if (isDocs) {
       // signed paperwork opens directly in a new tab, not the plan room
-      const { data } = await supabase!.storage.from('plans').createSignedUrl(p.file_path, 3600)
-      if (data) window.open(data.signedUrl, '_blank')
+      const { data, error } = await supabase!.storage.from('plans').createSignedUrl(p.file_path, 3600)
+      if (error) setError(`This file could not be opened. (${error.message})`)
+      else if (data) window.open(data.signedUrl, '_blank')
       return
     }
     navigate(`/bids/${bidId}/plans/room?file=${p.id}`)
@@ -73,8 +62,12 @@ export default function PlansSection({ bidId, kind = 'plan' }: { bidId: string; 
 
   async function remove(p: Plan) {
     setRemoving(null)
-    await supabase!.storage.from('plans').remove([p.file_path])
-    await supabase!.from('plans').delete().eq('id', p.id)
+    setError(null)
+    try {
+      await deleteStoredFile('plans', 'plans', p)
+    } catch (e) {
+      setError(`This file was not deleted. (${e instanceof Error ? e.message : String(e)})`)
+    }
     void load()
   }
 
@@ -131,7 +124,7 @@ export default function PlansSection({ bidId, kind = 'plan' }: { bidId: string; 
           </div>
         )}
 
-        {error && <p className="mb-2 text-sm text-red-600">{error}</p>}
+        {error && <p role="alert" className="mb-2 text-sm text-red-600">{error}</p>}
 
         {plans.length === 0 ? (
           <p className="text-sm text-slate-400">{isDocs ? 'No signed proposal or contract yet.' : 'No plans yet.'}</p>

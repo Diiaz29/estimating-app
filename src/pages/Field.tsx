@@ -13,6 +13,12 @@ import { canTakePhoto } from '../lib/nativeApp'
 import type { Bid } from '../lib/types'
 import TakePhotoButton from '../components/TakePhotoButton'
 import ConfirmDialog from '../components/ConfirmDialog'
+import ActionError from '../components/ActionError'
+import LoadError from '../components/LoadError'
+import { checkedWrite } from '../lib/saveQueue'
+import { useAutosave } from '../lib/useAutosave'
+import { savesSettled } from '../lib/autosave'
+import { deleteStoredFile, uploadStoredFiles } from '../lib/storedFiles'
 
 export interface FieldPhoto {
   id: string
@@ -66,16 +72,21 @@ export default function Field() {
   const [editing, setEditing] = useState<FieldReport | 'new' | null>(null)
   const [removingPhoto, setRemovingPhoto] = useState<FieldPhoto | null>(null)
   const [removingReport, setRemovingReport] = useState<FieldReport | null>(null)
+  const [removingTime, setRemovingTime] = useState<TimeEntry | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<{ title: string; detail: string } | null>(null)
 
   async function load() {
+    await savesSettled()
     const [bidRes, phRes, tRes, rRes] = await Promise.all([
       supabase!.from('bids').select('*').eq('id', id!).single(),
       supabase!.from('field_photos').select('*').eq('bid_id', id!).order('created_at', { ascending: false }),
       supabase!.from('time_entries').select('*').eq('bid_id', id!).order('work_date', { ascending: false }),
       supabase!.from('field_reports').select('*').eq('bid_id', id!).order('report_date', { ascending: false }),
     ])
-    if (bidRes.error) return setError(bidRes.error.message)
+    const failed = [bidRes, phRes, tRes, rRes].find((r) => r.error)
+    if (failed?.error) return setError(failed.error.message)
+    setError(null)
     setBid(bidRes.data as Bid)
     const ph = (phRes.data ?? []) as FieldPhoto[]
     setPhotos(ph)
@@ -97,43 +108,38 @@ export default function Field() {
   async function uploadPhotos(files: File[]) {
     if (files.length === 0) return
     setUploading(true)
-    for (const file of files) {
-      const path = `${id}/${Date.now()}_${file.name.replace(/[^\w.\-]/g, '_')}`
-      const { error: upErr } = await supabase!.storage.from('field').upload(path, file)
-      if (upErr) {
-        setError(upErr.message)
-        continue
-      }
-      await supabase!.from('field_photos').insert({
-        bid_id: id,
-        file_path: path,
-        uploaded_by: session?.user.email ?? null,
-      })
-    }
+    const missing = await uploadStoredFiles('field', 'field_photos', id!, files, { bid_id: id, uploaded_by: session?.user.email ?? null })
+    if (missing) setProblem({ title: 'Some photos did not upload.', detail: missing })
     setUploading(false)
     void load()
   }
 
-  async function patchPhoto(p: FieldPhoto, note: string) {
-    await supabase!.from('field_photos').update({ note: note || null }).eq('id', p.id)
-    setPhotos((prev) => prev.map((x) => (x.id === p.id ? { ...x, note: note || null } : x)))
+  /** Delete something, or say why it is still there. */
+  async function remove(what: string, run: () => Promise<void>) {
+    try {
+      await run()
+    } catch (e) {
+      setProblem({ title: `The ${what} was not deleted.`, detail: e instanceof Error ? e.message : String(e) })
+    }
+    void load()
   }
 
-  async function removePhoto(p: FieldPhoto) {
+  function removePhoto(p: FieldPhoto) {
     setRemovingPhoto(null)
-    await supabase!.storage.from('field').remove([p.file_path])
-    await supabase!.from('field_photos').delete().eq('id', p.id)
-    void load()
+    void remove('photo', () => deleteStoredFile('field', 'field_photos', p))
   }
 
-  async function removeReport(r: FieldReport) {
+  function removeReport(r: FieldReport) {
     setRemovingReport(null)
-    await supabase!.from('field_reports').delete().eq('id', r.id)
-    void load()
+    void remove('report', () => checkedWrite(supabase!.from('field_reports').delete().eq('id', r.id).select('id').single()))
   }
 
-  if (error)
-    return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
+  function removeTime(t: TimeEntry) {
+    setRemovingTime(null)
+    void remove('time', () => checkedWrite(supabase!.from('time_entries').delete().eq('id', t.id).select('id').single()))
+  }
+
+  if (error) return <LoadError error={error} retry={() => void load()} />
   if (!bid) return <Loading />
 
   const totalHours = times.reduce((s, t) => s + Number(t.hours), 0)
@@ -144,12 +150,13 @@ export default function Field() {
         <span className="mr-2 code-text text-sm text-slate-500">{bid.job_number}</span>
         {bid.name} — field
       </h1>
+      {problem && <ActionError {...problem} onDismiss={() => setProblem(null)} />}
 
       {/* ---------- Photos ---------- */}
       <section>
         <div className="mb-2 flex items-center">
           <h2 className="font-mono text-[11px] uppercase tracking-widest text-slate-500">Job photos</h2>
-          <TakePhotoButton onPhoto={file => void uploadPhotos([file])} onError={setError} disabled={uploading} className="index-secondary ml-auto mr-2" />
+          <TakePhotoButton onPhoto={file => void uploadPhotos([file])} onError={detail => setProblem({ title: 'The photo was not taken.', detail })} disabled={uploading} className="index-secondary ml-auto mr-2" />
           <label className={`${canTakePhoto ? '' : 'ml-auto'} cursor-pointer rounded-md px-3 py-1.5 text-sm font-semibold text-white ${uploading ? 'bg-slate-400' : 'bg-slate-900 hover:bg-slate-700'}`}>
             {uploading ? 'Uploading…' : '+ Add photos'}
             <input
@@ -193,15 +200,10 @@ export default function Field() {
                   </a>
                 )}
                 <div className="p-1.5">
-                  <input
-                    defaultValue={p.note ?? ''}
-                    placeholder="caption…"
-                    onBlur={(e) => e.target.value !== (p.note ?? '') && void patchPhoto(p, e.target.value)}
-                    className="w-full rounded border border-transparent px-1 py-0.5 text-xs focus:border-slate-800"
-                  />
+                  <PhotoCaption photo={p} />
                   <div className="flex items-center gap-1 px-1 text-[10px] text-slate-400">
                     <span className="truncate">{p.uploaded_by?.split('@')[0]}</span>
-                    <span className="ml-auto">{fmtDay(p.created_at.slice(0, 10))}</span>
+                    <span className="ml-auto">{fmtDay(toDay(new Date(p.created_at)))}</span>
                     <button
                       onClick={() => setRemovingPhoto(p)}
                       title="Delete photo"
@@ -238,9 +240,7 @@ export default function Field() {
                 <span className="ml-auto flex items-center gap-x-3">
                   <span className="font-semibold tabular-nums">{Number(t.hours).toFixed(1)} hrs</span>
                   {isAdmin && <button
-                    onClick={() => {
-                      void supabase!.from('time_entries').delete().eq('id', t.id).then(() => void load())
-                    }}
+                    onClick={() => setRemovingTime(t)}
                     aria-label={`Delete ${t.worker}'s time on ${fmtDay(t.work_date)}`}
                     className="text-slate-300 hover:text-red-600"
                   >
@@ -315,8 +315,16 @@ export default function Field() {
         <ConfirmDialog
           title="Delete photo"
           message="Delete this photo? Reports that used it will lose it too."
-          onConfirm={() => void removePhoto(removingPhoto)}
+          onConfirm={() => removePhoto(removingPhoto)}
           onCancel={() => setRemovingPhoto(null)}
+        />
+      )}
+      {removingTime && (
+        <ConfirmDialog
+          title="Delete time"
+          message={`Delete ${removingTime.worker}'s ${Number(removingTime.hours).toFixed(1)} hours on ${fmtDay(removingTime.work_date)}? They come off this job's cost too.`}
+          onConfirm={() => removeTime(removingTime)}
+          onCancel={() => setRemovingTime(null)}
         />
       )}
       {removingReport && (
@@ -324,12 +332,30 @@ export default function Field() {
           title="Remove report"
           message={`Remove the ${fmtDay(removingReport.report_date)} report?`}
           confirmLabel="Remove"
-          onConfirm={() => void removeReport(removingReport)}
+          onConfirm={() => removeReport(removingReport)}
           onCancel={() => setRemovingReport(null)}
         />
       )}
     </div>
   )
+}
+
+function PhotoCaption({ photo }: { photo: FieldPhoto }) {
+  const { saver } = useAutosave(`photo:${photo.id}`, {
+    label: 'Photo caption',
+    delay: 800,
+    write: fields => checkedWrite(supabase!.from('field_photos').update(fields).eq('id', photo.id).select('id').single()),
+    onDiscard: () => setNote(photo.note ?? ''),
+  })
+  const [note, setNote] = useState(() => String(saver.drafts().note ?? photo.note ?? ''))
+  return <input
+    aria-label="Photo caption"
+    value={note}
+    placeholder="caption…"
+    onChange={(e) => { setNote(e.target.value); saver.edit({ note: e.target.value.trim() || null }) }}
+    onBlur={() => saver.leave()}
+    className="w-full rounded border border-transparent px-1 py-0.5 text-xs focus:border-slate-800"
+  />
 }
 
 function ReportForm({

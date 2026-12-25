@@ -38,6 +38,7 @@ describe('save queue', () => {
   })
   it('treats returned backend errors as failures, not saved changes', async () => {
     await expect(checkedWrite(Promise.resolve({ error: { message: 'Permission denied' } }))).rejects.toThrow('Permission denied')
+    await expect(checkedWrite(Promise.resolve({ error: { message: 'JSON object requested, multiple (or no) rows returned', code: 'PGRST116' } }))).rejects.toThrow('your role can’t change it')
     await expect(checkedWrite(Promise.resolve({ error: null }))).resolves.toBeUndefined()
   })
 })

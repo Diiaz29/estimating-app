@@ -8,6 +8,8 @@ import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { supabase } from '../lib/supabase'
 import type { Bid } from '../lib/types'
 import PlanDownloadButton from '../components/PlanDownloadButton'
+import ActionError from '../components/ActionError'
+import { useAuth } from '../lib/auth'
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl
 
@@ -58,6 +60,7 @@ function fmtFeetInches(v: number, denom = 16): string {
 export default function PlanRoom() {
   const { id } = useParams<{ id: string }>()
   const [params, setParams] = useSearchParams()
+  const { canSchedule } = useAuth()
   const [bid, setBid] = useState<Bid | null>(null)
   const [plans, setPlans] = useState<Plan[] | null>(null)
   const [url, setUrl] = useState<string | null>(null)
@@ -66,6 +69,7 @@ export default function PlanRoom() {
   const [zoom, setZoom] = useState(1)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
   // ------- measuring / calibration -------
   const [tool, setTool] = useState<Tool>('pan')
   const [renderInfo, setRenderInfo] = useState<{ cssW: number; cssH: number; cssScale: number } | null>(null)
@@ -289,34 +293,57 @@ export default function PlanRoom() {
     const tempId = `tmp-${Date.now()}-${Math.random()}`
     const page = pageNum
     setMeasurements((prev) => [...prev, { id: tempId, page, ...pair }])
-    const { data } = await supabase!
+    if (!canSchedule) return // view-only roles can measure, but only admins, estimators and PMs save
+    const { data, error } = await supabase!
       .from('plan_measurements')
       .insert({ plan_id: selected.id, page, ax: pair.a.x, ay: pair.a.y, bx: pair.b.x, by: pair.b.y })
       .select('id')
       .single()
     if (data) setMeasurements((prev) => prev.map((m) => (m.id === tempId ? { ...m, id: data.id } : m)))
+    if (error) {
+      setMeasurements((prev) => prev.filter((m) => m.id !== tempId))
+      setProblem(`That measurement was not saved. (${error.message})`)
+    }
   }
 
   async function deleteMeasurement(mid: string) {
+    const before = measurements
     setMeasurements((prev) => prev.filter((m) => m.id !== mid))
-    if (!mid.startsWith('tmp-')) await supabase!.from('plan_measurements').delete().eq('id', mid)
+    if (mid.startsWith('tmp-') || !canSchedule) return
+    const { error } = await supabase!.from('plan_measurements').delete().eq('id', mid)
+    if (error) {
+      setMeasurements(before)
+      setProblem(`That measurement was not deleted. (${error.message})`)
+    }
   }
 
   async function clearMeasurements() {
     if (!selected) return
     const page = pageNum
+    const before = measurements
     setMeasurements((prev) => prev.filter((m) => m.page !== page))
-    await supabase!.from('plan_measurements').delete().eq('plan_id', selected.id).eq('page', page)
+    if (!canSchedule) return
+    const { error } = await supabase!.from('plan_measurements').delete().eq('plan_id', selected.id).eq('page', page)
+    if (error) {
+      setMeasurements(before)
+      setProblem(`This sheet's measurements were not deleted. (${error.message})`)
+    }
   }
 
   async function removeCalibration() {
     if (!selected) return
+    const before = scales
     setScales((prev) => {
       const m = new Map(prev)
       m.delete(pageNum)
       return m
     })
-    await supabase!.from('plan_scales').delete().eq('plan_id', selected.id).eq('page', pageNum)
+    if (!canSchedule) return
+    const { error } = await supabase!.from('plan_scales').delete().eq('plan_id', selected.id).eq('page', pageNum)
+    if (error) {
+      setScales(before)
+      setProblem(`This sheet's scale was not removed. (${error.message})`)
+    }
   }
 
   async function saveCalibration() {
@@ -329,7 +356,8 @@ export default function PlanRoom() {
     setScales((prev) => new Map(prev).set(pageNum, { ftPerPt: feetPerUnit, line: calDraft, label }))
     setCalDraft(null)
     setTool('measure')
-    await supabase!.from('plan_scales').upsert({
+    if (!canSchedule) return
+    const { error } = await supabase!.from('plan_scales').upsert({
       plan_id: selected.id,
       page: pageNum,
       feet_per_unit: feetPerUnit,
@@ -340,6 +368,7 @@ export default function PlanRoom() {
       label,
       calibrated_by: null,
     })
+    if (error) setProblem(`This sheet's scale works for now but was not saved. Calibrate it again to keep it. (${error.message})`)
   }
 
   // Ctrl + scroll wheel zooms the plans, centered on the cursor. Captured at the
@@ -463,6 +492,8 @@ export default function PlanRoom() {
           </div>
         )}
       </div>
+
+      {problem && <ActionError title="The plan room could not save." detail={problem} onDismiss={() => setProblem(null)} />}
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 sm:flex-row">
         {/* file list — full-width strip on phones, sidebar on desktop */}

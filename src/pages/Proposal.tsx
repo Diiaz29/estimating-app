@@ -1,3 +1,4 @@
+import { cents } from '../lib/awardedContract'
 import Loading from '../components/Loading'
 import { MarkProposalSent } from '../components/FollowUps'
 import { useProjectNavigation } from '../components/ProjectNavigation'
@@ -294,7 +295,7 @@ export default function Proposal() {
     // live
     const adder = (key: string) => {
       const a = pricing.adders.find((x) => x.key === key)
-      return a?.enabled ? a.price : 0
+      return a?.enabled ? cents(a.price) : 0
     }
     const install = adder('install') + adder('per_diem') + adder('lodging')
     const delivery = adder('delivery')
@@ -382,7 +383,7 @@ export default function Proposal() {
         name: `${bf.finish?.name ?? ''}${bf.finish?.color_code ? ` ${bf.finish.color_code}` : ''}`,
       })),
       addersDetail: pricing.adders.map((a) => ({ label: a.label, price: a.price, enabled: a.enabled })),
-      base: pricing.contractAmount - install - delivery,
+      base: cents(pricing.contractAmount - install - delivery),
       install,
       delivery,
       alternates: areas
