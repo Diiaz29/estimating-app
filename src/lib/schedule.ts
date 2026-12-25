@@ -2,16 +2,6 @@
 // completion = start date advanced by N working days (start day itself not counted),
 // skipping weekends and company holidays.
 
-export interface JobTask {
-  id: string
-  bid_id: string
-  name: string
-  start_date: string | null
-  business_days: number
-  done: boolean
-  sort_order: number
-}
-
 export function parseDay(iso: string): Date {
   const [y, m, d] = iso.split('-').map(Number)
   return new Date(y, m - 1, d)

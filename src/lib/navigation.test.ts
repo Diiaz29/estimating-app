@@ -42,10 +42,10 @@ describe('project tabs', () => {
   })
   it('keeps every page a role had before, and gives it no new ones', () => {
     const pages = (role: object) => at('', { isJob: true, ...role }).tabs.flatMap(t => t.pages.map(p => p.label))
-    expect(pages({})).toEqual(['Details', 'Estimate', 'Proposal', 'Plans', 'Schedule', 'Order sheet', 'Field'])
+    expect(pages({})).toEqual(['Details', 'Estimate', 'Proposal', 'Plans', 'Order sheet', 'Field'])
     expect(pages({ isOffice: true })).toEqual(['Details', 'Proposal', 'Plans', 'Field', 'Actuals'])
-    expect(pages({ isAdmin: true })).toEqual(['Details', 'Estimate', 'Proposal', 'Plans', 'Schedule', 'Order sheet', 'Field', 'Budget', 'Actuals'])
-    expect(at('', { isAdmin: true }).early.map(p => p.label)).toEqual(['Schedule', 'Order sheet', 'Field', 'Budget', 'Actuals'])
+    expect(pages({ isAdmin: true })).toEqual(['Details', 'Estimate', 'Proposal', 'Plans', 'Order sheet', 'Field', 'Budget', 'Actuals'])
+    expect(at('', { isAdmin: true }).early.map(p => p.label)).toEqual(['Order sheet', 'Field', 'Budget', 'Actuals'])
   })
   it('shows a hidden group while someone is on one of its pages', () => {
     const result = at('/field/report/3')

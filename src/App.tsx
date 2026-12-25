@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './lib/auth'
 import { supabaseConfigured } from './lib/supabase'
 import Layout from './components/Layout'
@@ -33,7 +33,6 @@ import TimeClock from './pages/TimeClock'
 import Receipts from './pages/Receipts'
 import Changes from './pages/Changes'
 import MaterialOrders from './pages/MaterialOrders'
-import JobSchedule from './pages/JobSchedule'
 import Reports from './pages/Reports'
 import LibrariesLayout from './components/LibrariesLayout'
 import BidLayout from './components/BidLayout'
@@ -85,7 +84,7 @@ function Gate() {
           <Route path="proposal" element={<Proposal />} />
           <Route path="actuals" element={<Actuals />} />
           <Route path="budget" element={<Budget />} />
-          <Route path="schedule" element={<JobSchedule />} />
+          <Route path="schedule" element={<Navigate to="/schedule" replace />} />
           <Route path="plans" element={<Plans />} />
           <Route path="plans/room" element={<PlanRoom />} />
           <Route path="field" element={<Field />} />

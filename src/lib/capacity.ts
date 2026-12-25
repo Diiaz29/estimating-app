@@ -1,7 +1,7 @@
 import type { CalendarEvent } from './calendar'
 import type { CapacityData, CrewHours } from './capacityData'
 import { crewHeads } from './pricing'
-import { parseDay, toDay, type JobTask } from './schedule'
+import { parseDay, toDay } from './schedule'
 import { defaultCrew, regularHours, validCrew, type CrewSettings } from './crewAvailability'
 import { timeWeek } from './timeWeek'
 import type { Bid } from './types'
@@ -43,7 +43,7 @@ export interface CapacityIssue {
 type Phase = keyof CrewHours
 type Allocation = { day: string; hours: number }
 type Workday = (day: Date) => boolean
-// Guard day-by-day iteration against malformed quantities, task durations or
+// Guard day-by-day iteration against malformed quantities or
 // accidentally entered centuries. Flag the affected phase rather than truncating.
 const maxDays = 36600
 const phaseName = { shop: 'Shop', install: 'Install' }
@@ -112,25 +112,6 @@ function calendarDays(events: CalendarEvent[], isWorkday: Workday) {
   return [...days].sort()
 }
 
-// Detailed schedules store a working-day duration. Only match the generated
-// task names. Submittals, ordering, shipping and arbitrary tasks add no hours.
-function taskDays(tasks: JobTask[], isWorkday: Workday) {
-  const days = new Set<string>()
-  for (const task of tasks) {
-    if (task.done || !task.start_date) continue
-    const d = parseDay(task.start_date)
-    let remaining = Math.round(task.business_days)
-    while (remaining > 0) {
-      if (isWorkday(d)) {
-        days.add(toDay(d))
-        remaining--
-      }
-      d.setDate(d.getDate() + 1)
-    }
-  }
-  return [...days].sort()
-}
-
 function hoursLabel(hours: number) {
   return Number(hours.toFixed(1)) + ' h'
 }
@@ -163,7 +144,6 @@ export function capacityPlan(
     for (const message of est.issues) issues.push({ job, kind: 'estimate', message })
     const crew = crewHeads(job)
     const dates = events.filter(e => e.bid_id === job.id)
-    const tasks = data.tasks.filter(t => t.bid_id === job.id)
     const windows: Partial<Record<Phase, { start: string; end: string }>> = {}
     for (const phase of ['shop', 'install'] as const) {
       const hours = est[phase]
@@ -189,49 +169,21 @@ export function capacityPlan(
         continue
       }
       const allocation: Allocation[] = []
-      let missing = 0
-      let source = 'Job schedule'
-      function spread(days: string[], total: number) {
-        if (!days.length) {
-          missing += total
-          return
-        }
-        for (const day of days) allocation.push({ day, hours: total / days.length })
+      if (!calendar.length) {
+        issues.push({ job, kind: 'unscheduled', message: label + ' · ' + hoursLabel(hours) + ' without dates.' })
+        continue
       }
-      if (calendar.length) {
-        const first = calendar[0]
-        if (calendar.length === 1 && (!first.end_date || first.end_date === first.event_date)) {
-          source = phase === 'shop' ? 'Ready to ship' : 'Install date'
-          for (const row of milestone(first.event_date, phase, hours, daily, isWorkday)) allocation.push(row)
-        } else {
-          source = 'Calendar range'
-          const days = calendarDays(calendar, isWorkday)
-          spread(days, hours)
-          if (calendar.length > 1) issues.push({ job, kind: 'conflict', day: days[0],
-            message: label + ' hours are split across multiple calendar events. Check these dates.' })
-        }
+      let source = 'Calendar range'
+      const first = calendar[0]
+      if (calendar.length === 1 && (!first.end_date || first.end_date === first.event_date)) {
+        source = phase === 'shop' ? 'Ready to ship' : 'Install date'
+        for (const row of milestone(first.event_date, phase, hours, daily, isWorkday)) allocation.push(row)
       } else {
-        const scheduleTask = (title: string, total: number) => {
-          const matches = tasks.filter(t => t.name.trim().toLowerCase() === title.trim().toLowerCase())
-          if (matches.length && matches.every(t => t.done)) return
-          if (matches.length > 1 || matches.some(t => (t.start_date && !validDay(t.start_date)) ||
-              !Number.isFinite(Number(t.business_days)) || t.business_days > maxDays)) {
-            issues.push({ job, kind: 'conflict', message: 'Check the job schedule for “' + title + '”. Hours omitted until the dates are clear.' })
-            return
-          }
-          spread(taskDays(matches, isWorkday), total)
-        }
-        if (phase === 'shop') {
-          const groups = new Map<string, number>()
-          for (const room of est.rooms) {
-            const title = 'Manufacture ' + room.name.trim()
-            if (room.shop > 0) groups.set(title, (groups.get(title) ?? 0) + room.shop)
-          }
-          for (const [title, total] of groups) scheduleTask(title, total)
-        } else scheduleTask('Install millwork', hours)
+        const days = calendarDays(calendar, isWorkday)
+        for (const day of days) allocation.push({ day, hours: hours / days.length })
+        if (calendar.length > 1) issues.push({ job, kind: 'conflict', day: days[0],
+          message: label + ' hours are split across multiple calendar events. Check these dates.' })
       }
-      if (missing > 0) issues.push({ job, kind: 'unscheduled', message: label + ' · ' + hoursLabel(missing) + ' without dates.' })
-      if (!allocation.length) continue
 
       const byDay = new Map<string, number>()
       for (const { day, hours } of allocation) byDay.set(day, (byDay.get(day) ?? 0) + hours)

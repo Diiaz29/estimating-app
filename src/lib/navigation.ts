@@ -63,7 +63,7 @@ export function projectTabs({ base, pathname, isJob, isAdmin, isOffice }: { base
   const group = (label: string, pages: MenuPage[]): ProjectTab => ({ label: pages.length === 1 ? pages[0].label : label, pages })
   const building: ProjectTab[] = [
     group('Production', [
-      ...(isOffice ? [] : [{ to: `${base}/schedule`, label: 'Schedule' }, { to: `${base}/order`, label: 'Order sheet' }]),
+      ...(isOffice ? [] : [{ to: `${base}/order`, label: 'Order sheet' }]),
       { to: `${base}/field`, label: 'Field' },
     ]),
     ...(costs.length ? [group('Costs', costs)] : []),
@@ -97,8 +97,8 @@ export function phoneMenu({ changeList }: { changeList: boolean }): MenuItem[] {
 
 /** The name of a page the phone version leaves to the computer, or null when it is on the phone. */
 export function computerOnlyPage(pathname: string, search = ''): string | null {
-  const inside = pathname.match(/^\/bids\/[^/]+\/(schedule|order|budget|actuals|math)(\/|$)/)
-  if (inside) return { schedule: 'The job schedule', order: 'The order sheet', budget: 'The budget', actuals: 'Actual costs', math: 'The pricing math' }[inside[1]]!
+  const inside = pathname.match(/^\/bids\/[^/]+\/(order|budget|actuals|math)(\/|$)/)
+  if (inside) return { order: 'The order sheet', budget: 'The budget', actuals: 'Actual costs', math: 'The pricing math' }[inside[1]]!
   if (covers('/material-orders', pathname) && new URLSearchParams(search).get('section') === 'inventory') return 'Shop inventory'
   const page = [['/libraries', 'Libraries'], ['/reports', 'Reports'], ['/team', 'Team'], ['/settings', 'Settings']].find(([to]) => covers(to, pathname))
   return page?.[1] ?? null
