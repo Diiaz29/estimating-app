@@ -13,6 +13,13 @@
       "launchAutoHide": true,
       "launchShowDuration": 800,
       "backgroundColor": "#534741"
+    },
+    "PushNotifications": {
+      "presentationOptions": [
+        "banner",
+        "list",
+        "sound"
+      ]
     }
   }
 }

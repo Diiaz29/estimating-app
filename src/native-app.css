@@ -14,9 +14,12 @@
 .app-lock-actions p { margin:0 0 4px; font-size:15px; line-height:1.5; }
 .zaid-app .app-lock-actions button, .zaid-app.app-lock button { justify-content:center; width:100%; min-height:48px; font-size:16px; }
 
-.app-lock-setting { margin-top:24px; }
-.app-lock-setting label { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:48px; cursor:pointer; }
-.app-lock-setting span { display:grid; gap:2px; }
-.app-lock-setting strong { font-size:16px; font-weight:600; }
-.app-lock-setting small { color:var(--z-muted); font-size:14px; line-height:1.5; }
-.app-lock-setting input { flex:none; width:24px; height:24px; accent-color:var(--z-accent); }
+.app-setting { margin-top:16px; padding:8px 20px; border-radius:8px; background:var(--z-paper); }
+.zaid-app .app-setting h2 { margin:8px 0 4px; font-size:17px; font-weight:600; }
+.app-setting p, .app-setting > button { margin:8px 0 12px; }
+.zaid-app .app-setting > button { min-height:44px; }
+.app-setting label { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:60px; padding:6px 0; cursor:pointer; }
+.app-setting span { display:grid; gap:2px; }
+.app-setting strong { font-size:16px; font-weight:500; }
+.app-setting small { color:var(--z-muted); font-size:14px; line-height:1.4; }
+.app-setting input { flex:none; width:24px; height:24px; accent-color:var(--z-accent); }

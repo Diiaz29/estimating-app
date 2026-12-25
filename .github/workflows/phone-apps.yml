@@ -13,6 +13,7 @@ on:
       - 'package-lock.json'
       - 'src/lib/nativeApp.ts'
       - 'src/lib/appLock.ts'
+      - 'src/lib/phoneAlerts.ts'
       - 'src/native-app.css'
       - '.github/workflows/phone-apps.yml'
 

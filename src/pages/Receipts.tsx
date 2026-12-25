@@ -1166,7 +1166,7 @@ export default function Receipts() {
                   {dragging ? 'Drop to read it' : 'Drag the photo or PDF here'}
                 </p>
                 <TakePhotoButton onPhoto={file => void stageFiles([file])} onError={setError} disabled={uploading} className="index-primary flex-1" />
-                <label className={`flex-1 cursor-pointer rounded-md px-4 py-2.5 text-center text-sm font-semibold text-white sm:flex-none sm:py-2 ${uploading ? 'bg-slate-400' : 'bg-slate-900 hover:bg-slate-700'}`}>
+                <label className={canTakePhoto ? 'index-secondary flex-1 cursor-pointer' : `flex-1 cursor-pointer rounded-md px-4 py-2.5 text-center text-sm font-semibold text-white sm:flex-none sm:py-2 ${uploading ? 'bg-slate-400' : 'bg-slate-900 hover:bg-slate-700'}`}>
                   {uploading ? 'Uploading…' : canTakePhoto ? 'Choose a file' : '+ Add receipt'}
                   <input
                     type="file"

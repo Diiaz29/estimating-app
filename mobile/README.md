@@ -13,3 +13,17 @@ when there is no signal.
 - `mobile/web/offline.html` is the "Can't reach SpotOn Bid" page. It ships inside the app.
 - After changing any of the native parts, run `npx cap sync` (Node 24).
 - No Mac needed: `.github/workflows/phone-apps.yml` builds both apps and opens them on simulated phones.
+
+## Phone alerts
+
+Triggers in `20261225050000_phone_alerts.sql` queue an alert, and the `send-alerts` function hands it to Apple or Google.
+Alerts stay off in the app until its name in `capacitor.config.json` says `SpotOnBidApp/2`. Before changing that:
+
+1. Apply the migration and deploy `send-alerts` with JWT checking off.
+2. Set the function's secrets: `ALERTS_KEY` (any long random text), `APNS_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID` (Apple
+   developer account), and `FCM_SERVICE_ACCOUNT` (the service account JSON from Firebase).
+3. Save the function's address and the same `ALERTS_KEY` in the Supabase vault as `alerts_url` and `alerts_key`.
+4. Add Firebase's `google-services.json` to `android/app/`. Without it, signing up for alerts closes the Android app.
+5. Turn on Push Notifications for `com.spotonbid.app` in the Apple developer account.
+
+`supabase/tests/phone_alerts.sql` checks who gets which alert on a scratch database.

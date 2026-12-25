@@ -1,6 +1,7 @@
 import Loading from '../components/Loading'
 import ProfileNameForm from '../components/ProfileNameForm'
 import { LockSetting } from '../components/AppLock'
+import { AlertSettings } from '../components/PhoneAlerts'
 import { useAuth } from '../lib/auth'
 
 export default function Account() {
@@ -11,6 +12,7 @@ export default function Account() {
       <h1>My profile</h1>
       <ProfileNameForm key={profile.id} profile={profile} onSaved={refreshProfile} />
       <LockSetting userId={profile.id} />
+      <AlertSettings userId={profile.id} />
     </div>
   )
 }

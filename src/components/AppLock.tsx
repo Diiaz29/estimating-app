@@ -3,6 +3,7 @@ import { askToUnlock, canLock, GRACE_MS, markUnlocked, phoneUnlock, readLock, sa
 import { signOut } from '../lib/auth'
 import { LOGO_URL } from '../lib/branding'
 import Modal from './Modal'
+import PhoneAlerts from './PhoneAlerts'
 import '../native-app.css'
 
 /** Inside the phone app, asks for Face ID, a fingerprint or the passcode before showing anything.
@@ -20,6 +21,9 @@ function Lock({ userId, children }: { userId: string; children: ReactNode }) {
   const [state, setState] = useState<'open' | 'hidden' | 'locked'>(() => readLock(userId) === 'on' && !unlockedThisSession() ? 'locked' : 'open')
   const [opened, setOpened] = useState(state === 'open')
   const [problem, setProblem] = useState<string | null>(null)
+  // One question at a time: alerts are only offered after this one is answered.
+  const [answered, setAnswered] = useState(() => readLock(userId) !== null)
+  const lockAnswered = useCallback(() => setAnswered(true), [])
 
   const unlock = useCallback(async () => {
     setProblem(null)
@@ -50,16 +54,19 @@ function Lock({ userId, children }: { userId: string; children: ReactNode }) {
     {/* Kept in place behind the cover, so a half-filled form is still there after unlocking. */}
     {opened && children}
     {state !== 'open' && <Cover locked={state === 'locked'} problem={problem} onUnlock={() => void unlock()} />}
-    {state === 'open' && <LockOffer userId={userId} />}
+    {state === 'open' && <LockOffer userId={userId} onAnswered={lockAnswered} />}
+    {/* Outside the page layout, so it carries the colors itself. Kept running while locked, so a tapped alert still opens its page. */}
+    {opened && <div className={`zaid-app ${isDark() ? 'dark' : ''}`}><PhoneAlerts ask={state === 'open' && answered} /></div>}
   </>
 }
 
 function Cover({ locked, problem, onUnlock }: { locked: boolean; problem: string | null; onUnlock: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const [logoOk, setLogoOk] = useState(true)
   // A modal dialog sits above any other open dialog and keeps everything behind it out of reach.
   useEffect(() => { const dialog = ref.current!; dialog.showModal(); return () => dialog.close() }, [])
   return <dialog ref={ref} className={`zaid-app app-lock ${isDark() ? 'dark' : ''}`} aria-label="SpotOn Bid is locked" onCancel={event => event.preventDefault()}>
-    {LOGO_URL ? <img src={LOGO_URL} alt="ZAID Millwork" /> : <strong>SpotOn Bid</strong>}
+    {logoOk && LOGO_URL ? <img src={LOGO_URL} alt="ZAID Millwork" onError={() => setLogoOk(false)} /> : <strong>SpotOn Bid</strong>}
     {locked && <div className="app-lock-actions">
       {problem && <p role="alert">{problem}</p>}
       <button type="button" className="index-primary" onClick={onUnlock}>Unlock</button>
@@ -69,20 +76,20 @@ function Cover({ locked, problem, onUnlock }: { locked: boolean; problem: string
 }
 
 /** Asked once on each phone. It can be changed later under My profile. */
-function LockOffer({ userId }: { userId: string }) {
+function LockOffer({ userId, onAnswered }: { userId: string; onAnswered: () => void }) {
   const [name, setName] = useState<string | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   useEffect(() => {
     if (readLock(userId) !== null) return
     let stopped = false
-    void phoneUnlock().then(found => { if (!stopped) setName(found) }, console.error)
+    void phoneUnlock().then(found => { if (stopped) return; if (found) setName(found); else onAnswered() }, console.error)
     return () => { stopped = true }
-  }, [userId])
+  }, [userId, onAnswered])
   if (!name) return null
-  function decline() { saveLock(userId, 'off'); setName(null) }
+  function decline() { saveLock(userId, 'off'); setName(null); onAnswered() }
   async function accept() {
     setProblem(null)
-    try { await askToUnlock(); markUnlocked(); saveLock(userId, 'on'); setName(null) } catch (error) { setProblem(unlockProblem(error)) }
+    try { await askToUnlock(); markUnlocked(); saveLock(userId, 'on'); setName(null); onAnswered() } catch (error) { setProblem(unlockProblem(error)) }
   }
   return <div className={`zaid-app ${isDark() ? 'dark' : ''}`}><Modal title={`Use ${name} to open the app?`} description="SpotOn Bid will ask when you open it, or come back after a minute away." onClose={decline} className="confirm-modal">
     {problem && <p role="alert" className="detail-field-error">{problem}</p>}
@@ -105,7 +112,7 @@ export function LockSetting({ userId }: { userId: string }) {
     // Both ways ask first, so nobody holding an open phone can switch it off.
     try { await askToUnlock(); markUnlocked(); saveLock(userId, next ? 'on' : 'off'); setOn(next) } catch (error) { setProblem(unlockProblem(error)) }
   }
-  return <section className="app-lock-setting">
+  return <section className="app-setting">
     <label>
       <span><strong>Lock the app</strong><small>Ask for {name} when SpotOn Bid opens, or after a minute away.</small></span>
       <input type="checkbox" role="switch" checked={on} onChange={event => void change(event.target.checked)} />

@@ -18,6 +18,7 @@
     "@capacitor/camera": "^9.0.2",
     "@capacitor/core": "^9.2.1",
     "@capacitor/ios": "^9.2.1",
+    "@capacitor/push-notifications": "^9.0.3",
     "@capacitor/splash-screen": "^9.0.3",
     "@capgo/capacitor-printer": "^9.0.2",
     "@supabase/supabase-js": "^2.110.1",
