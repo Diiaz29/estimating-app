@@ -207,7 +207,7 @@
   .zaid-app .zaid-customers > .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; }
   .zaid-app .zaid-customers > .grid > a { padding: 26px 0; border-width: 0 0 1px; border-radius: 0; }
   .zaid-app .zaid-customers > .grid > a .font-semibold { font-size: 18px; }
-  .zaid-app :is(.zaid-timeclock, .zaid-receipts, .zaid-actuals, .zaid-jobschedule) > form { background: var(--z-paper); border: 0; padding: 26px; }
+  .zaid-app :is(.zaid-timeclock, .zaid-receipts, .zaid-actuals) > form { background: var(--z-paper); border: 0; padding: 26px; }
   .zaid-app :is(.zaid-timeclock, .zaid-receipts, .zaid-team) > div:first-child > p { max-width: 75ch; }
   .zaid-app :is(.zaid-receipts, .zaid-field) > .border-2 { padding: 26px; background: var(--z-paper); }
   .zaid-app .zaid-reports > .grid { gap: 24px; padding: 12px 0 24px; }
@@ -281,7 +281,7 @@
     .zaid-app .zaid-customers > .grid { grid-template-columns: 1fr; }
     .zaid-app :is(.zaid-materials, .zaid-finishes, .zaid-assemblies) > .flex:first-child { align-items: flex-start; gap: 16px; }
     .zaid-app :is(.zaid-materials, .zaid-finishes, .zaid-assemblies) > .flex:first-child > button { margin-left: 0; }
-    .zaid-app :is(.zaid-timeclock, .zaid-receipts, .zaid-actuals, .zaid-jobschedule) > form { padding: 20px; }
+    .zaid-app :is(.zaid-timeclock, .zaid-receipts, .zaid-actuals) > form { padding: 20px; }
     .zaid-app :is(.zaid-receipts, .zaid-field) > .border-2 { padding: 20px; }
     .zaid-app .zaid-reports > .grid { gap: 16px; }
     .zaid-app .zaid-planroom { height: calc(100svh - 154px); }

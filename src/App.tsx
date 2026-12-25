@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './lib/auth'
 import { supabaseConfigured } from './lib/supabase'
 import Layout from './components/Layout'
@@ -21,7 +21,6 @@ import OrderSheet from './pages/OrderSheet'
 import MathView from './pages/MathView'
 import Proposal from './pages/Proposal'
 import Actuals from './pages/Actuals'
-import Budget from './pages/Budget'
 import Jobs from './pages/Jobs'
 import PlanRoom from './pages/PlanRoom'
 import Plans from './pages/Plans'
@@ -33,7 +32,6 @@ import TimeClock from './pages/TimeClock'
 import Receipts from './pages/Receipts'
 import Changes from './pages/Changes'
 import MaterialOrders from './pages/MaterialOrders'
-import JobSchedule from './pages/JobSchedule'
 import Reports from './pages/Reports'
 import LibrariesLayout from './components/LibrariesLayout'
 import BidLayout from './components/BidLayout'
@@ -84,8 +82,8 @@ function Gate() {
           <Route path="math" element={<AdminPage><MathView /></AdminPage>} />
           <Route path="proposal" element={<Proposal />} />
           <Route path="actuals" element={<Actuals />} />
-          <Route path="budget" element={<Budget />} />
-          <Route path="schedule" element={<JobSchedule />} />
+          <Route path="budget" element={<Navigate to="../actuals" replace />} />
+          <Route path="schedule" element={<Navigate to="/schedule" replace />} />
           <Route path="plans" element={<Plans />} />
           <Route path="plans/room" element={<PlanRoom />} />
           <Route path="field" element={<Field />} />

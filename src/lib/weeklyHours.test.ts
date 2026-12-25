@@ -31,7 +31,7 @@ describe('shared weekly crew hours', () => {
       start, overrides: { [start]: { shop: 0 }, '2026-12-27': { install: 175.5 } },
       versions: { [start]: 1, '2026-12-27': 3, '2027-01-03': 4 },
     })
-    const data = { jobs: [], holidays: new Set(['2026-12-25']), tasks: [], estimates: new Map() }
+    const data = { jobs: [], holidays: new Set(['2026-12-25']), estimates: new Map() }
     const plan = capacityPlan(data, [], start, 3, result.overrides, start)
     expect(plan.weeks.map(w => w.available)).toEqual([
       { shop: 0, install: 128 }, { shop: 80, install: 175.5 }, { shop: 80, install: 160 },

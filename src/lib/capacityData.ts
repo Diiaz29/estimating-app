@@ -1,6 +1,5 @@
 import { buildContext, changeOrderAdderSelection, priceLine } from './pricing'
 import { productionScope, type AwardedScope } from './productionScope'
-import type { JobTask } from './schedule'
 import { supabase } from './supabase'
 import type { Area, Assembly, Bid, ChangeOrder, LineItem } from './types'
 
@@ -14,7 +13,6 @@ export interface CapacityData {
   jobs: Bid[]
   holidays: Set<string>
   estimates: Map<string, CapacityEstimate>
-  tasks: JobTask[]
 }
 
 type ScopeRow = AwardedScope & { bid_id: string }
@@ -106,9 +104,8 @@ async function read<T>(table: string, columns: string, order: string, filter?: {
 export async function loadCapacity(bids: Bid[]): Promise<CapacityData> {
   const jobs = bids.filter(bid => bid.status === 'won' && !bid.completed_at)
   const active = { column: 'bid_id', ids: jobs.map(b => b.id) }
-  const [holidayRows, tasks, areas, scopes, changes] = await Promise.all([
+  const [holidayRows, areas, scopes, changes] = await Promise.all([
     read<{ day: string }>('holidays', 'day', 'day'),
-    read<JobTask>('job_tasks', 'id,bid_id,name,start_date,business_days,done,sort_order', 'id', active),
     read<Area>('areas', 'id,bid_id,name,multiplier,is_alternate,change_order_id,sort_order', 'id', active),
     read<ScopeRow>('bid_production_scope', 'bid_id,accepted_option_ids,excluded_option_ids,unresolved_options', 'bid_id', active),
     read<Change>('change_orders', 'id,bid_id,status', 'id', active),
@@ -118,5 +115,5 @@ export async function loadCapacity(bids: Bid[]): Promise<CapacityData> {
   const assemblies = await read<Assembly>('assemblies', 'id,pricing_unit,typical_width_in,build_minutes,install_minutes', 'id',
     { column: 'id', ids: [...new Set(lines.flatMap(l => l.assembly_id ? [l.assembly_id] : []))] })
   const estimates = calculateCapacityEstimates(jobs, { areas, lines, assemblies, scopes, changes })
-  return { jobs, holidays: new Set(holidayRows.map(h => h.day)), tasks, estimates }
+  return { jobs, holidays: new Set(holidayRows.map(h => h.day)), estimates }
 }
