@@ -81,6 +81,8 @@ const isInstallish = (a: { key?: string; label: string }) =>
 const isDelivery = (a: { key?: string; label: string }) =>
   a.key ? a.key === 'delivery' : a.label.startsWith('Delivery')
 
+type KeptSignature = Pick<Profile, 'signer_name' | 'signer_title'> & { revision_id: string; signature_data: string; signed_at: string }
+
 export default function Proposal() {
   const { id } = useParams<{ id: string }>()
   const { setProjectStatus } = useProjectNavigation()
@@ -109,6 +111,7 @@ export default function Proposal() {
   const [signed, setSigned] = useState(false) // goes on only when the signed-in admin adds it
   const [revisionToApprove, setRevisionToApprove] = useState<SnapshotRevision | null>(null)
   const [reviewPrintError, setReviewPrintError] = useState<string | null>(null)
+  const [keptSignatures, setKeptSignatures] = useState<KeptSignature[]>([])
   const [confirmDraft, setConfirmDraft] = useState(false)
   const [savedCopy, setSavedCopy] = useState<string | null>(null) // the version last sent to print here
   const [detailError, setDetailError] = useState(false)
@@ -181,6 +184,20 @@ export default function Proposal() {
   // Signing an internal review creates a numbered client snapshot. Load that
   // exact frozen payload before displaying its signature or printing it.
   const reviewedRevisionId = review.context?.review?.revision_id
+  const reviewVersion = review.context?.review?.version
+  // Signatures of versions that went to the customer before the estimate changed.
+  useEffect(() => {
+    if (reviewVersion == null) { setKeptSignatures([]); return }
+    let cancelled = false
+    void supabase!.from('proposal_signatures').select('revision_id, signature_data, signer_name, signer_title, signed_at').eq('bid_id', id!)
+      .then(({ data, error }) => {
+        if (cancelled) return
+        // Before the database update there are none to show.
+        if (error && error.code !== 'PGRST205') setReviewPrintError('Could not check for the signature on an earlier version. Reload before printing.')
+        setKeptSignatures((data ?? []) as KeptSignature[])
+      })
+    return () => { cancelled = true }
+  }, [id, reviewVersion])
   useEffect(() => {
     if (!reviewedRevisionId) return
     let cancelled = false
@@ -408,13 +425,14 @@ export default function Proposal() {
   const requiresBidReview = !!bid && canReviewEstimate(bid) && (bid.status !== 'won' || !revisions.some(r => r.rev_number != null))
   const matchesReview = !!reviewRecord && reviewRecord.revision_id === source
   const reviewedSignature = matchesReview && reviewRecord.stage === 'signed' ? reviewRecord : null
-  const signatureVisible = !!reviewedSignature || (!requiresBidReview && !reviewRecord && signed)
+  const keptSignature = reviewedSignature ? null : keptSignatures.find(kept => kept.revision_id === source) ?? null
+  const signatureVisible = !!reviewedSignature || !!keptSignature || (!requiresBidReview && !reviewRecord && signed)
   const canSignReviewed = isAdmin && matchesReview && reviewRecord?.stage === 'approved' && !!review.context && !review.error
   const canSignLegacy = isAdmin && !requiresBidReview && !reviewRecord && !!review.context && !review.error
   const canApproveExisting = isAdmin && !!bid && canReviewEstimate(bid) && lockedRev?.rev_number != null
     && !(matchesReview && (reviewRecord?.stage === 'approved' || reviewRecord?.stage === 'signed'))
   // A signed proposal shows the signature stored when it was signed.
-  const signer = reviewedSignature ?? ownSignature
+  const signer = reviewedSignature ?? keptSignature ?? ownSignature
 
   async function printProposal() {
     setConfirmDraft(false)
@@ -491,7 +509,7 @@ export default function Proposal() {
     {reviewRecord && !matchesReview && reviewRecord.revision_id && <button type="button" className="index-primary" onClick={() => setSource(reviewRecord.revision_id)}>Show the version in review</button>}
   </> : <>
     {reviewRecord && !matchesReview && reviewRecord.revision_id && <button type="button" className="index-primary" onClick={() => setSource(reviewRecord.revision_id)}>Show the version in review</button>}
-    {canSignReviewed && signer?.signature_data && <button type="button" className="index-primary" disabled={review.busy} onClick={() => void review.transition('sign').catch(() => {})}>Sign approved proposal</button>}
+    {canSignReviewed && ownSignature?.signature_data && <button type="button" className="index-primary" disabled={review.busy} onClick={() => void review.transition('sign').catch(() => {})}>Sign approved proposal</button>}
     {canSignLegacy && signer?.signature_data && <button type="button" className="index-secondary" onClick={() => setSigned(!signed)}>{signed ? 'Remove my signature' : 'Add my signature'}</button>}
     {!reviewRecord && inReview && review.context && step === 0 && <Link className={!bidding || (canApproveExisting && review.context.approve_existing_revision) ? 'index-secondary' : 'index-primary'} to={`/bids/${bid.id}/estimate`}>Open estimate to submit</Link>}
     {canApproveExisting && review.context?.approve_existing_revision && <button type="button" className={!reviewRecord && step === 0 ? 'index-primary' : 'index-secondary'} disabled={review.busy || !!review.error}
@@ -534,7 +552,7 @@ export default function Proposal() {
             {review.error && <p role="alert">{review.error} <button type="button" className="index-secondary" onClick={() => void review.reload()}>Reload review status</button></p>}
           </div>}
         {phone && canEdit && <p className="proposal-note phone-view-only">Sign, save and send proposals on a computer, or <button type="button" onClick={() => setFullVersion(true)}>open the full version</button>.</p>}
-        {(canSignReviewed || canSignLegacy) && !phone && !signer?.signature_data && <p className="proposal-note">Add your signature on the <Link to="/team">Team page</Link> before signing this proposal.</p>}
+        {(canSignReviewed || canSignLegacy) && !phone && !ownSignature?.signature_data && <p className="proposal-note">Add your signature on the <Link to="/team">Team page</Link> before signing this proposal.</p>}
         {reviewPrintError && <p className="proposal-note" role="alert">{reviewPrintError} <button type="button" className="index-secondary" onClick={() => window.location.reload()}>Reload proposal</button></p>}
         <div className="proposal-options">
           <label>Version
@@ -557,6 +575,7 @@ export default function Proposal() {
             <span>Show the price breakdown<small>Lists each item's materials and labor at the charged price, plus added costs.{keepsReview && ' Applies to this copy only, so the review is not affected.'}</small></span>
           </label>}
         </div>
+        {keptSignature && lockedRev && <p className="proposal-note" role="status">R{lockedRev.rev_number} was signed{keptSignature.signer_name && ` by ${keptSignature.signer_name}`} on {fmtDueDate(keptSignature.signed_at)}, so it still prints signed. The estimate changed since then, and those changes are not in this version.</p>}
         {detailError && <p className="proposal-note" role="alert">The breakdown setting shows here but could not be saved. Try again.</p>}
         {!client && <p className="proposal-note" role="status">No contractor is on this {bid.status === 'won' ? 'job' : 'bid'} yet. <Link to={`/bids/${bid.id}`}>Add one on Details</Link> so the proposal has a name on it.</p>}
         {bid.status === 'won' && seesMoney && <p className="proposal-note">Current job contract: <strong>{currentRevenueLoading ? 'Loading…' : fmtMoney(currentRevenue?.amount)}</strong>. {currentRevenueLoading ? '' : currentRevenue?.note} This page shows its own saved version. <Link to={`/bids/${bid.id}#awarded-contract`}>Awarded contract details</Link></p>}
@@ -566,7 +585,7 @@ export default function Proposal() {
         termsSummary={terms.proposal_terms_summary} paymentTerms={terms.wa_payment_terms} conditions={terms.wa_conditions}
         goodUntil={priceGoodUntil([terms.proposal_terms_summary, terms.wa_conditions], data.presentedAt)}
         mark={internal ? 'INTERNAL REVIEW' : data.isLocked ? null : 'DRAFT'} showDetail={showDetail}
-        signature={signatureVisible && signer ? { src: signer.signature_data, name: signer.signer_name, title: signer.signer_title, signedAt: reviewedSignature?.signed_at ?? null } : null} />
+        signature={signatureVisible && signer ? { src: signer.signature_data, name: signer.signer_name, title: signer.signer_title, signedAt: (reviewedSignature ?? keptSignature)?.signed_at ?? null } : null} />
     </div>
   )
 }
