@@ -86,6 +86,7 @@
     .zaid-app .actuals-compare :is(th:first-child, td:empty) { display:none; }
   }
   .zaid-app .zaid-header-tools select { min-width:92px; }
+  .zaid-app .zaid-header-tools > .demo-tag { display:block; flex:none; padding:2px 10px; border-radius:999px; background:var(--z-ink); color:var(--z-paper); font-size:12px; font-weight:600; line-height:20px; white-space:nowrap; }
   .zaid-app .library-records label:has(> input[type=number]) { display:flex; align-items:center; gap:8px; }
   @media (max-width:800px) {
     .workspace-menu-open .workspace-sidebar { height:auto; bottom:0; }
