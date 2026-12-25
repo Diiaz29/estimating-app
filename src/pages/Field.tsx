@@ -1,9 +1,8 @@
 import Loading from '../components/Loading'
 import { toDay } from '../lib/schedule'
 import UiIcon from '../components/UiIcon'
-import { timeCategories, timeCategoryLabel, type TimeCategory } from '../lib/timeCategories'
+import { timeCategoryLabel } from '../lib/timeCategories'
 import Modal from '../components/Modal'
-import { profileName } from '../lib/profileName'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import type { FormEvent } from 'react'
@@ -225,7 +224,7 @@ export default function Field() {
           <h2 className="font-mono text-[11px] uppercase tracking-widest text-slate-500">Time on this job</h2>
           <span className="ml-auto text-sm font-semibold tabular-nums">{totalHours.toFixed(1)} hrs total</span>
         </div>
-        <TimeEntryForm bidId={bid.id} onAdded={() => void load()} />
+        {times.length === 0 && <p className="rounded-lg border-2 border-dashed border-slate-300 bg-white p-5 text-center text-sm text-slate-500">No hours yet. Hours logged for this job on the <Link to="/time" className="underline">Time page</Link> show up here.</p>}
         {times.length > 0 && (
           <div className="mt-2 overflow-hidden rounded-lg border-2 border-slate-800 bg-white">
             {times.map((t, i) => (
@@ -330,102 +329,6 @@ export default function Field() {
         />
       )}
     </div>
-  )
-}
-
-function TimeEntryForm({ bidId, onAdded }: { bidId: string; onAdded: () => void }) {
-  const { session, profile } = useAuth()
-  // time always logs against the signed-in account — no typing someone else's name
-  const worker = profile ? profileName(profile) : session?.user.email ?? 'unknown'
-  const [date, setDate] = useState(() => toDay(new Date()))
-  const [hours, setHours] = useState('')
-  const [note, setNote] = useState('')
-  const [kind, setKind] = useState<TimeCategory>('field')
-  const [night, setNight] = useState(false)
-  const [busy, setBusy] = useState(false)
-
-  const [timeError, setTimeError] = useState('')
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault()
-    if (!hours || busy) return
-    setBusy(true)
-    setTimeError('')
-    const { error } = await supabase!.from('time_entries').insert({
-      bid_id: bidId,
-      worker,
-      work_date: date,
-      hours: Number(hours),
-      note: note.trim() || null,
-      kind,
-      night,
-      created_by: session?.user.email ?? null,
-    })
-    if (error) {
-      setBusy(false)
-      setTimeError('Time could not be confirmed. Check recent entries before retrying. ' + error.message)
-      return
-    }
-    setHours('')
-    setNote('')
-    setNight(false)
-    setBusy(false)
-    onAdded()
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="field-time-form flex flex-wrap items-end gap-2 rounded-lg border-2 border-slate-800 bg-white p-3">
-      {timeError && <p role="alert" className="w-full text-sm">{timeError}</p>}
-      <div className="block">
-        <span className="font-mono text-[10px] uppercase tracking-widest text-slate-500">Logging as</span>
-        <div className="field-time-worker mt-0.5 rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 text-sm font-medium text-slate-600">
-          {profile ? profileName(profile) : worker}
-        </div>
-      </div>
-      <label className="block">
-        <span className="font-mono text-[10px] uppercase tracking-widest text-slate-500">Day</span>
-        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required className="input mt-0.5 w-40 py-1.5" />
-      </label>
-      <label className="block">
-        <span className="font-mono text-[10px] uppercase tracking-widest text-slate-500">Hours</span>
-        <input type="number" step="0.5" min="0.5" max="24" value={hours} onChange={(e) => setHours(e.target.value)} required className="input mt-0.5 w-24 py-1.5" />
-      </label>
-      <div className="block">
-        <span className="font-mono text-[10px] uppercase tracking-widest text-slate-500">Category</span>
-        <div className="field-time-category mt-0.5 flex flex-wrap gap-1">
-          {timeCategories.map(({ value: k, label }) => (
-            <button
-              type="button"
-              key={k}
-              onClick={() => setKind(k)}
-              aria-pressed={kind === k}
-              className={`rounded-md border px-2.5 py-1.5 text-sm font-medium ${
-                kind === k
-                  ? 'border-slate-900 bg-slate-900 text-white'
-                  : 'border-slate-300 bg-white text-slate-600 hover:border-slate-500'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-      <label className="field-time-night flex cursor-pointer items-center gap-1.5 pb-2.5">
-        <input
-          type="checkbox"
-          checked={night}
-          onChange={(e) => setNight(e.target.checked)}
-          className="h-5 w-5 rounded border-slate-300 accent-slate-900"
-        />
-        <span className="text-sm font-medium text-slate-700">Night</span>
-      </label>
-      <label className="field-time-note block min-w-0 flex-1 basis-40">
-        <span className="font-mono text-[10px] uppercase tracking-widest text-slate-500">What got done (optional)</span>
-        <input value={note} onChange={(e) => setNote(e.target.value)} className="input mt-0.5 py-1.5" />
-      </label>
-      <button type="submit" disabled={busy} className="rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-50">
-        {busy ? 'Adding…' : 'Add'}
-      </button>
-    </form>
   )
 }
 

@@ -21,7 +21,6 @@ import OrderSheet from './pages/OrderSheet'
 import MathView from './pages/MathView'
 import Proposal from './pages/Proposal'
 import Actuals from './pages/Actuals'
-import Budget from './pages/Budget'
 import Jobs from './pages/Jobs'
 import PlanRoom from './pages/PlanRoom'
 import Plans from './pages/Plans'
@@ -83,7 +82,7 @@ function Gate() {
           <Route path="math" element={<AdminPage><MathView /></AdminPage>} />
           <Route path="proposal" element={<Proposal />} />
           <Route path="actuals" element={<Actuals />} />
-          <Route path="budget" element={<Budget />} />
+          <Route path="budget" element={<Navigate to="../actuals" replace />} />
           <Route path="schedule" element={<Navigate to="/schedule" replace />} />
           <Route path="plans" element={<Plans />} />
           <Route path="plans/room" element={<PlanRoom />} />

@@ -55,10 +55,6 @@ export function projectTabs({ base, pathname, isJob, isAdmin, isOffice }: { base
     single('Proposal', `${base}/proposal`),
     single('Plans', `${base}/plans`),
   ]
-  const costs = [
-    ...(isAdmin ? [{ to: `${base}/budget`, label: 'Budget' }] : []),
-    ...(isAdmin || isOffice ? [{ to: `${base}/actuals`, label: 'Actuals' }] : []),
-  ]
   // a group of one is just that page
   const group = (label: string, pages: MenuPage[]): ProjectTab => ({ label: pages.length === 1 ? pages[0].label : label, pages })
   const building: ProjectTab[] = [
@@ -66,7 +62,7 @@ export function projectTabs({ base, pathname, isJob, isAdmin, isOffice }: { base
       ...(isOffice ? [] : [{ to: `${base}/order`, label: 'Order sheet' }]),
       { to: `${base}/field`, label: 'Field' },
     ]),
-    ...(costs.length ? [group('Costs', costs)] : []),
+    ...(isAdmin || isOffice ? [single('Costs', `${base}/actuals`)] : []),
   ]
   const early = isJob ? [] : building.flatMap(tab => tab.pages)
   const tabs = [...bidding, ...building.filter(tab => isJob || tab.pages.some(page => covers(page.to, pathname)))]
@@ -97,8 +93,8 @@ export function phoneMenu({ changeList }: { changeList: boolean }): MenuItem[] {
 
 /** The name of a page the phone version leaves to the computer, or null when it is on the phone. */
 export function computerOnlyPage(pathname: string, search = ''): string | null {
-  const inside = pathname.match(/^\/bids\/[^/]+\/(order|budget|actuals|math)(\/|$)/)
-  if (inside) return { order: 'The order sheet', budget: 'The budget', actuals: 'Actual costs', math: 'The pricing math' }[inside[1]]!
+  const inside = pathname.match(/^\/bids\/[^/]+\/(order|actuals|math)(\/|$)/)
+  if (inside) return { order: 'The order sheet', actuals: 'Job costs', math: 'The pricing math' }[inside[1]]!
   if (covers('/material-orders', pathname) && new URLSearchParams(search).get('section') === 'inventory') return 'Shop inventory'
   const page = [['/libraries', 'Libraries'], ['/reports', 'Reports'], ['/team', 'Team'], ['/settings', 'Settings']].find(([to]) => covers(to, pathname))
   return page?.[1] ?? null

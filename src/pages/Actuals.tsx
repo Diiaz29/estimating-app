@@ -5,7 +5,7 @@ import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import type {
-  Area, AreaFinishOverride, AreaMaterialOverride, Assembly, AssemblyMaterial, Bid, BidFinish, BidMaterialOverride, LineItem, Material, Setting,
+  Area, AreaFinishOverride, AreaMaterialOverride, Assembly, AssemblyMaterial, Bid, BidFinish, BidMaterialOverride, ChangeOrder, LineItem, Material, Setting,
 } from '../lib/types'
 import { buildContext, priceBid } from '../lib/pricing'
 import { useProjectRevenue } from '../lib/useProjectRevenue'
@@ -24,6 +24,8 @@ import { requireLoaded, errorMessage } from '../lib/loadResults'
 import { useSaveQueue } from '../lib/useSaveQueue'
 import { writeActualsFields, type ActualsEdit } from '../lib/actualsWrite'
 import ActualsPrintSheet from '../components/ActualsPrintSheet'
+import ContractBreakdown from '../components/ContractBreakdown'
+import { contractBreakdown } from '../lib/contractBreakdown'
 
 interface Receipt {
   id: string
@@ -72,6 +74,7 @@ export default function Actuals() {
   const [bidFinishes, setBidFinishes] = useState<BidFinish[]>([])
   const [overrides, setOverrides] = useState<BidMaterialOverride[]>([])
   const [settings, setSettings] = useState<Setting[]>([])
+  const [changeOrders, setChangeOrders] = useState<ChangeOrder[]>([])
   const [actuals, setActuals] = useState<JobActuals | null>(null)
   const [logged, setLogged] = useState<LoggedHours | null>(null)
   const [timeError, setTimeError] = useState<string | null>(null)
@@ -102,10 +105,10 @@ export default function Actuals() {
     setLoadError(null)
     ;(async () => {
       try {
-        const [bidRes, areaRes, asmRes, bomRes, matRes, bfRes, ovrRes, setRes, actRes, recRes, hours] =
+        const [bidRes, areaRes, asmRes, bomRes, matRes, bfRes, ovrRes, setRes, actRes, recRes, hours, coRes] =
           await Promise.all([
             supabase!.from('bids').select('*').eq('id', id!).single(),
-            supabase!.from('areas').select('*').eq('bid_id', id!),
+            supabase!.from('areas').select('*').eq('bid_id', id!).order('sort_order'),
             supabase!.from('assemblies').select('*'),
             supabase!.from('assembly_materials').select('*'),
             supabase!.from('materials').select('*'),
@@ -115,8 +118,10 @@ export default function Actuals() {
             supabase!.from('job_actuals').select('*').eq('bid_id', id!).maybeSingle(),
             supabase!.from('receipts').select('*').eq('bid_id', id!).order('created_at', { ascending: false }),
             loadLoggedHours(supabase!, id!),
+            // only an admin sees what the customer pays
+            isAdminRole ? supabase!.from('change_orders').select('*').eq('bid_id', id!).order('co_number') : Promise.resolve({ data: [], error: null }),
           ])
-        requireLoaded({ Project: bidRes, Areas: areaRes, Assemblies: asmRes, Recipes: bomRes, Materials: matRes, Finishes: bfRes, Overrides: ovrRes, Settings: setRes, 'Actual hours': actRes, Receipts: recRes })
+        requireLoaded({ Project: bidRes, Areas: areaRes, Assemblies: asmRes, Recipes: bomRes, Materials: matRes, Finishes: bfRes, Overrides: ovrRes, Settings: setRes, 'Actual hours': actRes, Receipts: recRes, 'Change orders': coRes })
         if (cancelled) return
         const loadedBid = await loadChangeOrderCosts(bidRes.data as Bid)
         if (cancelled) return
@@ -142,6 +147,7 @@ export default function Actuals() {
         setOverrides((ovrRes.data ?? []) as BidMaterialOverride[])
         setSettings((setRes.data ?? []) as Setting[])
         setActuals((actRes.data as JobActuals) ?? { bid_id: id!, ...EMPTY })
+        setChangeOrders(coRes.data as ChangeOrder[])
         setLogged(hours)
         setTimeError(null)
         setReceipts((recRes.data ?? []) as Receipt[])
@@ -150,7 +156,7 @@ export default function Actuals() {
     })()
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, isAdmin, reload])
+  }, [id, isAdmin, isAdminRole, reload])
 
   useEffect(() => {
     if (!isAdmin || !id || loading || loadError || actuals?.bid_id !== id) return
@@ -202,9 +208,9 @@ export default function Actuals() {
     )
   }
   if (receiptRefreshError) return <><SaveFeedback state={saves} retry={saves.queue.retry} explanation="" /><LoadError subject="updated receipts" error={receiptRefreshError} retry={() => void loadReceipts()} /></>
-  if (loadError) return <LoadError subject="actual costs" error={loadError} retry={() => setReload(n => n + 1)} />
+  if (loadError) return <LoadError subject="job costs" error={loadError} retry={() => setReload(n => n + 1)} />
   if (scopeError) return <LoadError subject="production scope" error={scopeError} retry={() => setReload(n => n+1)} />
-  if (loading || scopeLoading || !scope || !bid || !pricing || !actuals || !logged) return <p role="status" className="text-sm text-slate-500">Loading actual costs…</p>
+  if (loading || scopeLoading || !scope || !bid || !pricing || !actuals || !logged) return <p role="status" className="text-sm text-slate-500">Loading job costs…</p>
 
   const s = ctx.settings
   const cb = pricing.costBreakdown
@@ -253,6 +259,9 @@ export default function Actuals() {
   const actualRevenue = revenueProfit(contractAmount, actTotal)
   const estProfit = estimatedRevenue.profit
   const actProfit = actualRevenue.profit
+  const contractRows = isAdminRole && revenue && !contractLoading
+    ? contractBreakdown({ bid, scope, linesByArea, ctx, pricing, revenue, changeOrders }) : []
+  const facts = [`${Math.round(pricing.lfTotal)} LF`, `${Number(bid.distance_miles ?? 0)} miles from the shop`, ...(bid.tax_exempt ? ['tax exempt'] : [])].join(' · ')
 
   return (
     <div className="zaid-page zaid-actuals max-w-3xl space-y-5 print:max-w-none print:space-y-0">
@@ -260,7 +269,7 @@ export default function Actuals() {
       <SaveFeedback state={saves} retry={saves.queue.retry} explanation="" />
       {error && <div className="save-feedback save-failed" role="alert"><div><strong>The receipt action did not complete.</strong><p>Check the receipt and try again. Your edits are still here.</p><details><summary>Error details</summary>{error}</details></div><button className="index-secondary" onClick={() => setError(null)}>Dismiss</button></div>}
       <div className="flex flex-wrap items-center justify-end gap-3">
-        <button type="button" className="index-secondary" aria-expanded={showPrintPreview} aria-controls="actuals-print-preview" onClick={() => setShowPrintPreview(value => !value)}>{showPrintPreview ? 'Back to actuals' : 'Show print preview'}</button>
+        <button type="button" className="index-secondary" aria-expanded={showPrintPreview} aria-controls="actuals-print-preview" onClick={() => setShowPrintPreview(value => !value)}>{showPrintPreview ? 'Back to costs' : 'Show print preview'}</button>
         <button type="button" className="index-primary" disabled={!!timeError || saves.pending > 0 || !!saves.error || !!receiptRefreshError || (isAdminRole && contractLoading) || scope.issues.length > 0} onClick={() => { if (saves.queue.getSnapshot().pending === 0 && !saves.queue.getSnapshot().error) window.print() }}>Print / Save PDF</button>
       </div>
       {(saves.pending > 0 || saves.error) && <p className="text-sm text-slate-500">Printing is available once your changes are saved.</p>}
@@ -359,6 +368,11 @@ export default function Actuals() {
         </table>
       </div>
 
+      {contractRows.length > 0 && <details className="rounded-lg border border-slate-300 bg-white p-4">
+        <summary className="cursor-pointer text-sm font-semibold">What the customer pays <span className="ml-1 font-normal tabular-nums text-slate-500">{fmtMoney(contractAmount)} before tax</span></summary>
+        <div className="mt-3"><ContractBreakdown rows={contractRows} facts={facts} /></div>
+      </details>}
+
       <ReceiptsSection
         bidId={bid.id}
         receipts={receipts}
@@ -395,7 +409,7 @@ export default function Actuals() {
           estimatedShopHours={cb.shopHours} estimatedInstallHours={pricing.installHours}
           costSettings={s}
           contract={contractAmount} acceptedOriginal={revenue?.source === "accepted" ? revenue.original : null} approvedChanges={revenue?.source === "accepted" ? revenue.approvedChanges : null} showProfit={isAdminRole} contractNote={contractLoading ? "Loading contract revenue…" : revenue?.note && revenue.note + (bid.status === "won" ? " Estimated costs use accepted production scope at current library rates." : "")} liveContract={revenue?.source === "working"}
-          scopeNote={bid.status === "won" ? `Production scope: ${scope.acceptedCount} accepted option room(s), ${scope.approvedCount} approved change order(s).` : undefined} scopeIssues={scope.issues} receiptCount={receipts.length} missingAmounts={missingAmounts} notes={a.notes} />
+          scopeNote={bid.status === "won" ? `Production scope: ${scope.acceptedCount} accepted option room(s), ${scope.approvedCount} approved change order(s).` : undefined} scopeIssues={scope.issues} receiptCount={receipts.length} missingAmounts={missingAmounts} notes={a.notes} contractRows={contractRows} facts={facts} />
       </div>
     </div>
   )

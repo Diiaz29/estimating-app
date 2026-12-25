@@ -84,7 +84,6 @@
   .zaid-app.phone-mode .estimate-summary-lines > div > span:last-child { font-size:15px; }
   .zaid-app.phone-mode .estimate-summary-lines > div:has(> .text-lg) > span:last-child { font-size:20px; }
 
-  .zaid-app.phone-mode .zaid-bid-layout .field-time-form > div:has(> .field-time-category) { grid-template-rows:20px auto; }
 
   .phone-mode .team-calendar-create { min-height:48px !important; margin:0; border-radius:6px; justify-content:center; }
   .phone-mode .team-calendar-create > span { display:none; }

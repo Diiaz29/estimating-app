@@ -88,11 +88,6 @@
   }
   .zaid-app .zaid-bid-layout .bid-receipt-form .input { width:100%; min-width:0; }
   .zaid-app .zaid-bid-layout .bid-receipt-form > label:last-child { grid-column:1 / -1; justify-self:end; }
-  .zaid-app .zaid-bid-layout .field-time-form > :is(div,label) > span { font-size:13px; line-height:20px; }
-  .zaid-app .zaid-bid-layout .field-time-form > :is(div,label):not(.field-time-night) { grid-template-rows:20px 42px; }
-  .zaid-app .zaid-bid-layout .field-time-form label.block > span.font-mono { margin-bottom:0; }
-  .zaid-app .zaid-bid-layout .field-time-form .field-time-night > span { font-size:14px; }
-  .zaid-app .zaid-bid-layout .field-time-category button { padding:9px 12px; }
 
   @media(max-width:639px) {
     .zaid-app .zaid-bid-layout .input:not(textarea,.light-doc *) { font-size:16px; }
