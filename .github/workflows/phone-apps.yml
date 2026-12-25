@@ -20,10 +20,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: phone-apps-${{ github.ref }}
-  cancel-in-progress: true
-
 env:
   # Made-up values: the test copy only has to reach the sign-in page.
   VITE_SUPABASE_URL: https://example.supabase.co
@@ -32,6 +28,7 @@ env:
 jobs:
   android:
     runs-on: ubuntu-latest
+    concurrency: { group: "phone-apps-android-${{ github.ref }}", cancel-in-progress: true }
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -60,12 +57,16 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           SDK="$ANDROID_HOME/cmdline-tools/latest/bin"; IMAGE='system-images;android-36;google_apis;x86_64'
+          # Both tools must agree on where the pretend phone is kept.
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"; mkdir -p "$ANDROID_AVD_HOME" "$RUNNER_TEMP/shots"
+          trap 'tail -40 "$RUNNER_TEMP/emulator.log"; df -h "$RUNNER_TEMP"; timeout 10 adb logcat -d -b crash | tail -60' ERR
           yes | "$SDK/sdkmanager" --install "$IMAGE" emulator platform-tools > /dev/null
           echo no | "$SDK/avdmanager" create avd -n test -k "$IMAGE" -d pixel_7
           "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          EMULATOR=$!
+          sleep 15; kill -0 "$EMULATOR"
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           timeout 420 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
-          mkdir -p "$RUNNER_TEMP/shots"
           for app in out/SpotOnBid this-change; do
             adb install -r "$RUNNER_TEMP/$app.apk"
             adb shell am start -W -n com.spotonbid.app/.MainActivity
@@ -80,6 +81,7 @@ jobs:
 
   iphone:
     runs-on: xcode-27
+    concurrency: { group: "phone-apps-iphone-${{ github.ref }}", cancel-in-progress: true }
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
