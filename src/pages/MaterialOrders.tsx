@@ -20,6 +20,9 @@ type Person = { id: string; first_name: string | null; last_name: string | null;
 type View = OrderStatus | 'all'
 const isView = (value: string | null): value is View => value === 'all' || (!!value && value in ORDER_STATUSES)
 
+/** Undo goes back one step: an order received by mistake is still on its way. */
+const stepBack = (now: OrderStatus, first: OrderStatus): OrderStatus => now === 'delivered' && first === 'requested' ? 'ordered' : first
+
 export default function MaterialOrders() {
   const [params] = useSearchParams()
   // The tabs between orders and inventory are part of the Purchasing menu.
@@ -106,7 +109,7 @@ function Orders() {
       const saved = await saveMaterialRequest(userId, { bid_id, title, quantity, unit, notes, status, expected_on: status === 'requested' ? null : row.expected_on }, preview, row)
       setBefore(current => {
         const next = new Map(current)
-        if (undo) next.delete(row.id); else if (!next.has(row.id)) next.set(row.id, row)
+        if (undo && next.get(row.id)?.status === status) next.delete(row.id); else if (!next.has(row.id)) next.set(row.id, row)
         return next
       })
       put(saved)
@@ -164,12 +167,10 @@ function Orders() {
               put(await saveMaterialRequest(userId, { bid_id, title, quantity, unit, notes, status, expected_on }, preview, row))
             } : undefined} /></td>
             {canSchedule && <td className="is-action"><div className="records-buttons">
-              {moved && moved.status !== row.status ? <button type="button" className="records-quiet" disabled={!!busy} aria-label={`Undo the change to ${row.title}`} onClick={() => void move(row, moved.status, true)}>Undo</button>
-                : <>
-                  {row.status === 'requested' && <button type="button" className="index-secondary" disabled={!!busy} aria-label={`Mark ordered: ${row.title}`} onClick={() => void move(row, 'ordered')}>{busy === row.id ? 'Saving…' : 'Mark ordered'}</button>}
-                  {/* Things picked up in person are received without ever being marked ordered. */}
-                  {(row.status === 'requested' || row.status === 'ordered') && <button type="button" className="index-secondary" disabled={!!busy} aria-label={`Received: ${row.title}`} onClick={() => void move(row, 'delivered')}>{busy === row.id && row.status === 'ordered' ? 'Saving…' : 'Received'}</button>}
-                </>}
+              {moved && moved.status !== row.status && <button type="button" className="records-quiet" disabled={!!busy} aria-label={`Undo the change to ${row.title}`} onClick={() => void move(row, stepBack(row.status, moved.status), true)}>Undo</button>}
+              {row.status === 'requested' && (!moved || moved.status === 'requested') && <button type="button" className="index-secondary" disabled={!!busy} aria-label={`Mark ordered: ${row.title}`} onClick={() => void move(row, 'ordered')}>{busy === row.id ? 'Saving…' : 'Mark ordered'}</button>}
+              {/* It takes the place of "Mark ordered", so the second half of a double click doesn't count. */}
+              {row.status === 'ordered' && <button type="button" className="index-secondary" disabled={!!busy} aria-label={`Received: ${row.title}`} onClick={event => { if (event.detail < 2) void move(row, 'delivered') }}>{busy === row.id ? 'Saving…' : 'Received'}</button>}
               <button type="button" className="records-pen" title="Edit order" aria-label={`Edit ${row.title}`} onClick={() => setEditing(row)}><UiIcon name="pen" /></button>
             </div></td>}
           </tr>
