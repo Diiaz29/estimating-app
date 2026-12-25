@@ -52,6 +52,26 @@ select pg_temp.check((select count(*) = 2 from private.phone_alerts where kind =
 select private.queue_morning_alerts('2027-03-15 07:01 America/Chicago');
 select pg_temp.check((select count(*) = 2 from private.phone_alerts where kind = 'bid_due' and body = 'This bid is due today at 2:00 PM.'), 'and the morning it is due, at the right time');
 
+-- Follow-ups: a week after sending unless a date was picked since
+delete from private.phone_alerts;
+update public.settings set value = 7 where key = 'followup_days';
+update public.bids set status = 'sent', sent_at = '2027-03-10 22:30 America/Chicago', followup_days = null where id = (select bid from t);
+delete from private.phone_alerts;
+insert into public.bid_followups (id, bid_id, kind, next_on, created_at, created_by) select gen_random_uuid(), bid, 'schedule', '2027-03-12', '2027-03-01 12:00Z', admin from t;
+create function pg_temp.follows() returns bigint language sql as $$ select count(*) from private.phone_alerts where kind = 'follow_ups' and path = '/bids/' || (select bid from t) || '#follow-ups' $$;
+select private.queue_morning_alerts('2027-03-12 07:01 America/Chicago');
+select pg_temp.check(pg_temp.follows() = 0, 'a follow-up date from before the bid was sent again is ignored');
+-- 7 days of 24 hours across the clock change, as on Today
+select private.queue_morning_alerts('2027-03-17 07:01 America/Chicago');
+select private.queue_morning_alerts('2027-03-17 07:06 America/Chicago');
+select pg_temp.check(pg_temp.follows() = 3 and pg_temp.who('follow_ups') = 'admin,estimator,office', 'a sent bid is followed up a week later, once each');
+insert into public.bid_followups (id, bid_id, kind, note, next_on, created_at, created_by) select gen_random_uuid(), bid, 'call', 'Call back', '2027-03-22', '2027-03-17 15:00Z', admin from t;
+delete from private.phone_alerts;
+select private.queue_morning_alerts('2027-03-17 08:01 America/Chicago');
+select pg_temp.check(pg_temp.follows() = 0, 'moving the date moves the reminder');
+select private.queue_morning_alerts('2027-03-22 07:01 America/Chicago');
+select pg_temp.check(pg_temp.follows() = 3, 'and it comes on the new date');
+
 -- Delivery
 select pg_temp.check((select count(*) > 0 from public.claim_phone_alerts()), 'the sender picks up what is waiting');
 select pg_temp.check((select count(*) = 0 from public.claim_phone_alerts()), 'and not twice');
