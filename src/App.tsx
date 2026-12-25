@@ -2,6 +2,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './lib/auth'
 import { supabaseConfigured } from './lib/supabase'
 import Layout from './components/Layout'
+import AppLock from './components/AppLock'
 import Login from './pages/Login'
 import FirstLoginPassword from './pages/FirstLoginPassword'
 import Dashboard from './pages/Dashboard'
@@ -65,7 +66,7 @@ function Gate() {
   if (session.user.app_metadata?.must_change_password === true) return <FirstLoginPassword />
 
   return (
-    <Routes>
+    <AppLock userId={session.user.id}><Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<Dashboard />} />
         <Route path="/bids" element={<Bids />} />
@@ -108,7 +109,7 @@ function Gate() {
         <Route path="/account" element={<Account />} />
         <Route path="*" element={<Dashboard />} />
       </Route>
-    </Routes>
+    </Routes></AppLock>
   )
 }
 

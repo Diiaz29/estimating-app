@@ -6,6 +6,7 @@ import { profileName } from '../lib/profileName'
 import { parseDay, toDay } from '../lib/schedule'
 import type { Profile } from '../lib/types'
 import ConfirmDialog from './ConfirmDialog'
+import TakePhotoButton from './TakePhotoButton'
 import '../card-charges.css'
 
 export type ChargePerson = Pick<Profile, 'id' | 'email' | 'first_name' | 'last_name' | 'role'>
@@ -76,6 +77,7 @@ export default function CardCharges<R extends FiledReceipt>({ charges, error, re
         </div>
         <span className="card-charge-amount">{fmtMoney(Number(charge.amount))}</span>
         <div className="card-charge-actions">
+          {canUpload && <TakePhotoButton onPhoto={file => onFile(charge, file)} onError={setProblem} disabled={uploading} className="index-secondary">Take photo<span className="sr-only"> of the receipt for {charge.merchant}</span></TakePhotoButton>}
           {canUpload && <label className={`index-secondary ${uploading ? 'is-busy' : ''}`}>
             Upload receipt<span className="sr-only"> for {charge.merchant}, {fmtMoney(Number(charge.amount))}</span>
             <input type="file" accept="image/*,application/pdf" className="file-upload-input" disabled={uploading}

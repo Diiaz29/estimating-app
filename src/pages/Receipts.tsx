@@ -9,6 +9,7 @@ import { toDay } from '../lib/schedule'
 import { receiptInList } from '../lib/jobReporting'
 import { checkedWrite } from '../lib/saveQueue'
 import { requireLoaded, errorMessage } from '../lib/loadResults'
+import TakePhotoButton from '../components/TakePhotoButton'
 import UiIcon from '../components/UiIcon'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -17,6 +18,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { usePhone } from '../lib/phone'
 import { LOGO_URL } from '../lib/branding'
+import { canTakePhoto } from '../lib/nativeApp'
 import type { Bid } from '../lib/types'
 import { fmtMoney } from '../lib/format'
 import ConfirmDialog from '../components/ConfirmDialog'
@@ -1142,6 +1144,7 @@ export default function Receipts() {
                 >
                   Discard
                 </button>
+                <TakePhotoButton onPhoto={file => void stageFiles([file])} onError={setError} disabled={uploading || savingReceipt} className="index-secondary" />
                 <label className={`basis-full cursor-pointer rounded-md border border-dashed px-3 py-2 text-center text-xs sm:ml-auto sm:basis-auto ${dragging ? 'border-emerald-500 font-semibold text-emerald-700' : 'border-slate-300 text-slate-500 hover:border-slate-500'}`}>
                   {dragging ? 'Drop to add' : '+ add another'}
                   <input
@@ -1162,8 +1165,9 @@ export default function Receipts() {
                 <p className={`hidden flex-1 rounded-md border border-dashed px-3 py-2 text-center text-xs sm:block ${dragging ? 'border-emerald-500 font-semibold text-emerald-700' : 'border-slate-300 text-slate-400'}`}>
                   {dragging ? 'Drop to read it' : 'Drag the photo or PDF here'}
                 </p>
-                <label className={`flex-1 cursor-pointer rounded-md px-4 py-2.5 text-center text-sm font-semibold text-white sm:flex-none sm:py-2 ${uploading ? 'bg-slate-400' : 'bg-slate-900 hover:bg-slate-700'}`}>
-                  {uploading ? 'Uploading…' : '+ Add receipt'}
+                <TakePhotoButton onPhoto={file => void stageFiles([file])} onError={setError} disabled={uploading} className="index-primary flex-1" />
+                <label className={canTakePhoto ? 'index-secondary flex-1 cursor-pointer' : `flex-1 cursor-pointer rounded-md px-4 py-2.5 text-center text-sm font-semibold text-white sm:flex-none sm:py-2 ${uploading ? 'bg-slate-400' : 'bg-slate-900 hover:bg-slate-700'}`}>
+                  {uploading ? 'Uploading…' : canTakePhoto ? 'Choose a file' : '+ Add receipt'}
                   <input
                     type="file"
                     accept="image/*,application/pdf"

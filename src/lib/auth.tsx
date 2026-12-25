@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
+import { stopAlerts } from './phoneAlerts'
 import type { Profile, Role } from './types'
 
 interface AuthState {
@@ -122,5 +123,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 export const useAuth = () => useContext(AuthContext)
 
 export async function signOut() {
+  await stopAlerts().catch(console.error)
   await supabase?.auth.signOut()
 }

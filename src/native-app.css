@@ -1,0 +1,25 @@
+/* Only used inside the iPhone and Android app (html.native-app). */
+.native-app .zaid-app::before { content:''; position:fixed; inset:0 0 auto; z-index:30; height:env(safe-area-inset-top); background:var(--z-canvas); pointer-events:none; }
+.native-app .workspace-shell:not(.phone-mode) .workspace-context { height:auto; padding-top:env(safe-area-inset-top); }
+.native-app .workspace-shell:not(.phone-mode) .workspace-sidebar { padding-top:env(safe-area-inset-top); padding-bottom:env(safe-area-inset-bottom); }
+.native-app .zaid-login { padding-top:max(24px, env(safe-area-inset-top)); padding-bottom:max(24px, env(safe-area-inset-bottom)); }
+@media print { .native-app .zaid-app::before { display:none; } }
+
+.app-lock { box-sizing:border-box; width:100vw; max-width:none; height:100dvh; max-height:none; margin:0; border:0; padding:calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom)); }
+.app-lock[open] { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:32px; }
+.app-lock::backdrop { background:var(--zaid-brown, #534741); }
+.app-lock img { width:280px; max-width:100%; height:156px; object-fit:contain; }
+.app-lock strong { font-size:24px; font-weight:600; }
+.app-lock-actions { display:grid; gap:12px; width:100%; max-width:320px; text-align:center; }
+.app-lock-actions p { margin:0 0 4px; font-size:15px; line-height:1.5; }
+.zaid-app .app-lock-actions button, .zaid-app.app-lock button { justify-content:center; width:100%; min-height:48px; font-size:16px; }
+
+.app-setting { margin-top:16px; padding:8px 20px; border-radius:8px; background:var(--z-paper); }
+.zaid-app .app-setting h2 { margin:8px 0 4px; font-size:17px; font-weight:600; }
+.app-setting p, .app-setting > button { margin:8px 0 12px; }
+.zaid-app .app-setting > button { min-height:44px; }
+.app-setting label { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:60px; padding:6px 0; cursor:pointer; }
+.app-setting span { display:grid; gap:2px; }
+.app-setting strong { font-size:16px; font-weight:500; }
+.app-setting small { color:var(--z-muted); font-size:14px; line-height:1.4; }
+.app-setting input { flex:none; width:24px; height:24px; accent-color:var(--z-accent); }

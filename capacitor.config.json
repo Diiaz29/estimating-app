@@ -1,0 +1,25 @@
+{
+  "appId": "com.spotonbid.app",
+  "appName": "SpotOn Bid",
+  "webDir": "mobile/web",
+  "appendUserAgent": "SpotOnBidApp/1",
+  "backgroundColor": "#534741",
+  "server": {
+    "url": "https://spotonbid.com",
+    "errorPath": "offline.html"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchAutoHide": true,
+      "launchShowDuration": 800,
+      "backgroundColor": "#534741"
+    },
+    "PushNotifications": {
+      "presentationOptions": [
+        "banner",
+        "list",
+        "sound"
+      ]
+    }
+  }
+}

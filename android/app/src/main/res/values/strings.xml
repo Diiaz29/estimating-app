@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">SpotOn Bid</string>
+    <string name="title_activity_main">SpotOn Bid</string>
+    <string name="package_name">com.spotonbid.app</string>
+    <string name="custom_url_scheme">com.spotonbid.app</string>
+</resources>
