@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computerOnlyPage, currentPlace, mainMenu, phoneMenu, phoneProjectTabs, projectTabs } from './navigation'
+import { computerOnlyPage, currentPlace, mainMenu, phoneMenu, phoneProjectTabs, projectTabs, shopPhoneDetour, shopPhoneMenu, shopPhoneTabs } from './navigation'
 
 const menu = (role: Partial<Parameters<typeof mainMenu>[0]> = {}) => mainMenu({ isAdmin: false, isOffice: false, changeList: false, ...role })
 const company = (items: ReturnType<typeof mainMenu>) => items.find(i => i.label === 'Company')!.pages.map(p => p.label)
@@ -90,5 +90,28 @@ describe('phone version', () => {
     expect(at('/bids/a/revisions/r').tab?.label).toBe('Estimate')
     expect(at('/bids/a/plans/room').tab?.label).toBe('Plans')
     expect(at('/bids/a/field').tab?.label).toBe('Field')
+  })
+})
+
+describe("the shop's phone", () => {
+  it('has jobs, hours, deliveries and more', () => {
+    expect(shopPhoneMenu().map(i => i.label)).toEqual(['Jobs', 'Hours', 'Deliveries', 'More'])
+    expect(currentPlace(shopPhoneMenu(), '/bids/a/plans', '', true)?.item.label).toBe('Jobs')
+    expect(currentPlace(shopPhoneMenu(), '/material-orders', '?job=a')?.item.label).toBe('Deliveries')
+  })
+  it('opens every page it offers', () => {
+    for (const page of shopPhoneMenu().flatMap(i => i.pages)) expect(shopPhoneDetour(page.to)).toBeNull()
+    for (const tab of shopPhoneTabs({ base: '/bids/a', pathname: '/bids/a' }).tabs) expect(shopPhoneDetour(tab.pages[0].to)).toBeNull()
+    expect(shopPhoneDetour('/bids/a/plans/room')).toBeNull()
+  })
+  it('skips pages with prices', () => {
+    for (const page of ['estimate', 'proposal', 'revisions/r', 'co/c', 'actuals', 'math', 'order', 'field/report/r']) expect(shopPhoneDetour(`/bids/a/${page}`)).toBe('/bids/a')
+    for (const page of ['/', '/bids', '/receipts', '/contractors/c', '/libraries', '/reports', '/nowhere']) expect(shopPhoneDetour(page)).toBe('/jobs')
+    expect(shopPhoneDetour('/material-orders', '?section=inventory')).toBe('/material-orders')
+  })
+  it('knows which job tab is open', () => {
+    expect(shopPhoneTabs({ base: '/bids/a', pathname: '/bids/a/' }).tab?.label).toBe('Job')
+    expect(shopPhoneTabs({ base: '/bids/a', pathname: '/bids/a/plans/room' }).tab?.label).toBe('Plans')
+    expect(shopPhoneTabs({ base: '/bids/a', pathname: '/bids/a/field' }).tab?.label).toBe('Photos')
   })
 })

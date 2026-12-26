@@ -1,5 +1,7 @@
+import type { ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './lib/auth'
+import { usePhone } from './lib/phone'
 import { supabaseConfigured } from './lib/supabase'
 import Layout from './components/Layout'
 import AppLock from './components/AppLock'
@@ -22,6 +24,8 @@ import MathView from './pages/MathView'
 import Proposal from './pages/Proposal'
 import Actuals from './pages/Actuals'
 import Jobs from './pages/Jobs'
+import ShopJobs from './pages/ShopJobs'
+import ShopJob from './pages/ShopJob'
 import PlanRoom from './pages/PlanRoom'
 import Plans from './pages/Plans'
 import Field from './pages/Field'
@@ -68,14 +72,14 @@ function Gate() {
       <Route element={<Layout />}>
         <Route path="/" element={<Dashboard />} />
         <Route path="/bids" element={<Bids />} />
-        <Route path="/jobs" element={<Jobs />} />
+        <Route path="/jobs" element={<ShopPhone shop={<ShopJobs />}><Jobs /></ShopPhone>} />
         <Route path="/schedule" element={<Schedule />} />
         <Route path="/time" element={<TimeClock />} />
         <Route path="/receipts" element={<Receipts />} />
         <Route path="/changes" element={<Changes />} />
         <Route path="/material-orders" element={<MaterialOrders />} />
         <Route path="/bids/:id" element={<BidLayout />}>
-          <Route index element={<BidDetail />} />
+          <Route index element={<ShopPhone shop={<ShopJob />}><BidDetail /></ShopPhone>} />
           <Route path="estimate" element={<Estimate />} />
           <Route path="revisions/:revId" element={<RevisionView />} />
           <Route path="order" element={<OrderSheet />} />
@@ -111,7 +115,13 @@ function Gate() {
   )
 }
 
-function Center({ children }: { children: React.ReactNode }) {
+/** The shop login gets its own shorter page on a phone. */
+function ShopPhone({ shop, children }: { shop: ReactNode; children: ReactNode }) {
+  const { isShop } = useAuth()
+  return usePhone() && isShop ? shop : children
+}
+
+function Center({ children }: { children: ReactNode }) {
   return <div className="min-h-svh flex items-center justify-center bg-slate-100 p-6">{children}</div>
 }
 

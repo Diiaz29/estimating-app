@@ -15,9 +15,12 @@ import LoadError from '../components/LoadError'
 import RequestForm, { jobLabel, type OrderJob } from '../components/RequestForm'
 import ShopInventory from '../components/ShopInventory'
 import UiIcon from '../components/UiIcon'
+import '../shop-phone.css'
 
 type Person = { id: string; first_name: string | null; last_name: string | null; email: string }
 type View = OrderStatus | 'all'
+/** The shop follows what arrives, so its phone names the tabs for that. */
+const SHOP_TABS: Partial<Record<View, string>> = { ordered: 'On the way', delivered: 'Received', requested: 'Asked for' }
 const isView = (value: string | null): value is View => value === 'all' || (!!value && value in ORDER_STATUSES)
 
 /** Undo goes back one step: an order received by mistake is still on its way. */
@@ -33,6 +36,7 @@ function Orders() {
   const { session, canSchedule, canReceive } = useAuth()
   const receiveOnly = canReceive && !canSchedule // the shop
   const phone = usePhone()
+  const shopPhone = phone && receiveOnly
   const userId = session!.user.id
   const today = toDay(new Date())
   const [rows, setRows] = useState<MaterialRequest[] | null>(null)
@@ -53,7 +57,7 @@ function Orders() {
   // Links from Today and the order sheet name a job, whatever state its orders are in.
   const jobFilter = params.get('job') ?? ''
   const wanted = params.get('status')
-  const view: View = isView(wanted) ? wanted : jobFilter ? 'all' : receiveOnly ? 'ordered' : 'requested'
+  const view: View = isView(wanted) ? wanted : jobFilter && !shopPhone ? 'all' : receiveOnly ? 'ordered' : 'requested'
   function change(fields: { status?: string; job?: string }) {
     setBefore(new Map())
     setNotice('')
@@ -96,7 +100,7 @@ function Orders() {
   const shown = sortOrders(matching.map(place).filter(row => view === 'all' || row.status === view), view).map(row => rows.find(r => r.id === row.id)!)
   const count = (status: OrderStatus) => matching.filter(row => row.status === status).length
   const waiting = mine.filter(row => row.status === 'requested').length
-  const coming = mine.filter(row => row.status === 'ordered')
+  const coming = (shopPhone ? matching : mine).filter(row => row.status === 'ordered')
   const late = coming.filter(row => daysLate(row, today) > 0).length
   const filterJobs = jobs.filter(job => job.id === jobFilter || mine.some(row => row.bid_id === job.id))
   const filtered = !!search.trim() || !!jobFilter
@@ -120,13 +124,13 @@ function Orders() {
     finally { setBusy(null) }
   }
 
-  const views = [
+  const views = shopPhone ? (Object.keys(SHOP_TABS) as View[]).map(key => ({ key, label: SHOP_TABS[key]!, count: count(key as OrderStatus) })) : [
     ...(Object.entries(ORDER_STATUSES) as [OrderStatus, string][]).map(([key, label]) => ({ key: key as View, label, count: count(key) }))
       .filter(tab => tab.key !== 'cancelled' || tab.count > 0 || view === 'cancelled'),
     { key: 'all' as View, label: 'All', count: matching.length },
   ]
 
-  return <div className="material-orders">
+  return <div className={shopPhone ? 'material-orders shop-orders' : 'material-orders'}>
     <div className="records-head">
       <p className="records-intro">
         {receiveOnly ? <strong>{coming.length ? `${coming.length} on the way` : 'Nothing on the way'}</strong> : <>
@@ -143,7 +147,7 @@ function Orders() {
     <section className="records" aria-label="Material orders">
       <ListViews label="Which orders to show" views={views} view={view} onChange={status => change({ status })} />
       <div className="records-tools">
-        <ListSearch label="Search orders" placeholder="Item, job or person" value={search} onChange={setSearch} />
+        {(!shopPhone || !!search || mine.length > 8) && <ListSearch label="Search orders" placeholder="Item, job or person" value={search} onChange={setSearch} />}
         {(!phone || jobFilter) && <select aria-label="Job or shop" value={jobFilter} onChange={e => change({ job: e.target.value, status: view })}>
           <option value="">Every job and the shop</option><option value="shop">Shop</option>
           {filterJobs.map(job => <option key={job.id} value={job.id}>{jobLabel(job)}</option>)}

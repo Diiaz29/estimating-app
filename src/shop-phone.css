@@ -1,0 +1,91 @@
+/* The shop's phone: Jobs, Hours and Deliveries. Big targets, few words, no prices. */
+@media screen {
+  .zaid-app .shop { display:grid; grid-template-columns:minmax(0, 1fr); gap:20px; color:var(--z-ink); font-size:16px; line-height:1.45; }
+  .shop > section { display:grid; grid-template-columns:minmax(0, 1fr); gap:10px; }
+  .zaid-app .shop h2 { margin:0; color:var(--z-ink); font-size:18px; font-weight:600; line-height:1.35; text-wrap:balance; }
+  .shop :is(p, dl, dd, ul) { margin:0; }
+  .shop ul { padding:0; list-style:none; }
+  .shop small { display:block; color:var(--z-muted); font-size:14px; font-weight:400; }
+  .zaid-app .shop :is(.index-primary, .index-secondary) { display:flex; align-items:center; justify-content:center; min-height:48px; font-size:16px; white-space:nowrap; }
+  .shop-muted { color:var(--z-muted); font-size:15px; }
+  .shop-empty, .shop-warn { padding:16px; border-radius:8px; background:var(--z-paper); }
+  .shop-warn { background:var(--z-attention); color:var(--z-attention-ink); }
+  .zaid-app .shop-warn button { min-height:32px; color:inherit; font-weight:600; text-decoration:underline; }
+  .shop-late { padding:1px 6px; margin:0 -2px; border-radius:4px; background:var(--z-attention); color:var(--z-attention-ink); font-weight:600; white-space:nowrap; }
+
+  .shop-jobs { display:grid; gap:12px; }
+  .shop-jobs > li { display:grid; gap:12px; padding:16px; border-radius:8px; background:var(--z-paper); }
+  .zaid-app .shop-jobs > li > a:first-child { display:grid; gap:6px; color:var(--z-ink); text-decoration:none; }
+  .shop-jobs strong { font-size:18px; font-weight:600; line-height:1.3; overflow-wrap:anywhere; }
+  .shop-jobs strong + small { margin-top:-4px; }
+
+  .shop-dates { display:grid; gap:4px; }
+  .shop-dates > div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:0 12px; }
+  .shop-dates dt { color:var(--z-muted); }
+  .shop-dates dd { font-weight:500; }
+  .shop-dates .is-now dd { font-weight:600; }
+
+  .shop-card { padding:16px; border-radius:8px; background:var(--z-paper); }
+  .zaid-app .shop > .shop-card { gap:14px; }
+  .zaid-app .shop-row { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:48px; color:var(--z-ink); font-weight:500; text-decoration:none; overflow-wrap:anywhere; }
+  .shop-row > .ui-icon { flex:none; width:20px; height:20px; color:var(--z-muted); }
+  .shop .phone-room > ul > li > span:last-child { text-align:right; font-weight:600; }
+  .shop .phone-room > summary { min-height:60px; }
+  .shop .phone-room > ul > li { font-size:16px; }
+  .shop .shop-finishes { display:grid; gap:8px; padding:4px 16px 14px; }
+  .shop-finishes dt { color:var(--z-muted); font-size:14px; }
+  .shop-finishes dd { overflow-wrap:anywhere; }
+  .zaid-app .shop .phone-room > p { padding:0 16px 14px; color:var(--z-ink); font-size:15px; }
+
+  .shop-list { border-radius:8px; background:var(--z-paper); }
+  .shop-list > li { display:flex; justify-content:space-between; gap:16px; padding:12px 16px; }
+  .shop-list > li + li { border-top:1px solid var(--z-line); }
+  .shop-list span:first-child { min-width:0; overflow-wrap:anywhere; }
+  .shop-list span:last-child { flex:none; text-align:right; font-weight:500; font-variant-numeric:tabular-nums; }
+
+  .shop-names { display:grid; gap:10px; }
+  .zaid-app .shop-names button { display:flex; align-items:center; justify-content:space-between; width:100%; min-height:60px; padding:12px 16px; border-radius:8px; background:var(--z-paper); color:var(--z-ink); font-size:18px; font-weight:600; text-align:left; }
+  .shop-who { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:-8px; }
+  .shop-who strong { font-size:18px; font-weight:600; }
+  .zaid-app .shop-who button { min-height:44px; color:var(--z-ink); font-weight:500; text-decoration:underline; text-underline-offset:3px; white-space:nowrap; }
+
+  .shop-hours { display:grid; grid-template-columns:minmax(0, 1fr); gap:18px; }
+  .shop-hours :is(label, legend) { color:var(--z-ink); font-size:16px; font-weight:500; }
+  .shop-hours fieldset { min-width:0; margin:0; padding:0; border:0; }
+  .shop-hours legend { padding:0; }
+  .zaid-app .shop-hours .input { width:100%; min-width:0; min-height:48px; margin:6px 0 0; font-size:16px; font-weight:400; }
+  .shop-choices { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0, 1fr); gap:8px; margin-top:6px; }
+  .zaid-app .shop-choices :is(button, label > span) { display:flex; align-items:center; justify-content:center; width:100%; min-height:48px; padding:0 4px; border:1px solid var(--z-control); border-radius:4px; color:var(--z-ink); font-size:15px; font-weight:500; white-space:nowrap; }
+  .shop-choices label { position:relative; }
+  .shop-choices input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; }
+  .zaid-app .shop-choices :is(button[aria-pressed=true], input:checked + span) { border-color:var(--z-accent); background:var(--z-accent); color:var(--z-on-accent); }
+  .shop-choices input:focus-visible + span { outline:2px solid var(--z-accent); outline-offset:3px; }
+  .shop-stepper { display:grid; grid-template-columns:56px minmax(0, 1fr) 56px; gap:8px; margin-top:6px; }
+  .zaid-app .shop-stepper button { display:grid; place-items:center; min-height:56px; border:1px solid var(--z-control); border-radius:4px; color:var(--z-ink); }
+  .shop-stepper .ui-icon { width:22px; height:22px; }
+  .shop button:disabled { opacity:.5; }
+  .zaid-app .shop-stepper .input { height:56px; margin:0; font-size:24px; font-weight:600; text-align:center; appearance:textfield; font-variant-numeric:tabular-nums; }
+  .shop-stepper input::-webkit-inner-spin-button, .shop-stepper input::-webkit-outer-spin-button { appearance:none; margin:0; }
+  .shop-extra > summary { display:flex; align-items:center; min-height:44px; font-weight:500; text-decoration:underline; text-underline-offset:3px; cursor:pointer; list-style:none; }
+  .shop-extra > summary::-webkit-details-marker { display:none; }
+  .shop-extra[open] { display:grid; gap:14px; }
+  .shop-extra > label { display:block; margin-top:10px; }
+  .shop-extra > .shop-check { display:flex; align-items:center; gap:10px; min-height:44px; }
+  .shop-check input { width:22px; height:22px; }
+  .shop-saved { font-weight:500; }
+  .shop-saved:empty { display:none; }
+  .shop-saved .ui-icon { display:inline; width:20px; height:20px; margin-right:6px; vertical-align:-4px; }
+
+  .shop-week-head { display:flex; align-items:center; gap:8px; }
+  .shop-week-head h2 { flex:1; }
+  .shop-week-head h2 span { margin-left:10px; color:var(--z-muted); font-size:16px; font-weight:500; white-space:nowrap; }
+  .zaid-app .shop-week-head button { display:grid; place-items:center; width:44px; height:44px; border-radius:4px; background:var(--z-paper); color:var(--z-ink); }
+
+  .zaid-app .shop-orders .records .index-tabs { justify-content:space-between; gap:0 8px; }
+  .zaid-app .shop-orders .records .index-tabs button { font-size:15px; }
+  .zaid-app .shop-orders .records td, .zaid-app .shop-orders .records td small { font-size:15px; }
+  .zaid-app .shop-orders .records .is-name > strong { font-size:17px; }
+  .shop-orders .records-buttons { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; }
+  .zaid-app .shop-orders .records-buttons button { min-height:48px; font-size:16px; }
+  .shop-orders .records-tools:empty { display:none; }
+}

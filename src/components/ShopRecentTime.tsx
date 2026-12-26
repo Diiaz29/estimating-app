@@ -4,6 +4,7 @@ import { errorMessage } from '../lib/loadResults'
 import { timeCategoryLabel } from '../lib/timeCategories'
 import type { ShopWorker } from './ShopWorkers'
 import LoadError from './LoadError'
+import UiIcon from './UiIcon'
 import { toDay } from '../lib/schedule'
 import { timeWeek } from '../lib/timeWeek'
 
@@ -17,7 +18,7 @@ interface RecentEntry {
   job: { job_number: string | null; name: string } | null
 }
 
-export default function ShopRecentTime({ worker, refresh }: { worker: ShopWorker; refresh: number }) {
+export default function ShopRecentTime({ worker, refresh, phone = false }: { worker: ShopWorker; refresh: number; phone?: boolean }) {
   const [entries, setEntries] = useState<RecentEntry[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -57,6 +58,27 @@ export default function ShopRecentTime({ worker, refresh }: { worker: ShopWorker
     const timer = window.setInterval(() => void load(), 30000)
     return () => { cancelled = true; window.clearInterval(timer) }
   }, [worker.id, refresh, retry, week.start, week.end])
+
+  const hours = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 2 })
+  if (phone) {
+    const shortRange = [week.start, week.end].map(day => new Date(`${day}T12:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })).join(' to ')
+    const total = entries.reduce((sum, entry) => sum + Number(entry.hours), 0)
+    return <section className="shop-week" aria-labelledby="shop-week-title">
+      <div className="shop-week-head">
+        <h2 id="shop-week-title">{week.start === currentWeek.start ? 'This week' : shortRange}{!(loading && !entries.length) && !error && <span>{hours(total)} {total === 1 ? 'hour' : 'hours'}</span>}</h2>
+        <button type="button" aria-label="Previous week" onClick={() => changeWeek(timeWeek(week.start, -1))}><UiIcon name="left" /></button>
+        <button type="button" aria-label="Next week" disabled={week.start >= currentWeek.start} onClick={() => changeWeek(timeWeek(week.start, 1))}><UiIcon name="right" /></button>
+      </div>
+      {error ? <LoadError error={error} subject="these hours" retry={() => setRetry(current => current + 1)} />
+        : loading && !entries.length ? <p className="shop-muted" role="status">Loading hours…</p>
+        : !entries.length ? <p className="shop-empty">No hours for {worker.first_name} this week.</p>
+        : <ul className="shop-list">{entries.map(entry => <li key={entry.id}>
+          <span>{entry.job?.name ?? 'Job unavailable'}<small>{[new Date(`${entry.work_date}T12:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }), entry.kind !== 'shop' && timeCategoryLabel(entry.kind), entry.night && 'night work', entry.note].filter(Boolean).join(', ')}</small></span>
+          <span>{hours(Number(entry.hours))} {Number(entry.hours) === 1 ? 'hour' : 'hours'}</span>
+        </li>)}</ul>}
+      <p className="shop-muted">Something wrong? Ask the office to fix it.</p>
+    </section>
+  }
 
   return <section className="min-w-0 rounded-lg border border-slate-200 bg-white overflow-hidden" aria-label="Recent time entries">
     <div className="p-5 border-b border-slate-200">

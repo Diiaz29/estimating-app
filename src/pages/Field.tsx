@@ -60,8 +60,10 @@ const fmtDay = (iso: string) =>
 /** Field tab: installers drop photos and hours here; PMs turn them into client reports. */
 export default function Field() {
   const { id } = useParams<{ id: string }>()
-  const { session, canSchedule, isAdmin } = useAuth()
+  const { session, canSchedule, isAdmin, isShop } = useAuth()
   const phone = usePhone()
+  // The shop's phone only needs the photos; hours are logged on their own page.
+  const photosOnly = phone && isShop
   const [bid, setBid] = useState<Bid | null>(null)
   const [photos, setPhotos] = useState<FieldPhoto[]>([])
   const [photoUrls, setPhotoUrls] = useState<Map<string, string>>(new Map())
@@ -220,6 +222,7 @@ export default function Field() {
         </div>
       </section>
 
+      {!photosOnly && <>
       {/* ---------- Time ---------- */}
       <section>
         <div className="mb-2 flex items-baseline">
@@ -296,6 +299,7 @@ export default function Field() {
           </div>
         )}
       </section>
+      </>}
 
       {editing && (
         <ReportForm

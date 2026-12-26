@@ -1,4 +1,4 @@
-export type MenuIcon = 'more' | 'home' | 'register' | 'briefcase' | 'calendar' | 'clock' | 'receipt' | 'cart' | 'building'
+export type MenuIcon = 'more' | 'home' | 'register' | 'briefcase' | 'calendar' | 'clock' | 'receipt' | 'cart' | 'building' | 'truck'
 export interface MenuPage { to: string; label: string }
 export interface MenuItem { label: string; icon: MenuIcon; pages: MenuPage[] }
 
@@ -89,6 +89,37 @@ export function phoneMenu({ changeList }: { changeList: boolean }): MenuItem[] {
       { to: '/account', label: 'My profile' },
     ] },
   ]
+}
+
+/** The shop's phone: what to build, hours and what is arriving. Nothing with a price on it. */
+export function shopPhoneMenu(): MenuItem[] {
+  return [
+    { label: 'Jobs', icon: 'briefcase', pages: [{ to: '/jobs', label: 'Jobs' }] },
+    { label: 'Hours', icon: 'clock', pages: [{ to: '/time', label: 'Hours' }] },
+    { label: 'Deliveries', icon: 'truck', pages: [{ to: '/material-orders', label: 'Deliveries' }] },
+    { label: 'More', icon: 'more', pages: [
+      { to: '/more', label: 'More' },
+      { to: '/schedule', label: 'Calendar' },
+      { to: '/account', label: 'My profile' },
+    ] },
+  ]
+}
+
+/** Where the shop's phone goes instead of a page it leaves out, or null when the page is fine.
+ * This keeps the phone simple. It is not what protects a price: the database does that. */
+export function shopPhoneDetour(pathname: string, search = ''): string | null {
+  const path = pathname.replace(/\/$/, '') || '/'
+  const job = path.match(/^\/bids\/[^/]+/)?.[0]
+  if (job) return [job, `${job}/plans`, `${job}/plans/room`, `${job}/field`].includes(path) ? null : job
+  if (path === '/material-orders' && new URLSearchParams(search).get('section') === 'inventory') return path
+  return shopPhoneMenu().some(item => item.pages.some(page => page.to === path)) ? null : '/jobs'
+}
+
+/** Tabs inside one job on the shop's phone. */
+export function shopPhoneTabs({ base, pathname }: { base: string; pathname: string }) {
+  const tabs: ProjectTab[] = [['Job', base], ['Plans', `${base}/plans`], ['Photos', `${base}/field`]].map(([label, to]) => ({ label, pages: [{ to, label }] }))
+  const path = pathname.replace(/\/$/, '')
+  return { tabs, tab: tabs.find(t => t.pages[0].to === base ? path === base : covers(t.pages[0].to, path)) ?? null }
 }
 
 /** The name of a page the phone version leaves to the computer, or null when it is on the phone. */

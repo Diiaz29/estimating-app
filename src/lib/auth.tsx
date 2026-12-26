@@ -20,6 +20,8 @@ interface AuthState {
   canManageBids: boolean
   /** office role: receipts + bid setup + team time, no estimates or profit */
   isOffice: boolean
+  /** the shared shop login: jobs, hours and deliveries */
+  isShop: boolean
   /** admin / estimator / pm see dollar amounts; office and viewer don't */
   seesMoney: boolean
   /** the account's true role (ignores view-as) */
@@ -40,6 +42,7 @@ const AuthContext = createContext<AuthState>({
   canReceive: false,
   canManageBids: false,
   isOffice: false,
+  isShop: false,
   seesMoney: false,
   realRole: null,
   viewAs: null,
@@ -112,6 +115,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         canReceive: role === 'admin' || role === 'estimator' || role === 'pm' || role === 'shop',
         canManageBids: role === 'admin' || role === 'estimator' || role === 'office',
         isOffice: role === 'office',
+        isShop: role === 'shop',
         seesMoney: role === 'admin' || role === 'estimator' || role === 'pm',
         realRole,
         viewAs: realRole === 'admin' ? viewAs : null,
