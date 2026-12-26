@@ -82,6 +82,11 @@ rows for anyone but admin/office, so an estimator's browser prices without them 
 cost side on save. If you change how `priceBid` computes cost, change those triggers too and run
 `scripts/test-profit-lock.mjs`, which checks that both sides agree.
 
+**The shop login can't read any price** (`20261226201000_lock_prices_from_shop.sql`). Tables with a dollar amount return
+no rows for it; it reads the price-free views from `20261226200000_shop_price_free_copies.sql` instead. On a page the shop
+can open, read those tables through `priceFree()` (`src/lib/priceFree.ts`) and name the columns. Its pages are listed in
+`shopMenu` and `shopDetour`. A new table with prices needs `private.can_read_prices()` in its read policy.
+
 ## Conventions
 
 - TypeScript strict is on; keep it clean (no new `any`, handle nulls). `tsc -b` must pass.

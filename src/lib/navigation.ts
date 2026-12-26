@@ -105,19 +105,36 @@ export function shopPhoneMenu(): MenuItem[] {
   ]
 }
 
-/** Where the shop's phone goes instead of a page it leaves out, or null when the page is fine.
- * This keeps the phone simple. It is not what protects a price: the database does that. */
-export function shopPhoneDetour(pathname: string, search = ''): string | null {
-  const path = pathname.replace(/\/$/, '') || '/'
-  const job = path.match(/^\/bids\/[^/]+/)?.[0]
-  if (job) return [job, `${job}/plans`, `${job}/plans/room`, `${job}/field`].includes(path) ? null : job
-  if (path === '/material-orders' && new URLSearchParams(search).get('section') === 'inventory') return path
-  return shopPhoneMenu().some(item => item.pages.some(page => page.to === path)) ? null : '/jobs'
+/** The shop's menu on a computer. Nothing with a price on it. */
+export function shopMenu(): MenuItem[] {
+  return [
+    { label: 'Jobs', icon: 'briefcase', pages: [{ to: '/jobs', label: 'Jobs' }] },
+    { label: 'Calendar', icon: 'calendar', pages: [{ to: '/schedule', label: 'Calendar' }] },
+    { label: 'Time', icon: 'clock', pages: [{ to: '/time', label: 'Time' }] },
+    { label: 'Purchasing', icon: 'cart', pages: [
+      { to: '/material-orders', label: 'Material orders' },
+      { to: '/material-orders?section=inventory', label: 'Shop inventory' },
+    ] },
+  ]
 }
 
-/** Tabs inside one job on the shop's phone. */
-export function shopPhoneTabs({ base, pathname }: { base: string; pathname: string }) {
-  const tabs: ProjectTab[] = [['Job', base], ['Plans', `${base}/plans`], ['Photos', `${base}/field`]].map(([label, to]) => ({ label, pages: [{ to, label }] }))
+/** Where the shop goes instead of a page with prices, or one its phone leaves out. Null when the page is fine.
+ * This keeps the screens simple. It is not what protects a price: the database does that. */
+export function shopDetour(pathname: string, search = '', phone = false): string | null {
+  const path = pathname.replace(/\/$/, '') || '/'
+  const job = path.match(/^\/bids\/[^/]+/)?.[0]
+  if (job) {
+    if (!phone && path.startsWith(`${job}/field/report/`)) return null
+    return [job, `${job}/plans`, `${job}/plans/room`, `${job}/field`].includes(path) ? null : job
+  }
+  if (phone && path === '/material-orders' && new URLSearchParams(search).get('section') === 'inventory') return path
+  const pages = (phone ? shopPhoneMenu() : shopMenu()).flatMap(item => item.pages.map(page => page.to))
+  return path === '/account' || pages.includes(path) ? null : '/jobs'
+}
+
+/** Tabs inside one job for the shop. Its phone shows only the photos of the Field page. */
+export function shopTabs({ base, pathname, phone = false }: { base: string; pathname: string; phone?: boolean }) {
+  const tabs: ProjectTab[] = [['Job', base], ['Plans', `${base}/plans`], [phone ? 'Photos' : 'Field', `${base}/field`]].map(([label, to]) => ({ label, pages: [{ to, label }] }))
   const path = pathname.replace(/\/$/, '')
   return { tabs, tab: tabs.find(t => t.pages[0].to === base ? path === base : covers(t.pages[0].to, path)) ?? null }
 }

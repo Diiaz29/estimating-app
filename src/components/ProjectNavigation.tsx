@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { priceFree } from '../lib/priceFree'
 
 const ProjectNavigationContext = createContext({ isJob: false, setProjectStatus: (_id: string, _status: string) => {} })
 
@@ -11,7 +12,7 @@ export function ProjectNavigationProvider({ children }: { children: ReactNode })
   useEffect(() => {
     if (!projectId) return
     let cancelled = false
-    void supabase!.from('bids').select('status').eq('id', projectId).single().then(({ data }) => {
+    void supabase!.from(priceFree('bids')).select('status').eq('id', projectId).single().then(({ data }) => {
       if (!cancelled && data) setProject({ id: projectId, status: data.status })
     })
     return () => { cancelled = true }

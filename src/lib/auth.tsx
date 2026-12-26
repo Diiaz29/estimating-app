@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
+import { setShopLogin } from './priceFree'
 import { stopAlerts } from './phoneAlerts'
 import type { Profile, Role } from './types'
 
@@ -84,6 +85,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .single()
       .then(({ data }) => {
         if (!cancelled) {
+          setShopLogin((data as Profile | null)?.role === 'shop')
           setProfile((data as Profile) ?? null)
           setLoading(false)
         }
@@ -99,6 +101,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!session || !supabase) return
     const { data, error } = await supabase.from('profiles').select('*').eq('id', session.user.id).single()
     if (error) throw error
+    setShopLogin((data as Profile).role === 'shop')
     setProfile(data as Profile)
   }
   // view-as only applies to real admins, and only changes what the UI shows

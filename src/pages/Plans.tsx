@@ -6,15 +6,15 @@ import { useAuth } from '../lib/auth'
 import { usePhone } from '../lib/phone'
 import { checkedWrite } from '../lib/saveQueue'
 import { useAutosave } from '../lib/useAutosave'
-import type { Bid } from '../lib/types'
 import PlansSection from '../components/PlansSection'
+import { JOB_BASICS, priceFree, type JobBasics } from '../lib/priceFree'
 
 /** Plans tab: uploads + the drawings date the proposal cites. Viewer lives in the plan room. */
 export default function Plans() {
   const { id } = useParams<{ id: string }>()
   const { canEdit } = useAuth()
   const phone = usePhone()
-  const [bid, setBid] = useState<Bid | null>(null)
+  const [bid, setBid] = useState<JobBasics | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const { saver, invalid } = useAutosave(`bid-drawings:${id}`, {
@@ -26,13 +26,13 @@ export default function Plans() {
   })
   function load() {
     supabase!
-      .from('bids')
-      .select('*')
+      .from(priceFree('bids'))
+      .select(JOB_BASICS)
       .eq('id', id!)
       .single()
       .then(({ data, error }) => {
         if (error) setError(error.message)
-        else setBid({ ...data as Bid, ...saver.drafts() })
+        else setBid({ ...data as unknown as JobBasics, ...saver.drafts() })
       })
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps

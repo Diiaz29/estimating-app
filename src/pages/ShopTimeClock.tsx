@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import type { ShopWorker } from '../components/ShopWorkers'
@@ -8,6 +9,7 @@ import { timeCategories, type TimeCategory } from '../lib/timeCategories'
 import PhoneHours from '../components/PhoneHours'
 import { usePhone } from '../lib/phone'
 import ShopRecentTime from '../components/ShopRecentTime'
+import { priceFree } from '../lib/priceFree'
 
 interface Job { id: string; job_number: string; name: string }
 
@@ -34,6 +36,8 @@ export default function ShopTimeClock() {
   const [message,setMessage] = useState('')
   const [recentRefresh,setRecentRefresh] = useState(0)
   const loaded = useRef(false)
+  // "Log hours" on a job opens this page with that job chosen.
+  const asked = useSearchParams()[0].get('job')
   const load = useCallback(async () => {
     if (!loginId) return
     setLoadError(null)
@@ -41,17 +45,17 @@ export default function ShopTimeClock() {
       const workerQuery = supabase!.from('shop_workers').select('*').order('first_name')
       const [w,j,p] = await Promise.all([
         preview ? workerQuery : workerQuery.eq('login_id',loginId),
-        supabase!.from('bids').select('id,job_number,name').eq('status','won').is('completed_at',null).order('job_number'),
+        supabase!.from(priceFree('bids')).select('id,job_number,name').eq('status','won').is('completed_at',null).order('job_number'),
         preview ? supabase!.from('profiles').select('id,email').eq('role','shop').order('email') : Promise.resolve({ data: [], error: null }),
       ])
       requireLoaded({workers:w,jobs:j,logins:p})
       setWorkers(w.data ?? []); setJobs(j.data ?? [])
       setPreviewLogins(p.data ?? [])
       loaded.current = true
-      setJobId(current => current || j.data?.[0]?.id || '')
+      setJobId(current => current || j.data?.find(job => job.id === asked)?.id || j.data?.[0]?.id || '')
       // A dropped signal while refreshing must not take away a half-filled form.
     } catch(e) { if (!loaded.current) setLoadError(errorMessage(e)) } finally { setLoading(false) }
-  }, [loginId, preview])
+  }, [loginId, preview, asked])
   useEffect(() => {
     void load()
     const timer = window.setInterval(() => void load(),30000)

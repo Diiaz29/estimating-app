@@ -1,4 +1,4 @@
-/* The shop's phone: Jobs, Hours and Deliveries. Big targets, few words, no prices. */
+/* The shop's pages: big targets, few words, no prices. Its computer gets the same ones, laid out wider. */
 @media screen {
   .zaid-app .shop { display:grid; grid-template-columns:minmax(0, 1fr); gap:20px; color:var(--z-ink); font-size:16px; line-height:1.45; }
   .shop > section { display:grid; grid-template-columns:minmax(0, 1fr); gap:10px; }
@@ -88,4 +88,11 @@
   .shop-orders .records-buttons { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; }
   .zaid-app .shop-orders .records-buttons button { min-height:48px; font-size:16px; }
   .shop-orders .records-tools:empty { display:none; }
+
+  @media(min-width:900px) {
+    .workspace-shell:not(.phone-mode) .shop-jobs { grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); }
+    .workspace-shell:not(.phone-mode) .shop-jobs > li { align-content:space-between; }
+    .workspace-shell:not(.phone-mode) .shop-job { grid-template-columns:320px minmax(0, 1fr); align-items:start; gap:24px; }
+    .workspace-shell:not(.phone-mode) .shop-job > .shop-warn { grid-column:1 / -1; }
+  }
 }

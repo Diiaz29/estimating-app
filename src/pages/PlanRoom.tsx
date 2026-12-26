@@ -15,6 +15,7 @@ import { scaleFromLine, usePlanMarks } from '../lib/planMarks'
 import { distance, feetPerUnit, fmtFeetInches, SHEET_SCALES, type Line, type Pt, type Turn } from '../lib/planView'
 import { supabase } from '../lib/supabase'
 import '../plan-room.css'
+import { priceFree } from '../lib/priceFree'
 
 interface Plan { id: string; file_path: string }
 type Tool = 'move' | 'scale' | 'measure'
@@ -36,7 +37,7 @@ export default function PlanRoom() {
   useEffect(() => {
     let stale = false
     void Promise.all([
-      supabase!.from('bids').select('name').eq('id', id!).single(),
+      supabase!.from(priceFree('bids')).select('name').eq('id', id!).single(),
       supabase!.from('plans').select('id, file_path').eq('bid_id', id!).eq('kind', 'plan').order('created_at'),
     ]).then(([bid, files]) => {
       if (stale) return

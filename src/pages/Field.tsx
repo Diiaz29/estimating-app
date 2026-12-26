@@ -10,7 +10,6 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { usePhone } from '../lib/phone'
 import { canTakePhoto } from '../lib/nativeApp'
-import type { Bid } from '../lib/types'
 import TakePhotoButton from '../components/TakePhotoButton'
 import ConfirmDialog from '../components/ConfirmDialog'
 import ActionError from '../components/ActionError'
@@ -19,6 +18,7 @@ import { checkedWrite } from '../lib/saveQueue'
 import { useAutosave } from '../lib/useAutosave'
 import { savesSettled } from '../lib/autosave'
 import { deleteStoredFile, uploadStoredFiles } from '../lib/storedFiles'
+import { JOB_BASICS, priceFree, type JobBasics } from '../lib/priceFree'
 
 export interface FieldPhoto {
   id: string
@@ -64,7 +64,7 @@ export default function Field() {
   const phone = usePhone()
   // The shop's phone only needs the photos; hours are logged on their own page.
   const photosOnly = phone && isShop
-  const [bid, setBid] = useState<Bid | null>(null)
+  const [bid, setBid] = useState<JobBasics | null>(null)
   const [photos, setPhotos] = useState<FieldPhoto[]>([])
   const [photoUrls, setPhotoUrls] = useState<Map<string, string>>(new Map())
   const [times, setTimes] = useState<TimeEntry[]>([])
@@ -81,7 +81,7 @@ export default function Field() {
   async function load() {
     await savesSettled()
     const [bidRes, phRes, tRes, rRes] = await Promise.all([
-      supabase!.from('bids').select('*').eq('id', id!).single(),
+      supabase!.from(priceFree('bids')).select(JOB_BASICS).eq('id', id!).single(),
       supabase!.from('field_photos').select('*').eq('bid_id', id!).order('created_at', { ascending: false }),
       supabase!.from('time_entries').select('*').eq('bid_id', id!).order('work_date', { ascending: false }),
       supabase!.from('field_reports').select('*').eq('bid_id', id!).order('report_date', { ascending: false }),
@@ -89,7 +89,7 @@ export default function Field() {
     const failed = [bidRes, phRes, tRes, rRes].find((r) => r.error)
     if (failed?.error) return setError(failed.error.message)
     setError(null)
-    setBid(bidRes.data as Bid)
+    setBid(bidRes.data as unknown as JobBasics)
     const ph = (phRes.data ?? []) as FieldPhoto[]
     setPhotos(ph)
     setTimes((tRes.data ?? []) as TimeEntry[])

@@ -16,22 +16,24 @@ import { supabase } from '../lib/supabase'
 import type { Area } from '../lib/types'
 import { useOnReturn } from '../lib/useOnReturn'
 import '../shop-phone.css'
+import { usePhone } from '../lib/phone'
+import { priceFree } from '../lib/priceFree'
 
 interface JobRow { id: string; job_number: string; name: string; status: string; completed_at: string | null; address: string | null }
 interface BomRow { assembly_id: string; slot: string | null; material_id: string | null }
 interface FinishRow { slot: string; finish?: { name: string; color_code: string | null } }
 interface SwapRow { from_material_id: string; to_material_id: string }
 
-// Every column is named, so no price or cost is ever sent to the shop's phone for this page.
+// Every column is named, so no price or cost is ever sent to the shop for this page.
 const AREA = 'id,bid_id,name,sheet_ref,multiplier,is_alternate,inclusions,exclusions,change_order_id,sort_order'
 async function loadShopJob(id: string) {
   const today = toDay(new Date())
   const [job, areas, dates, orders, finishes, swaps] = await Promise.all([
-    supabase!.from('bids').select('id,job_number,name,status,completed_at,address').eq('id', id).single().then(({ data, error }) => { if (error) throw new Error(error.message); return data as JobRow }),
+    supabase!.from(priceFree('bids')).select('id,job_number,name,status,completed_at,address').eq('id', id).single().then(({ data, error }) => { if (error) throw new Error(error.message); return data as JobRow }),
     readAll<Area>((a, b) => supabase!.from('areas').select(AREA).eq('bid_id', id).order('sort_order').order('id').range(a, b)),
     readAll<ShopDate>((a, b) => supabase!.from('calendar_events').select('bid_id,kind,event_date,end_date').eq('bid_id', id).is('deleted_at', null).gte('end_date', today).order('event_date').order('id').range(a, b)),
     readAll<ShopOrder>((a, b) => supabase!.from('material_requests').select('bid_id,status,expected_on').eq('bid_id', id).eq('status', 'ordered').order('id').range(a, b)),
-    readAll<FinishRow>((a, b) => supabase!.from('bid_finishes').select('slot,finish:finishes(name,color_code)').eq('bid_id', id).order('slot').range(a, b)),
+    readAll<FinishRow>((a, b) => supabase!.from('bid_finishes').select(`slot,finish:${priceFree('finishes')}(name,color_code)`).eq('bid_id', id).order('slot').range(a, b)),
     readAll<SwapRow>((a, b) => supabase!.from('bid_material_overrides').select('from_material_id,to_material_id').eq('bid_id', id).order('from_material_id').range(a, b)),
   ])
   // The same rooms the order sheet buys for: accepted options and approved changes count, the rest don't.
@@ -39,8 +41,8 @@ async function loadShopJob(id: string) {
   const scope = productionScope(areas, award, changes)
   const rooms = scope.included.map(a => a.id)
   const [lines, roomFinishes, roomPicks] = rooms.length ? await Promise.all([
-    readAll<ShopLine>((a, b) => supabase!.from('line_items').select('id,area_id,kind,assembly_id,name,quantity,entry_mode,entry_value,sort_order').in('area_id', rooms).order('sort_order').order('id').range(a, b)),
-    readAll<FinishRow & { area_id: string }>((a, b) => supabase!.from('area_finish_overrides').select('area_id,slot,finish:finishes(name,color_code)').in('area_id', rooms).order('area_id').order('slot').range(a, b)),
+    readAll<ShopLine>((a, b) => supabase!.from(priceFree('line_items')).select('id,area_id,kind,assembly_id,name,quantity,entry_mode,entry_value,sort_order').in('area_id', rooms).order('sort_order').order('id').range(a, b)),
+    readAll<FinishRow & { area_id: string }>((a, b) => supabase!.from('area_finish_overrides').select(`area_id,slot,finish:${priceFree('finishes')}(name,color_code)`).in('area_id', rooms).order('area_id').order('slot').range(a, b)),
     readAll<SwapRow & { area_id: string }>((a, b) => supabase!.from('area_material_overrides').select('area_id,from_material_id,to_material_id').in('area_id', rooms).order('area_id').order('from_material_id').range(a, b)),
   ]) : [[], [], []]
   const used = [...new Set(lines.flatMap(l => l.assembly_id ?? []))]
@@ -48,13 +50,14 @@ async function loadShopJob(id: string) {
   const [assemblies, bom, materials] = await Promise.all([
     used.length ? readAll<ShopAssembly>((a, b) => supabase!.from('assemblies').select('id,name,category,pricing_unit').in('id', used).order('id').range(a, b)) : [],
     used.length ? readAll<BomRow>((a, b) => supabase!.from('assembly_materials').select('assembly_id,slot,material_id').in('assembly_id', used).order('id').range(a, b)) : [],
-    swapped.length ? readAll<{ id: string; name: string }>((a, b) => supabase!.from('materials').select('id,name').in('id', swapped).order('id').range(a, b)) : [],
+    swapped.length ? readAll<{ id: string; name: string }>((a, b) => supabase!.from(priceFree('materials')).select('id,name').in('id', swapped).order('id').range(a, b)) : [],
   ])
   return { today, job, scope, dates, orders, finishes, swaps, lines, roomFinishes, roomPicks, assemblies, bom, materials }
 }
 
-/** One job on the shop's phone: when, where, what is arriving and what to build. */
+/** One job for the shop: when, where, what is arriving and what to build. */
 export default function ShopJob() {
+  const phone = usePhone()
   const { id } = useParams<{ id: string }>()
   const [data, setData] = useState<Awaited<ReturnType<typeof loadShopJob>> | null>(null)
   const [error, setError] = useState('')
@@ -74,7 +77,7 @@ export default function ShopJob() {
   const materials = new Map(data.materials.map(m => [m.id, m.name]))
   const bom = group(data.bom)
 
-  return <div className="shop">
+  return <div className="shop shop-job">
     {error && <p className="shop-warn" role="status">Couldn’t refresh, so this may be out of date. <button type="button" onClick={load}>Try again</button></p>}
     <section className="shop-card" aria-label="Dates and place">
       {!active && <p className="shop-muted">{job.completed_at ? 'This job is complete.' : 'This job isn’t won yet.'}</p>}
@@ -92,7 +95,7 @@ export default function ShopJob() {
         const finishes = proposalFinishes(lines, bom, data.finishes, data.roomFinishes.filter(f => f.area_id === area.id), assemblies)
         const swaps = roomSwaps(lines, data.bom, data.swaps, data.roomPicks.filter(p => p.area_id === area.id))
         const copies = Number(area.multiplier)
-        return <details key={area.id} className="phone-room">
+        return <details key={area.id} className="phone-room" open={!phone}>
           <summary><span><strong>{area.name || 'Room without a name'}</strong><small>{[`${lines.length} ${lines.length === 1 ? 'item' : 'items'}`, copies !== 1 && `build ${copies} of this room`, area.sheet_ref && `sheet ${area.sheet_ref}`].filter(Boolean).join(', ')}</small></span></summary>
           {lines.length > 0 && <ul>{lines.map(line => {
             const { name, quantity } = buildItem(line, assemblies)

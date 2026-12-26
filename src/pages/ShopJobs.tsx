@@ -10,19 +10,20 @@ import { shopJobList, type ShopDate, type ShopJobRow, type ShopOrder } from '../
 import { supabase } from '../lib/supabase'
 import { useOnReturn } from '../lib/useOnReturn'
 import '../shop-phone.css'
+import { priceFree } from '../lib/priceFree'
 
 interface CompanyEvent { id: string; bid_id: string | null; kind: ShopDate['kind']; title: string; event_date: string; end_date: string; event_time: string | null }
 
 async function loadShopJobs(today: string) {
   const [jobs, dates, orders] = await Promise.all([
-    readAll<ShopJobRow>((a, b) => supabase!.from('bids').select('id,job_number,name').eq('status', 'won').is('completed_at', null).order('job_number').range(a, b)),
+    readAll<ShopJobRow>((a, b) => supabase!.from(priceFree('bids')).select('id,job_number,name').eq('status', 'won').is('completed_at', null).order('job_number').range(a, b)),
     readAll<CompanyEvent>((a, b) => supabase!.from('calendar_events').select('id,bid_id,kind,title,event_date,end_date,event_time').is('deleted_at', null).gte('end_date', today).order('event_date').order('id').range(a, b)),
     readAll<ShopOrder>((a, b) => supabase!.from('material_requests').select('bid_id,status,expected_on').eq('status', 'ordered').order('id').range(a, b)),
   ])
   return { jobs, dates, orders, today }
 }
 
-/** The shop's first screen on a phone: every active job, the soonest one on top. */
+/** The shop's first screen: every active job, the soonest one on top. */
 export default function ShopJobs() {
   const [data, setData] = useState<Awaited<ReturnType<typeof loadShopJobs>> | null>(null)
   const [error, setError] = useState('')
