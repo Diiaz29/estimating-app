@@ -7,7 +7,9 @@ LAST BACKUP.txt   Says whether the latest backup worked. Look at it now and then
 data              One folder per backup, with every table as text (JSON). The newest 26 are kept, about 6 months.
 files             Your plans, receipts and photos. Nothing is ever removed here, even if deleted in the app.
 files-replaced    Earlier versions of files that were replaced in the app.
-key.dat           The key that lets this computer read the data. Only your Windows account can use it.
+
+The script and its key are not here. They stay on the computer that makes the backups, in a folder
+only that person can open, and the key is encrypted for their Windows account.
 
 TO GET ONE FILE BACK
 Open "files" and find it. Names match the file_path shown in the matching data (receipts, plans).

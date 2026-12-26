@@ -1,8 +1,11 @@
 <#
   Keeps a second copy of SpotOn Bid outside Supabase. It only ever reads from the live app.
 
-  Setup:  .\Backup-SpotOnBid.ps1 -Setup     asks for the key, runs one backup, schedules a weekly one
-  Run:    .\Backup-SpotOnBid.ps1            makes a backup now
+  Keep this script in a folder only you can change: it runs on its own as you. The copies go to -Folder,
+  which can be on a server. Use the server's own path (\\server\share\...), because a scheduled run may not see drive letters.
+
+  Setup:  .\Backup-SpotOnBid.ps1 -Setup -Folder <where the copies go>   asks for the key, runs one backup, schedules a weekly one
+  Run:    .\Backup-SpotOnBid.ps1 -Folder <where the copies go>          makes a backup now
   See "How to use these backups.txt" for what is saved and how to put it back.
 #>
 param(
@@ -17,15 +20,22 @@ $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $TaskName = 'SpotOn Bid weekly backup'
-$KeyFile = Join-Path $Folder 'key.dat'
+$KeyFile = Join-Path $PSScriptRoot 'key.dat'
 $Snapshots = Join-Path $Folder 'data'
 $Files = Join-Path $Folder 'files'
 $Replaced = Join-Path $Folder 'files-replaced'
-$Status = Join-Path $Folder 'LAST BACKUP.txt'
 $PageSize = 500
 # A restricted view of the revisions table, which is saved in full.
 $SkipViews = @('revision_records')
 $script:Headers = @{}
+
+function Write-Status([string]$Text) {
+  # Also kept next to the script, for when the server can't be reached.
+  foreach ($place in @($PSScriptRoot, $Folder) | Select-Object -Unique) {
+    try { [IO.File]::WriteAllText([IO.Path]::Combine($place, 'LAST BACKUP.txt'), $Text) } catch { Write-Host "Could not write the status in $place." }
+  }
+  Write-Host $Text
+}
 
 function Read-Key {
   if (-not (Test-Path -LiteralPath $KeyFile)) { throw 'No key saved yet. Run this script with -Setup first.' }
@@ -159,6 +169,7 @@ function Save-StoredFiles([string]$Target) {
 
 function Invoke-Backup {
   Read-Key
+  if (-not (Test-Path -LiteralPath $Folder)) { throw "Can't reach $Folder." }
   $name = Get-Date -Format 'yyyy-MM-dd_HHmmss'
   $partial = Join-Path $Snapshots "$name.unfinished"
   [void](New-Item -ItemType Directory -Force -Path $partial)
@@ -178,12 +189,11 @@ function Invoke-Backup {
   $rows = ($tables.Values | Measure-Object -Sum).Sum
   $line = 'Backup worked on {0}. {1} bids, {2} rows in {3} tables, {4} files ({5:n0} MB, {6} new).' -f `
     (Get-Date -Format 'f'), $tables['bids'], $rows, $tables.Count, $stored.count, ($stored.bytes / 1MB), $stored.downloaded
-  [IO.File]::WriteAllText($Status, $line)
-  Write-Host $line
+  Write-Status $line
 }
 
 function Register-Weekly {
-  $run = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "{0}"' -f $PSCommandPath
+  $run = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "{0}" -Folder "{1}"' -f $PSCommandPath, $Folder.TrimEnd('\')
   $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $run
   $trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Friday -At '12:00'
   # If the computer is off then, it runs the next time the computer is on.
@@ -203,8 +213,7 @@ try {
   } else { Invoke-Backup }
 } catch {
   $problem = "Backup FAILED on $(Get-Date -Format 'f'). $($_.Exception.Message)"
-  [IO.File]::WriteAllText($Status, $problem)
-  Write-Host $problem
+  Write-Status $problem
   if (-not $Setup -and [Environment]::OSVersion.Platform -eq 'Win32NT') {
     [void](New-Object -ComObject WScript.Shell).Popup("$problem`n`nYour earlier backups are still there.", 0, 'SpotOn Bid backup', 48)
   }
