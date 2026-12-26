@@ -1,0 +1,110 @@
+/* Plan room: the sheet gets every pixel the toolbar and sheet list don't need. */
+@media screen {
+  .zaid-app.workspace-plan-room .workspace-main { padding:0; }
+  .zaid-app .plan-room { display:flex; flex-direction:column; height:calc(100svh - 64px); min-height:360px; background:var(--z-paper); }
+  .zaid-app.workspace-plan-room .page-loading { padding:24px; }
+  .plan-room > .save-feedback { margin:0 12px 8px; }
+
+  .zaid-app .pdf-bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; padding:8px 12px; }
+  .zaid-app .plan-room .pdf-bar h1 { flex:1 1 140px; min-width:0; margin:0; font-size:16px; font-weight:600; line-height:1.4; letter-spacing:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pdf-group { display:flex; align-items:center; gap:2px; }
+  .zaid-app .pdf-tool { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-width:36px; min-height:36px; padding:6px 9px; border:0; border-radius:5px; background:none; color:var(--z-ink); font-size:13px; font-weight:500; white-space:nowrap; text-decoration:none; }
+  .zaid-app .pdf-tool:hover:not(:disabled) { background:var(--z-soft); }
+  .zaid-app .pdf-tool:is([aria-pressed=true], [aria-expanded=true]) { background:var(--z-soft); font-weight:600; }
+  .zaid-app .pdf-tool[aria-pressed=true] { background:var(--z-accent); color:var(--z-on-accent); }
+  .zaid-app .pdf-tool:disabled { color:var(--z-control); }
+  .pdf-tool .ui-icon { flex:none; width:18px; height:18px; }
+  .pdf-percent { min-width:44px; color:var(--z-muted); font-size:13px; text-align:center; font-variant-numeric:tabular-nums; }
+  .pdf-page { display:flex; align-items:center; gap:6px; color:var(--z-muted); font-size:13px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .zaid-app .pdf-page input { width:44px; min-height:32px; padding:4px; border:1px solid var(--z-control); text-align:center; }
+
+  .pdf-body { position:relative; display:flex; flex:1; min-height:0; }
+  .pdf-side { display:flex; flex-direction:column; width:236px; flex:none; min-height:0; }
+  .pdf-files { display:grid; gap:12px; padding:4px 12px 8px; }
+  .pdf-files:empty { display:none; }
+  .pdf-files label > span { display:block; color:var(--z-muted); font-size:13px; }
+  .zaid-app .plan-room select { appearance:auto; text-overflow:ellipsis; }
+  .pdf-files > div { display:flex; justify-content:space-between; gap:12px; }
+  .pdf-search { padding:0 12px 8px; }
+  .pdf-search .index-search { width:100%; max-width:none; min-height:38px; }
+  .pdf-search p { margin:8px 0 0; color:var(--z-muted); font-size:13px; line-height:1.45; }
+  .pdf-sheets { flex:1; min-height:0; margin:0; padding:4px 12px 16px; overflow-y:auto; overscroll-behavior:contain; list-style:none; }
+  .pdf-sheets li { scroll-margin:8px; content-visibility:auto; contain-intrinsic-size:auto 194px; }
+  .zaid-app .pdf-sheets button { display:block; width:100%; padding:8px; border:0; border-radius:8px; background:none; color:var(--z-ink); text-align:left; white-space:normal; }
+  .zaid-app .pdf-sheets button:hover { background:var(--z-soft); }
+  .zaid-app .pdf-sheets button[aria-current] { background:var(--z-accent); color:var(--z-on-accent); }
+  .zaid-app .pdf-sheets button:focus-visible { outline-offset:-2px; }
+  .pdf-thumb { display:grid; place-items:center; height:128px; border-radius:3px; background:#fff; overflow:hidden; }
+  .pdf-thumb img { max-width:100%; max-height:128px; }
+  .pdf-sheet-name { display:block; padding:6px 2px 0; font-size:13px; line-height:1.4; overflow-wrap:anywhere; }
+  .pdf-sheet-name strong { display:block; font-weight:600; font-feature-settings:'zero'; }
+  .pdf-sheet-name small { display:block; color:var(--z-muted); font-size:12px; }
+  .pdf-sheets button[aria-current] small { color:inherit; }
+
+  .pdf-stage { position:relative; flex:1; min-width:0; min-height:0; background:#cfc6bc; }
+  .dark .pdf-stage { background:#141210; }
+  .pdf-viewer { position:absolute; inset:0; overflow:hidden; touch-action:none; user-select:none; -webkit-user-select:none; cursor:grab; }
+  .pdf-viewer:focus-visible { outline:2px solid var(--z-accent); outline-offset:-2px; }
+  .pdf-viewer.is-placing { cursor:crosshair; }
+  .pdf-viewer.is-dragging { cursor:grabbing; }
+  .pdf-paper, .pdf-layer { position:absolute; top:0; left:0; transform-origin:0 0; pointer-events:none; }
+  .pdf-paper { background:#fff; box-shadow:0 2px 14px rgb(60 45 32 / .28); }
+  .dark .pdf-paper { box-shadow:none; }
+  .zaid-app .pdf-layer { max-width:none; }
+  .pdf-layer canvas { display:block; }
+  .pdf-marks { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  /* Colors that stand apart from the black, red and blue already on drawings, and from each other. */
+  .pdf-mark { --mark:#1d4ed8; }
+  .pdf-mark.is-scale { --mark:#047857; }
+  .pdf-mark.is-draft { --mark:#b45309; }
+  .pdf-mark line { stroke:var(--mark); stroke-width:2; }
+  .pdf-mark .pdf-mark-halo { stroke:#fff; stroke-width:5; stroke-opacity:.75; }
+  .pdf-mark circle, .pdf-start { fill:var(--mark, #1d4ed8); stroke:#fff; stroke-width:1; }
+  .pdf-mark text { fill:var(--mark); stroke:#fff; stroke-width:4; paint-order:stroke; font-size:14px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .pdf-mark.is-live line:not(.pdf-mark-halo) { stroke-dasharray:6 4; }
+  .pdf-mark.is-selected line:not(.pdf-mark-halo) { stroke-width:4; }
+  .pdf-mark:focus-visible { outline:none; }
+  .pdf-mark:focus-visible .pdf-mark-halo { stroke:var(--mark); stroke-width:10; stroke-opacity:.35; }
+  .pdf-found { fill:#ffc400; fill-opacity:.45; }
+  .zaid-app .pdf-mark-delete { position:absolute; top:0; left:0; display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:6px 12px; border:0; border-radius:18px; background:#b91c1c; color:#fff; font-size:13px; font-weight:600; box-shadow:0 2px 10px rgb(60 20 15 / .35); }
+  .pdf-drawing { position:absolute; left:12px; bottom:12px; margin:0; padding:6px 12px; border-radius:16px; background:var(--z-paper); color:var(--z-ink); font-size:13px; animation:pdf-late 200ms 500ms both; }
+  @keyframes pdf-late { from { opacity:0; } }
+  .pdf-hint { position:absolute; top:12px; left:50%; display:flex; align-items:center; gap:12px; width:max-content; max-width:calc(100% - 24px); padding:6px 6px 6px 16px; border-radius:8px; background:var(--z-paper); color:var(--z-ink); font-size:14px; line-height:1.35; box-shadow:0 4px 18px rgb(60 45 32 / .3); transform:translateX(-50%); }
+  .zaid-app .pdf-hint select { min-height:36px; padding:4px 10px; border:0; font-size:13px; }
+  .zaid-app .pdf-hint button { min-height:36px; padding:6px 12px; border-radius:5px; background:var(--z-soft); font-size:13px; font-weight:600; }
+  .pdf-message { display:grid; justify-items:center; align-content:center; gap:12px; height:100%; padding:24px; background:var(--z-paper); text-align:center; }
+  .zaid-app .pdf-message :is(h2, p) { max-width:46ch; margin:0; overflow-wrap:anywhere; }
+  .zaid-app .pdf-message h2 { font-size:18px; font-weight:600; }
+
+  .zaid-app .app-modal.pdf-scale { width:min(480px, calc(100vw - 24px)); }
+  .pdf-scale-body { display:grid; justify-items:start; gap:10px; padding:20px; }
+  .pdf-scale-body p { margin:0; color:var(--z-muted); font-size:14px; line-height:1.5; }
+  .pdf-scale-body p[role=alert] { color:#b91c1c; }
+  .dark .pdf-scale-body p[role=alert] { color:#fca5a5; }
+  .zaid-app .pdf-scale-body h3 { margin:12px 0 0; }
+  .pdf-scale-list { display:grid; grid-template-columns:repeat(auto-fill, minmax(128px, 1fr)); gap:8px; width:100%; }
+  .zaid-app .pdf-scale-list button { min-height:44px; font-variant-numeric:tabular-nums; }
+  .pdf-length { display:grid; grid-template-columns:1fr 1fr; gap:12px; width:100%; }
+  .pdf-length label > span { font-size:13px; font-weight:600; }
+  .pdf-scale-body .app-modal-actions { justify-self:end; padding:8px 0 0; }
+
+  @media (max-width:1240px) { .pdf-spare { display:none; } }
+
+  /* Phones: name and sheet number on top, tools within thumb reach, the list as a full page. */
+  .zaid-app.phone-mode.workspace-plan-room .workspace-main { padding:0; }
+  .zaid-app.phone-mode .plan-room { height:calc(100svh - var(--phone-bar)); min-height:0; padding-top:env(safe-area-inset-top); }
+  .phone-mode .pdf-bar { flex-wrap:nowrap; gap:4px; padding:4px 8px; }
+  .zaid-app.phone-mode .pdf-tool { min-width:44px; min-height:44px; }
+  .zaid-app.phone-mode .pdf-page input { width:42px; min-height:40px; font-size:16px; }
+  .pdf-phone-tools { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); padding:4px 8px; }
+  .zaid-app .pdf-phone-tools .pdf-tool { flex-direction:column; gap:2px; min-height:48px; padding:4px; font-size:12px; }
+  .phone-mode .pdf-side { position:absolute; inset:0; z-index:5; width:auto; background:var(--z-paper); }
+  .phone-mode .pdf-sheets { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); align-content:start; gap:4px; }
+  .zaid-app.phone-mode .pdf-hint button, .zaid-app.phone-mode .pdf-hint select, .zaid-app.phone-mode .pdf-mark-delete { min-height:44px; }
+  .phone-mode .pdf-hint { flex-wrap:wrap; justify-content:center; gap:6px 10px; top:8px; width:calc(100% - 16px); max-width:none; padding:8px; }
+  .phone-mode .pdf-hint > span { width:100%; text-align:center; }
+}
+@media (pointer:coarse) {
+  .zaid-app .pdf-tool { min-width:44px; min-height:44px; }
+}
+@media (prefers-reduced-motion:reduce) { .pdf-drawing { animation-duration:1ms; } }
