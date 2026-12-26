@@ -1,8 +1,16 @@
-type IconName = 'more' | 'warning' | 'copy' | 'check' | 'pen' | 'star' | 'close' | 'up' | 'down' | 'left' | 'right' | 'phone' | 'download' | 'calendar' | 'clock' | 'people' | 'settings' | 'gear' | 'dashboard' | 'folder' | 'register' | 'sort' | 'sun' | 'moon' | 'contrast' | 'home' | 'briefcase' | 'cart' | 'building' | 'receipt'
+type IconName = 'more' | 'warning' | 'copy' | 'check' | 'pen' | 'star' | 'close' | 'up' | 'down' | 'left' | 'right' | 'phone' | 'download' | 'calendar' | 'clock' | 'people' | 'settings' | 'gear' | 'dashboard' | 'folder' | 'register' | 'sort' | 'sun' | 'moon' | 'contrast' | 'home' | 'briefcase' | 'cart' | 'building' | 'receipt' | 'search' | 'rotate' | 'ruler' | 'scale' | 'sheets' | 'plus' | 'minus' | 'fit'
 
 export default function UiIcon({ name }: { name: IconName }) {
   const paths: Record<IconName, string> = {
     more: 'M4 6h16M4 12h16M4 18h16',
+    search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm5 12 5 5',
+    rotate: 'M20 12a8 8 0 1 1-2.5-5.8L20 8.5M20 3v5.5h-5.5',
+    ruler: 'M2 8h20v8H2V8Zm4 0v4m4-4v3m4-3v4m4-4v3',
+    scale: 'M4 7v10M20 7v10M4 12h16M7 9l-3 3 3 3M17 9l3 3-3 3',
+    sheets: 'M4 7h12v14H4V7Zm4-4h12v14',
+    plus: 'M12 5v14M5 12h14',
+    minus: 'M5 12h14',
+    fit: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
     home: 'm4 11 8-7 8 7v9h-5v-6H9v6H4v-9Z',
     briefcase: 'M4 8h16v12H4V8Zm5 0V4h6v4M4 13h16',
     cart: 'M3 5h3l2 10h10l2-7H7m2 11v.1m8-.1v.1',

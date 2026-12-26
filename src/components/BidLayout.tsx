@@ -20,7 +20,7 @@ export default function BidLayout() {
   const full = projectTabs({ base: `/bids/${id}`, pathname, isJob, isAdmin, isOffice })
   const { tabs, tab } = phone ? phoneProjectTabs({ base: `/bids/${id}`, pathname, isJob, isOffice }) : full
   const computerOnly = phone ? computerOnlyPage(pathname) : null
-  // the plan room wants every pixel
+  // the plan room wants every pixel, and has its own way back to Plans
   const planRoom = pathname.endsWith('/plans/room')
 
   // Customer documents set the whole title themselves, because it becomes the PDF's file name.
@@ -42,12 +42,12 @@ export default function BidLayout() {
   return (
     <div className="zaid-bid-layout workspace-project-layout print:block">
       {!planRoom && (loading ? <div className="project-header is-loading print:hidden" aria-hidden="true" /> : summary && <ProjectHeader summary={summary} phone={phone} />)}
-      {!(phone && planRoom) && <nav aria-label="Project pages" className="workspace-project-nav print:hidden">
+      {!planRoom && <nav aria-label="Project pages" className="workspace-project-nav print:hidden">
         <div ref={strip} className="workspace-project-primary">
           {!loading && tabs.map(t => <Link key={t.label} to={t.pages[0].to} aria-current={t === tab ? 'page' : undefined}>{t.label}</Link>)}
         </div>
       </nav>}
-      {!loading && tab && tab.pages.length > 1 && <nav className="project-subpages print:hidden" aria-label={`${tab.label} pages`}>
+      {!planRoom && !loading && tab && tab.pages.length > 1 && <nav className="project-subpages print:hidden" aria-label={`${tab.label} pages`}>
         {tab.pages.map(p => <Link key={p.to} to={p.to} aria-current={p === full.page ? 'page' : undefined}>{p.label}</Link>)}
       </nav>}
       <div className="min-w-0 flex-1">{computerOnly ? <ComputerOnly page={computerOnly} /> : <Outlet key={id} />}</div>

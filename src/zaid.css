@@ -161,8 +161,6 @@
   .zaid-app .zaid-estimate-totals > div > div:first-child { border-left: 0; }
   .zaid-app .zaid-settings > .flex:last-child { gap: 32px; }
   .zaid-app :is(.zaid-settings, .zaid-team, .zaid-overhead) .p-4 { padding: 22px; }
-  .zaid-app .zaid-planroom { height: calc(100svh - 194px); min-height: 420px; }
-  .zaid-app .zaid-planroom h1 { font-size: 23px; }
   .zaid-app.zaid-login { background:var(--z-canvas); }
   .zaid-login .login-content { max-width:400px; }
   .zaid-login .login-brand { display:flex; align-items:center; justify-content:center; margin-bottom:28px; }
@@ -273,8 +271,6 @@
     .zaid-app .zaid-customers > .grid { grid-template-columns: 1fr; }
     .zaid-app :is(.zaid-timeclock, .zaid-receipts, .zaid-actuals) > form { padding: 20px; }
     .zaid-app :is(.zaid-receipts, .zaid-field) > .border-2 { padding: 20px; }
-    .zaid-app .zaid-planroom { height: calc(100svh - 154px); }
-    .zaid-app .zaid-planroom h1 { font-size: 20px; }
     .zaid-app .fixed.inset-0 { padding: 12px; }
     .zaid-app .fixed.inset-0 form { padding: 20px; }
   }
