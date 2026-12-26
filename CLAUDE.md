@@ -33,6 +33,7 @@ them by key. When adding a pricing behavior, add a setting — don't inline a co
 - `src/pages/PlanRoom.tsx` — the plan viewer. `src/components/PlanViewer.tsx` draws and moves one sheet, `src/lib/planView.ts`
   is its tested maths, `src/lib/planMarks.ts` saves scales and measurements (in the sheet's own units, before turning or
   zooming), and `src/lib/pdf.ts` is the only place that sets up pdf.js.
+- `src/lib/buildTimes.ts` — compares hours worked with library build times for the Build times tab in Reports. Tested, shows no money.
 - `src/pages/*` — one file per screen; `src/pages/libraries/*` for the library screens.
 - `src/components/*` — shared UI (Layout, LibraryBits with staleness badges, ConfirmDialog, etc.).
 - `supabase/migrations/*` — ordered SQL (0001–0017). Each adds tables + RLS. Add new migrations,

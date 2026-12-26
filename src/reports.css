@@ -12,6 +12,7 @@
   .report-rate { display:inline-flex; align-items:center; justify-content:flex-end; gap:10px; }
   .report-rate > span { width:88px; height:8px; border-radius:4px; background:var(--z-soft); overflow:hidden; }
   .report-rate i { display:block; height:100%; border-radius:4px; background:var(--z-accent); }
+  .zaid-app .records td .build-note:is(small) { display:block; max-width:62ch; margin:4px 0 0; line-height:1.45; }
   @media (max-width:640px) {
     .report-figures { grid-template-columns:repeat(2, minmax(0, 1fr)); padding:16px; }
     .report-figures dd { font-size:21px; }
