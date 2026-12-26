@@ -1,6 +1,7 @@
 import Loading from '../components/Loading'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import BuildTimes from '../components/BuildTimes'
 import Profitability from '../components/Profitability'
 import UiIcon from '../components/UiIcon'
 import '../planning.css'
@@ -28,17 +29,18 @@ interface BidCustomerRow {
 export default function Reports() {
   const { isAdmin } = useAuth()
   const [search, setSearch] = useSearchParams()
-  const showProfit = search.get('view') === 'profitability'
+  const view = search.get('view')
   if (!isAdmin) {
     return (
       <p className="records-alert">Reports show what each job earned, so only admins can open them.</p>
     )
   }
   const tabs = <nav className="index-tabs analysis-tabs print:hidden" aria-label="Reports">
-    <button aria-pressed={!showProfit} onClick={() => setSearch({})}>Bid results</button>
-    <button aria-pressed={showProfit} onClick={() => setSearch({ view: 'profitability' })}>Profitability</button>
+    <button aria-pressed={view !== 'profitability' && view !== 'build-times'} onClick={() => setSearch({})}>Bid results</button>
+    <button aria-pressed={view === 'profitability'} onClick={() => setSearch({ view: 'profitability' })}>Profitability</button>
+    <button aria-pressed={view === 'build-times'} onClick={() => setSearch({ view: 'build-times' })}>Build times</button>
   </nav>
-  return <>{tabs}{showProfit ? <Profitability /> : <BidResults />}</>
+  return <>{tabs}{view === 'profitability' ? <Profitability /> : view === 'build-times' ? <BuildTimes /> : <BidResults />}</>
 }
 
 function BidResults() {
