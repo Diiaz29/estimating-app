@@ -139,7 +139,7 @@ function WorkspaceLayout() {
   const initials = [profile?.first_name?.[0], profile?.last_name?.[0]].filter(Boolean).join('').toUpperCase() || accountName[0]?.toUpperCase()
 
   return (
-    <div className={`zaid-app workspace-shell min-h-svh bg-slate-100 print:bg-white ${phone ? pageTitle ? 'phone-mode' : 'phone-mode phone-untitled' : ''} ${pageTitle ? 'workspace-title-in-header' : ''} ${dark ? 'dark' : ''} ${menuOpen ? 'workspace-menu-open' : ''} ${fullWidth ? 'workspace-plan-room' : ''}`}>
+    <div className={`zaid-app workspace-shell min-h-svh bg-slate-100 print:bg-white ${phone ? pageTitle ? 'phone-mode' : 'phone-mode phone-untitled' : ''} ${pageTitle ? 'workspace-title-in-header' : ''} ${dark ? 'dark' : ''} ${menuOpen ? 'workspace-menu-open' : ''} ${fullWidth ? 'workspace-plan-room' : ''} ${pathname.endsWith('/plans/room') ? 'workspace-edge-to-edge' : ''}`}>
       {menuOpen && <button className="workspace-backdrop print:hidden" tabIndex={-1} aria-label="Close workspace navigation" onClick={() => setMenuOpen(false)} />}
       <aside id="workspace-navigation" ref={drawer} role={menuOpen ? 'dialog' : undefined} aria-modal={menuOpen || undefined} onKeyDown={handleDrawerKey} className="workspace-sidebar print:hidden" aria-label="Workspace navigation">
         <button className="workspace-drawer-close" aria-label="Close workspace navigation" onClick={() => setMenuOpen(false)}>Close</button>
