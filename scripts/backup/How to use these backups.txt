@@ -1,0 +1,26 @@
+SPOTON BID BACKUPS
+
+This folder is a second copy of SpotOn Bid, kept outside Supabase. It holds customer details,
+prices, costs and profit, so treat it like your books: don't email it or put it in a shared folder.
+
+LAST BACKUP.txt   Says whether the latest backup worked. Look at it now and then.
+data              One folder per backup, with every table as text (JSON). The newest 26 are kept, about 6 months.
+files             Your plans, receipts and photos. Nothing is ever removed here, even if deleted in the app.
+files-replaced    Earlier versions of files that were replaced in the app.
+key.dat           The key that lets this computer read the data. Only your Windows account can use it.
+
+TO GET ONE FILE BACK
+Open "files" and find it. Names match the file_path shown in the matching data (receipts, plans).
+
+TO GET DELETED BIDS OR DATA BACK
+Within 7 days, use Supabase's own daily backup, restored to a NEW project, never over the live one.
+After that, or if the Supabase account is gone, the "data" folder has it. Ask Claude to put it back
+from there. A developer can load each file with Postgres's json_populate_recordset, after creating
+the tables from the supabase/migrations folder in the app's code.
+
+NOT INCLUDED
+Passwords. If everything had to be rebuilt from this folder, each person would reset theirs.
+
+TO STOP IT
+Delete the "backups" secret key in Supabase (Settings > API Keys), and the task named
+"SpotOn Bid weekly backup" in Windows Task Scheduler.
