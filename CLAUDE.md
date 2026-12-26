@@ -30,6 +30,9 @@ them by key. When adding a pricing behavior, add a setting — don't inline a co
 - `src/lib/schedule.ts` — business-day date math for the production schedule.
 - `src/lib/format.ts` — money/cost/phone formatting, setting display transforms, `nextJobNumber`.
 - `src/lib/branding.ts` — company logo URL (from the `branding` storage bucket).
+- `src/pages/PlanRoom.tsx` — the plan viewer. `src/components/PlanViewer.tsx` draws and moves one sheet, `src/lib/planView.ts`
+  is its tested maths, `src/lib/planMarks.ts` saves scales and measurements (in the sheet's own units, before turning or
+  zooming), and `src/lib/pdf.ts` is the only place that sets up pdf.js.
 - `src/pages/*` — one file per screen; `src/pages/libraries/*` for the library screens.
 - `src/components/*` — shared UI (Layout, LibraryBits with staleness badges, ConfirmDialog, etc.).
 - `supabase/migrations/*` — ordered SQL (0001–0017). Each adds tables + RLS. Add new migrations,

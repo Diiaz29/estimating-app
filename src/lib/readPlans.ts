@@ -1,4 +1,4 @@
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import { loadPdfjs } from './pdf'
 import { supabase } from './supabase'
 import { choosePlanSheets, type PlanPage } from './planSheets'
 import type { PlanDetails } from '../../supabase/functions/_shared/plan-details'
@@ -26,8 +26,7 @@ function whiteCanvas(width: number, height: number) {
 export async function readPlans(files: File[], progress: (text: string) => void, signal: AbortSignal): Promise<{ details: PlanDetails; skipped: number }> {
   const readable = files.filter(isReadable)
   if (!readable.length) throw new Error('Only PDFs and pictures can be read. Unzip the plans first.')
-  const pdfjs = await import('pdfjs-dist')
-  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
+  const { pdfjs, support } = await loadPdfjs()
 
   const pages: PlanPage[] = []
   const draw = new Map<string, () => Promise<string>>()
@@ -51,7 +50,7 @@ export async function readPlans(files: File[], progress: (text: string) => void,
         continue
       }
       progress(`Opening ${file.name}`)
-      const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) })
+      const task = pdfjs.getDocument({ ...support, data: new Uint8Array(await file.arrayBuffer()) })
       open.push(task)
       const doc = await task.promise.catch(() => { throw new Error(`${file.name} could not be opened. It may be damaged or need a password.`) })
       const count = Math.min(doc.numPages, MAX_PAGES - pages.length)

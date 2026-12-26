@@ -1,799 +1,316 @@
-import Loading from '../components/Loading'
-import UiIcon from '../components/UiIcon'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import * as pdfjsLib from 'pdfjs-dist'
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
-import type { PDFDocumentProxy } from 'pdfjs-dist'
-import { supabase } from '../lib/supabase'
-import type { Bid } from '../lib/types'
-import PlanDownloadButton from '../components/PlanDownloadButton'
 import ActionError from '../components/ActionError'
+import ConfirmDialog from '../components/ConfirmDialog'
+import Loading from '../components/Loading'
+import Modal from '../components/Modal'
+import PlanDownloadButton from '../components/PlanDownloadButton'
+import PlanSheetList from '../components/PlanSheetList'
+import PlanViewer, { type PlanMark, type PlanViewerHandle } from '../components/PlanViewer'
+import UiIcon from '../components/UiIcon'
 import { useAuth } from '../lib/auth'
+import { usePhone } from '../lib/phone'
+import { SheetThumbs, usePlanFile, usePlanIndex } from '../lib/planFile'
+import { scaleFromLine, usePlanMarks } from '../lib/planMarks'
+import { distance, feetPerUnit, fmtFeetInches, SHEET_SCALES, type Line, type Pt, type Turn } from '../lib/planView'
+import { supabase } from '../lib/supabase'
+import '../plan-room.css'
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl
-
-interface Plan {
-  id: string
-  bid_id: string
-  file_path: string
-  created_at: string
-}
-
-const isImage = (path: string) => /\.(png|jpe?g|gif|webp)$/i.test(path)
+interface Plan { id: string; file_path: string }
+type Tool = 'move' | 'scale' | 'measure'
+const PRECISION = [[1, '1"'], [2, '1/2"'], [4, '1/4"'], [8, '1/8"'], [16, '1/16"']] as const
 const fileName = (p: Plan) => p.file_path.split('/').pop()?.replace(/^\d+_/, '') ?? p.file_path
 
-type Tool = 'pan' | 'calibrate' | 'measure'
-interface Pt {
-  x: number
-  y: number
-}
-const dist = (a: Pt, b: Pt) => Math.hypot(b.x - a.x, b.y - a.y)
-
-interface SheetScale {
-  ftPerPt: number
-  line: { a: Pt; b: Pt } | null
-  label: string | null
-}
-
-const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b))
-
-/** Feet as e.g. 12'-4 3/8", rounded to the nearest 1/denom inch. */
-function fmtFeetInches(v: number, denom = 16): string {
-  const totalSixteenths = Math.round(v * 12 * denom)
-  let ft = Math.floor(totalSixteenths / (12 * denom))
-  const rem = totalSixteenths - ft * 12 * denom
-  let whole = Math.floor(rem / denom)
-  const num = rem - whole * denom
-  if (whole === 12) {
-    ft += 1
-    whole = 0
-  }
-  let frac = ''
-  if (num > 0) {
-    const g = gcd(num, denom)
-    frac = ` ${num / g}/${denom / g}`
-  }
-  return `${ft}'-${whole}${frac}"`
-}
-
+/** Plan viewer: every sheet of a bid's plans, with search, measuring and saved scales. */
 export default function PlanRoom() {
   const { id } = useParams<{ id: string }>()
   const [params, setParams] = useSearchParams()
   const { canSchedule } = useAuth()
-  const [bid, setBid] = useState<Bid | null>(null)
+  const phone = usePhone()
+  const [bidName, setBidName] = useState<string | null>(null)
   const [plans, setPlans] = useState<Plan[] | null>(null)
-  const [url, setUrl] = useState<string | null>(null)
-  const [doc, setDoc] = useState<PDFDocumentProxy | null>(null)
-  const [pageNum, setPageNum] = useState(1)
-  const [zoom, setZoom] = useState(1)
-  const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
-  // ------- measuring / calibration -------
-  const [tool, setTool] = useState<Tool>('pan')
-  const [renderInfo, setRenderInfo] = useState<{ cssW: number; cssH: number; cssScale: number } | null>(null)
-  const [pending, setPending] = useState<Pt | null>(null)          // first click, PDF coords
-  const [cursor, setCursor] = useState<Pt | null>(null)            // live mouse, PDF coords
-  const [measurements, setMeasurements] = useState<{ id: string; page: number; a: Pt; b: Pt }[]>([]) // whole plan, saved in DB
-  const [scales, setScales] = useState<Map<number, SheetScale>>(new Map()) // page → calibration
-  const [calDraft, setCalDraft] = useState<{ a: Pt; b: Pt } | null>(null)
-  const [calFeet, setCalFeet] = useState('')
-  const [calInches, setCalInches] = useState('')
-  const [denom, setDenom] = useState(16) // measurement precision: nearest 1/denom inch
-  const [selectedMark, setSelectedMark] = useState<string | null>(null) // clicked line ('cal' or measurement id) → shows its delete button
-
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-  const imgRef = useRef<HTMLImageElement>(null)
-  const holderRef = useRef<HTMLDivElement>(null)
-  const zoomRef = useRef(1)
-  // where the cursor was when a ctrl-zoom happened, so the point under the
-  // mouse stays under the mouse after the page re-renders at the new size
-  const anchorRef = useRef<{ mouseX: number; mouseY: number; oldZoom: number; scrollLeft: number; scrollTop: number } | null>(null)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    zoomRef.current = zoom
-  }, [zoom])
-
-  const applyAnchor = useCallback(() => {
-    const holder = holderRef.current
-    const a = anchorRef.current
-    if (!holder || !a) return
-    anchorRef.current = null
-    const ratio = zoomRef.current / a.oldZoom
-    holder.scrollLeft = (a.scrollLeft + a.mouseX) * ratio - a.mouseX
-    holder.scrollTop = (a.scrollTop + a.mouseY) * ratio - a.mouseY
-  }, [])
-
-  const selectedId = params.get('file')
-  const selected = plans?.find((p) => p.id === selectedId) ?? plans?.[0] ?? null
-
-  useEffect(() => {
-    ;(async () => {
-      const [bidRes, planRes] = await Promise.all([
-        supabase!.from('bids').select('*').eq('id', id!).single(),
-        supabase!.from('plans').select('id, bid_id, file_path, created_at').eq('bid_id', id!).eq('kind', 'plan').order('created_at'),
-      ])
-      if (bidRes.error) return setError(bidRes.error.message)
-      setBid(bidRes.data as Bid)
-      setPlans((planRes.data ?? []) as Plan[])
-    })()
+    let stale = false
+    void Promise.all([
+      supabase!.from('bids').select('name').eq('id', id!).single(),
+      supabase!.from('plans').select('id, file_path').eq('bid_id', id!).eq('kind', 'plan').order('created_at'),
+    ]).then(([bid, files]) => {
+      if (stale) return
+      const failed = bid.error ?? files.error
+      if (failed) return setError(failed.message)
+      setBidName(bid.data!.name)
+      setPlans((files.data ?? []) as Plan[])
+    })
+    return () => { stale = true }
   }, [id])
 
-  // signed URL + document load when the selected file changes
+  const plan = plans?.find(p => p.id === params.get('file')) ?? plans?.[0] ?? null
+  const file = usePlanFile(plan, attempt)
+  const source = file.status === 'ready' ? file.source : null
+  const pages = source?.pages ?? 1
+  // The sheet is also in the address, so a link or a refresh opens the same one. It is kept here
+  // because the address catches up a moment late, and quick key presses would be lost.
+  const [turnedTo, setTurnedTo] = useState<{ plan: string; page: number } | null>(null)
+  const inRange = (number: number) => Math.min(pages, Math.max(1, Math.floor(number) || 1))
+  const page = inRange(turnedTo && turnedTo.plan === plan?.id ? turnedTo.page : Number(params.get('sheet')))
+  const goTo = (number: number) => { if (plan) setTurnedTo({ plan: plan.id, page: inRange(number) }) }
+  const step = (by: number) => {
+    if (plan) setTurnedTo(now => ({ plan: plan.id, page: inRange((now?.plan === plan.id ? now.page : page) + by) }))
+  }
   useEffect(() => {
-    if (!selected) return
-    let cancelled = false
-    setLoading(true)
-    setDoc(null)
-    setUrl(null)
-    setPageNum(1)
-    setZoom(1)
-    ;(async () => {
-      const { data, error } = await supabase!.storage.from('plans').createSignedUrl(selected.file_path, 3600)
-      if (error || !data) {
-        if (!cancelled) {
-          setError(error?.message ?? 'Could not open file')
-          setLoading(false)
-        }
-        return
-      }
-      if (cancelled) return
-      setUrl(data.signedUrl)
-      if (isImage(selected.file_path)) {
-        setLoading(false)
-        return
-      }
-      try {
-        const loaded = await pdfjsLib.getDocument({ url: data.signedUrl }).promise
-        if (!cancelled) setDoc(loaded)
-      } catch (e) {
-        if (!cancelled) setError(String(e))
-      } finally {
-        if (!cancelled) setLoading(false)
-      }
-    })()
-    return () => {
-      cancelled = true
-    }
-  }, [selected?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+    // Replaced, not added, so Back still leaves the room.
+    if (turnedTo && turnedTo.plan === plan?.id) setParams({ file: turnedTo.plan, sheet: String(turnedTo.page) }, { replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [turnedTo, plan?.id])
 
-  // render current page to canvas
-  const renderPage = useCallback(async () => {
-    if (!doc || !canvasRef.current || !holderRef.current) return
-    const page = await doc.getPage(pageNum)
-    const base = page.getViewport({ scale: 1 })
-    const fit = (holderRef.current.clientWidth - 16) / base.width
-    const dpr = window.devicePixelRatio || 1
-    const cssScale = fit * zoom
-    const viewport = page.getViewport({ scale: cssScale * dpr })
-    const canvas = canvasRef.current
-    canvas.width = viewport.width
-    canvas.height = viewport.height
-    canvas.style.width = `${viewport.width / dpr}px`
-    canvas.style.height = `${viewport.height / dpr}px`
-    await page.render({ canvas, canvasContext: canvas.getContext('2d')!, viewport }).promise
-    setRenderInfo({ cssW: viewport.width / dpr, cssH: viewport.height / dpr, cssScale })
-    applyAnchor()
-  }, [doc, pageNum, zoom, applyAnchor])
-
+  const [listOpen, setListOpen] = useState(!phone)
+  const [query, setQuery] = useState('')
+  const index = usePlanIndex(source, listOpen)
+  const showing = useRef(page)
+  useEffect(() => { showing.current = page })
+  const [thumbs, setThumbs] = useState<SheetThumbs | null>(null)
+  const doc = source?.kind === 'pdf' ? source.doc : null
   useEffect(() => {
-    void renderPage()
-  }, [renderPage])
+    if (!doc) return
+    const made = new SheetThumbs(doc, () => showing.current)
+    setThumbs(made)
+    return () => { made.close(); setThumbs(null) }
+  }, [doc])
 
-  // arrow keys flip pages; Escape backs out of measuring
+  const viewer = useRef<PlanViewerHandle>(null)
+  const [zoom, setZoom] = useState({ percent: 100, fit: true })
+  const [turns, setTurns] = useState<Record<string, Turn>>({})
+  const sheetKey = `${plan?.id}:${page}`
+  const turn = turns[sheetKey] ?? 0
+
+  // ----- scale and measuring -----
+  const [tool, setTool] = useState<Tool>('move')
+  const [start, setStart] = useState<Pt | null>(null)
+  const [selected, setSelected] = useState<string | null>(null)
+  const [scaling, setScaling] = useState(false)
+  const [drawn, setDrawn] = useState<Line | null>(null)
+  const [clearing, setClearing] = useState(false)
+  const [denom, setDenom] = useState(16)
+  const saved = usePlanMarks(plan?.id ?? null, canSchedule, setProblem)
+  const scale = saved.scales.get(page) ?? null
+  const measured = saved.measurements.filter(m => m.page === page)
+
+  // A half-drawn line belongs to the sheet it was started on.
+  useEffect(() => { setStart(null); setDrawn(null); setSelected(null); setScaling(false) }, [sheetKey])
+  useEffect(() => { setTool('move'); setQuery(''); setProblem(null) }, [plan?.id])
+
+  const lengthOf = (l: Line) => tool === 'scale' ? '' : scale ? fmtFeetInches(distance(l.a, l.b) * scale.ftPerPt, denom) : 'No scale yet'
+  const marks: PlanMark[] = [
+    ...scale?.line ? [{ id: 'scale', kind: 'scale' as const, label: `Scale ${scale.label ?? ''}`, ...scale.line }] : [],
+    ...measured.map(m => ({ id: m.id, kind: 'measure' as const, a: m.a, b: m.b, label: scale ? fmtFeetInches(distance(m.a, m.b) * scale.ftPerPt, denom) : 'No scale yet' })),
+    ...drawn ? [{ id: 'draft', kind: 'draft' as const, label: '', ...drawn }] : [],
+  ]
+
+  function stop() {
+    setTool('move')
+    setStart(null)
+    setDrawn(null)
+    setSelected(null)
+  }
+  function toggleMeasure() {
+    if (tool === 'measure') return stop()
+    stop()
+    // A length means nothing until the sheet has a scale, so ask for that first.
+    if (scale) setTool('measure')
+    else setScaling(true)
+  }
+  function point(at: Pt) {
+    if (!start) return setStart(at)
+    setStart(null)
+    if (distance(start, at) < 0.5) return
+    if (tool === 'scale') setDrawn({ a: start, b: at })
+    else void saved.measure(page, { a: start, b: at })
+  }
+  function remove(mark: string) {
+    setSelected(null)
+    if (mark === 'scale') void saved.removeScale(page)
+    else void saved.removeMeasurements(measured.filter(m => m.id === mark))
+  }
+  function closeList(number?: number) {
+    if (phone) setListOpen(false)
+    if (number) goTo(number)
+  }
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setCalDraft(null)
-        setPending(null)
-        setSelectedMark(null)
-        setTool('pan')
-        return
+      if (e.ctrlKey || e.metaKey || e.altKey || (e.target as Element).closest?.('input, select, textarea, dialog')) return
+      const keys: Record<string, () => void> = {
+        Escape: stop,
+        ArrowRight: () => step(1), PageDown: () => step(1),
+        ArrowLeft: () => step(-1), PageUp: () => step(-1),
+        '+': () => viewer.current?.zoomBy(1.4), '=': () => viewer.current?.zoomBy(1.4), '-': () => viewer.current?.zoomBy(1 / 1.4),
+        0: () => viewer.current?.fit(),
       }
-      if (!doc) return
-      if (e.key === 'ArrowRight') setPageNum((p) => Math.min(doc.numPages, p + 1))
-      if (e.key === 'ArrowLeft') setPageNum((p) => Math.max(1, p - 1))
+      if (e.shiftKey && e.key.startsWith('Arrow') || !keys[e.key]) return
+      e.preventDefault()
+      keys[e.key]()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [doc])
+  })
 
-  // load remembered calibrations + saved measurements for this plan; reset tools when switching
+  // Ctrl and the wheel over the toolbar would zoom the whole app by accident.
+  const room = useRef<HTMLDivElement>(null)
+  const ready = !!plans
   useEffect(() => {
-    setMeasurements([])
-    setPending(null)
-    setCalDraft(null)
-    setTool('pan')
-    setRenderInfo(null)
-    if (!selected) {
-      setScales(new Map())
-      return
-    }
-    supabase!
-      .from('plan_scales')
-      .select('page, feet_per_unit, ax, ay, bx, by, label')
-      .eq('plan_id', selected.id)
-      .then(({ data }) => {
-        const rows = (data ?? []) as { page: number; feet_per_unit: number; ax: number | null; ay: number | null; bx: number | null; by: number | null; label: string | null }[]
-        setScales(
-          new Map(
-            rows.map((s) => [
-              s.page,
-              {
-                ftPerPt: Number(s.feet_per_unit),
-                line: s.ax != null ? { a: { x: Number(s.ax), y: Number(s.ay) }, b: { x: Number(s.bx), y: Number(s.by) } } : null,
-                label: s.label,
-              },
-            ]),
-          ),
-        )
-      })
-    supabase!
-      .from('plan_measurements')
-      .select('id, page, ax, ay, bx, by')
-      .eq('plan_id', selected.id)
-      .order('created_at')
-      .then(({ data }) => {
-        const rows = (data ?? []) as { id: string; page: number; ax: number; ay: number; bx: number; by: number }[]
-        setMeasurements(
-          rows.map((m) => ({
-            id: m.id,
-            page: m.page,
-            a: { x: Number(m.ax), y: Number(m.ay) },
-            b: { x: Number(m.bx), y: Number(m.by) },
-          })),
-        )
-      })
-  }, [selected?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+    const element = room.current
+    const onWheel = (e: WheelEvent) => { if (e.ctrlKey) e.preventDefault() }
+    element?.addEventListener('wheel', onWheel, { passive: false })
+    return () => element?.removeEventListener('wheel', onWheel)
+  }, [ready])
 
-  // half-drawn lines don't carry across sheets
-  useEffect(() => {
-    setPending(null)
-    setCalDraft(null)
-    setSelectedMark(null)
-  }, [pageNum])
+  const sheetName = index.names.get(page)
+  const label = useMemo(() => `Sheet ${page} of ${pages}${sheetName ? `, ${sheetName}` : ''}. Drag to move, scroll to zoom.`, [page, pages, sheetName])
 
-  const sheetScale = scales.get(pageNum) ?? null
-  const ftPerPt = sheetScale?.ftPerPt ?? null
-  const pageMeasurements = measurements.filter((m) => m.page === pageNum)
+  if (error) return <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">The plan room could not be opened. Refresh to try again. ({error})</p>
+  if (!plans) return <Loading label="Opening the plan room" />
 
-  function overlayPoint(e: React.MouseEvent<SVGSVGElement>): Pt | null {
-    if (!renderInfo) return null
-    const rect = e.currentTarget.getBoundingClientRect()
-    return {
-      x: (e.clientX - rect.left) / renderInfo.cssScale,
-      y: (e.clientY - rect.top) / renderInfo.cssScale,
-    }
-  }
-
-  function overlayClick(e: React.MouseEvent<SVGSVGElement>) {
-    setSelectedMark(null) // clicking empty plan puts the delete button away
-    if (tool === 'pan') return
-    const pt = overlayPoint(e)
-    if (!pt) return
-    if (!pending) {
-      setPending(pt)
-      return
-    }
-    const pair = { a: pending, b: pt }
-    setPending(null)
-    if (tool === 'calibrate') {
-      setCalFeet('')
-      setCalInches('')
-      setCalDraft(pair)
-    } else {
-      void addMeasurement(pair)
-    }
-  }
-
-  async function addMeasurement(pair: { a: Pt; b: Pt }) {
-    if (!selected) return
-    // show it immediately; swap in the DB id once the insert lands
-    const tempId = `tmp-${Date.now()}-${Math.random()}`
-    const page = pageNum
-    setMeasurements((prev) => [...prev, { id: tempId, page, ...pair }])
-    if (!canSchedule) return // view-only roles can measure, but only admins, estimators and PMs save
-    const { data, error } = await supabase!
-      .from('plan_measurements')
-      .insert({ plan_id: selected.id, page, ax: pair.a.x, ay: pair.a.y, bx: pair.b.x, by: pair.b.y })
-      .select('id')
-      .single()
-    if (data) setMeasurements((prev) => prev.map((m) => (m.id === tempId ? { ...m, id: data.id } : m)))
-    if (error) {
-      setMeasurements((prev) => prev.filter((m) => m.id !== tempId))
-      setProblem(`That measurement was not saved. (${error.message})`)
-    }
-  }
-
-  async function deleteMeasurement(mid: string) {
-    const before = measurements
-    setMeasurements((prev) => prev.filter((m) => m.id !== mid))
-    if (mid.startsWith('tmp-') || !canSchedule) return
-    const { error } = await supabase!.from('plan_measurements').delete().eq('id', mid)
-    if (error) {
-      setMeasurements(before)
-      setProblem(`That measurement was not deleted. (${error.message})`)
-    }
-  }
-
-  async function clearMeasurements() {
-    if (!selected) return
-    const page = pageNum
-    const before = measurements
-    setMeasurements((prev) => prev.filter((m) => m.page !== page))
-    if (!canSchedule) return
-    const { error } = await supabase!.from('plan_measurements').delete().eq('plan_id', selected.id).eq('page', page)
-    if (error) {
-      setMeasurements(before)
-      setProblem(`This sheet's measurements were not deleted. (${error.message})`)
-    }
-  }
-
-  async function removeCalibration() {
-    if (!selected) return
-    const before = scales
-    setScales((prev) => {
-      const m = new Map(prev)
-      m.delete(pageNum)
-      return m
-    })
-    if (!canSchedule) return
-    const { error } = await supabase!.from('plan_scales').delete().eq('plan_id', selected.id).eq('page', pageNum)
-    if (error) {
-      setScales(before)
-      setProblem(`This sheet's scale was not removed. (${error.message})`)
-    }
-  }
-
-  async function saveCalibration() {
-    if (!calDraft || !selected) return
-    const totalFeet = Number(calFeet || 0) + Number(calInches || 0) / 12
-    const d = dist(calDraft.a, calDraft.b)
-    if (totalFeet <= 0 || d <= 0) return
-    const feetPerUnit = totalFeet / d
-    const label = fmtFeetInches(totalFeet, 16)
-    setScales((prev) => new Map(prev).set(pageNum, { ftPerPt: feetPerUnit, line: calDraft, label }))
-    setCalDraft(null)
-    setTool('measure')
-    if (!canSchedule) return
-    const { error } = await supabase!.from('plan_scales').upsert({
-      plan_id: selected.id,
-      page: pageNum,
-      feet_per_unit: feetPerUnit,
-      ax: calDraft.a.x,
-      ay: calDraft.a.y,
-      bx: calDraft.b.x,
-      by: calDraft.b.y,
-      label,
-      calibrated_by: null,
-    })
-    if (error) setProblem(`This sheet's scale works for now but was not saved. Calibrate it again to keep it. (${error.message})`)
-  }
-
-  // Ctrl + scroll wheel zooms the plans, centered on the cursor. Captured at the
-  // window level with preventDefault so Chrome's own page-zoom never fires here.
-  useEffect(() => {
-    const onWheel = (e: WheelEvent) => {
-      if (!e.ctrlKey) return
-      e.preventDefault()
-      const holder = holderRef.current
-      if (holder) {
-        const rect = holder.getBoundingClientRect()
-        anchorRef.current = {
-          mouseX: e.clientX - rect.left,
-          mouseY: e.clientY - rect.top,
-          oldZoom: zoomRef.current,
-          scrollLeft: holder.scrollLeft,
-          scrollTop: holder.scrollTop,
-        }
-      }
-      setZoom((z) => Math.min(5, Math.max(0.25, Math.round(z * (e.deltaY < 0 ? 1.1 : 0.9) * 100) / 100)))
-    }
-    window.addEventListener('wheel', onWheel, { passive: false })
-    return () => window.removeEventListener('wheel', onWheel)
-  }, [])
-
-  // images: measure the drawn size so the overlay lines up (coords stored in natural pixels)
-  const updateImageInfo = useCallback(() => {
-    const img = imgRef.current
-    if (!img || !img.naturalWidth || img.clientWidth === 0) return
-    setRenderInfo({ cssW: img.clientWidth, cssH: img.clientHeight, cssScale: img.clientWidth / img.naturalWidth })
-  }, [])
-
-  // images resize instantly — anchor right after the browser lays them out
-  useEffect(() => {
-    if (selected && isImage(selected.file_path)) {
-      requestAnimationFrame(() => {
-        applyAnchor()
-        updateImageInfo()
-      })
-    }
-  }, [zoom, selected, applyAnchor, updateImageInfo])
-
-  if (error)
-    return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
-  if (!bid || !plans) return <Loading />
+  const pager = pages > 1 && <div className="pdf-group" role="group" aria-label="Sheets">
+    <button type="button" className="pdf-tool" aria-label="Previous sheet" disabled={page <= 1} onClick={() => step(-1)}><UiIcon name="left" /></button>
+    <PageBox page={page} pages={pages} onGo={goTo} />
+    <button type="button" className="pdf-tool" aria-label="Next sheet" disabled={page >= pages} onClick={() => step(1)}><UiIcon name="right" /></button>
+  </div>
+  const rotate = <button type="button" className="pdf-tool" aria-label="Turn the sheet" title="Turn the sheet" onClick={() => setTurns({ ...turns, [sheetKey]: (turn + 1) % 4 as Turn })}>
+    <UiIcon name="rotate" />{phone && <span>Turn</span>}
+  </button>
+  const measuring = <>
+    <button type="button" className="pdf-tool" aria-pressed={tool === 'scale'} onClick={() => { stop(); setScaling(true) }}>
+      <UiIcon name="scale" /><span>{scale ? 'Scale set' : 'Set scale'}</span>
+    </button>
+    <button type="button" className="pdf-tool" aria-pressed={tool === 'measure'} onClick={toggleMeasure}><UiIcon name="ruler" /><span>Measure</span></button>
+  </>
+  const listButton = <button type="button" className="pdf-tool" aria-expanded={listOpen} onClick={() => setListOpen(!listOpen)}><UiIcon name="sheets" /><span>Sheets</span></button>
 
   return (
-    <div className="zaid-page zaid-planroom flex h-[calc(100svh-8rem)] flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <Link to={`/bids/${bid.id}/plans`} className="text-sm text-slate-500 hover:text-slate-900">
-          <UiIcon name="left" /> Plans
-        </Link>
-        <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">
-          {bid.name} — plan room
-        </h1>
-        {selected && <PlanDownloadButton key={selected.id} filePath={selected.file_path} />}
-        {(doc || (selected && isImage(selected.file_path) && url)) && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            {doc && (
-              <>
-                <PagerButton label="◀" onClick={() => setPageNum((p) => Math.max(1, p - 1))} disabled={pageNum <= 1} />
-                <span className="w-24 text-center font-mono text-sm tabular-nums">
-                  {pageNum} / {doc.numPages}
-                </span>
-                <PagerButton label="▶" onClick={() => setPageNum((p) => Math.min(doc.numPages, p + 1))} disabled={pageNum >= doc.numPages} />
-                <span className="mx-1 text-slate-300">|</span>
-              </>
-            )}
-            <PagerButton label="−" onClick={() => setZoom((z) => Math.max(0.5, Math.round((z - 0.25) * 4) / 4))} disabled={zoom <= 0.5} />
-            <span className="w-12 text-center font-mono text-xs tabular-nums">{Math.round(zoom * 100)}%</span>
-            <PagerButton label="+" onClick={() => setZoom((z) => Math.min(4, Math.round((z + 0.25) * 4) / 4))} disabled={zoom >= 4} />
-            <span className="mx-1 text-slate-300">|</span>
-            <button
-              onClick={() => {
-                setTool(tool === 'calibrate' ? 'pan' : 'calibrate')
-                setPending(null)
-              }}
-              className={`rounded-md border px-2.5 py-1 text-sm font-medium ${
-                tool === 'calibrate' ? 'border-amber-500 bg-amber-100 text-amber-800' : 'border-slate-300 text-slate-600 hover:bg-slate-100'
-              }`}
-              title="Click two ends of a known dimension, then type its real length"
-            >
-              ✛ Calibrate
-            </button>
-            <button
-              onClick={() => {
-                setTool(tool === 'measure' ? 'pan' : 'measure')
-                setPending(null)
-              }}
-              className={`rounded-md border px-2.5 py-1 text-sm font-medium ${
-                tool === 'measure' ? 'border-blue-500 bg-blue-100 text-blue-800' : 'border-slate-300 text-slate-600 hover:bg-slate-100'
-              }`}
-              title="Click two points to measure the real distance"
-            >
-              ↔︎ Measure
-            </button>
-            <select
-              value={denom}
-              onChange={(e) => setDenom(Number(e.target.value))}
-              title="Round measurements to the nearest…"
-              className="rounded-md border border-slate-300 px-1.5 py-1 font-mono text-xs text-slate-600"
-            >
-              <option value={1}>1"</option>
-              <option value={2}>1/2"</option>
-              <option value={4}>1/4"</option>
-              <option value={8}>1/8"</option>
-              <option value={16}>1/16"</option>
-            </select>
-            {pageMeasurements.length > 0 && (
-              <button
-                onClick={() => void clearMeasurements()}
-                title="Delete every measurement on this sheet"
-                className="rounded-md border border-slate-300 px-2.5 py-1 text-sm font-medium text-slate-600 hover:bg-slate-100"
-              >
-                Clear
-              </button>
-            )}
-            <span className={`font-mono text-[10px] uppercase tracking-wider ${ftPerPt ? 'text-emerald-700' : 'text-amber-700'}`}>
-              {ftPerPt ? '✓ sheet calibrated' : tool === 'measure' ? '⚠︎ calibrate this sheet first' : 'not calibrated'}
-            </span>
-          </div>
-        )}
-      </div>
-
-      {problem && <ActionError title="The plan room could not save." detail={problem} onDismiss={() => setProblem(null)} />}
-
-      <div className="flex min-h-0 flex-1 flex-col gap-3 sm:flex-row">
-        {/* file list — full-width strip on phones, sidebar on desktop */}
-        <aside className="max-h-28 shrink-0 overflow-y-auto rounded-lg border-2 border-slate-800 bg-white sm:max-h-none sm:w-48">
-          <div className="border-b-2 border-slate-800 px-3 py-2 font-mono text-[10px] uppercase tracking-widest text-slate-500">
-            {plans.length} file{plans.length === 1 ? '' : 's'}
-          </div>
-          {plans.length === 0 ? (
-            <p className="p-3 text-xs text-slate-400">No plans uploaded — add them on the bid page.</p>
-          ) : (
-            plans.map((p) => (
-              <button
-                key={p.id}
-                onClick={() => setParams({ file: p.id })}
-                className={`block w-full border-b border-slate-100 px-3 py-2 text-left text-xs ${
-                  selected?.id === p.id ? 'bg-slate-900 font-semibold text-white' : 'text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                <span className="break-all">{fileName(p)}</span>
-              </button>
-            ))
-          )}
-        </aside>
-
-        {/* viewer */}
-        <div ref={holderRef} className="min-w-0 flex-1 overflow-auto rounded-lg border-2 border-slate-800 bg-slate-200 p-2">
-          {loading ? (
-            <p className="p-6 text-center text-sm text-slate-500">Opening…</p>
-          ) : selected && isImage(selected.file_path) && url ? (
-            <div className="relative mx-auto" style={{ width: `${zoom * 100}%` }}>
-              <img ref={imgRef} src={url} alt="" onLoad={updateImageInfo} className="w-full" />
-              {renderInfo && (
-                <svg
-                  width={renderInfo.cssW}
-                  height={renderInfo.cssH}
-                  onClick={overlayClick}
-                  onMouseMove={(e) => {
-                    if (tool !== 'pan' && pending) setCursor(overlayPoint(e))
-                  }}
-                  className={`absolute inset-0 ${tool === 'pan' ? 'pointer-events-none' : 'cursor-crosshair'}`}
-                >
-                  <MeasureLines
-                    measurements={pageMeasurements}
-                    pending={pending}
-                    cursor={cursor}
-                    calDraft={calDraft}
-                    calLine={sheetScale?.line ?? null}
-                    calLabel={sheetScale?.label ?? null}
-                    cssScale={renderInfo.cssScale}
-                    ftPerPt={ftPerPt}
-                    denom={denom}
-                    tool={tool}
-                    selected={selectedMark}
-                    onSelect={(mid) => setSelectedMark((cur) => (cur === mid ? null : mid))}
-                    onDeleteMeasurement={(mid) => {
-                      setSelectedMark(null)
-                      void deleteMeasurement(mid)
-                    }}
-                    onDeleteCalibration={() => {
-                      setSelectedMark(null)
-                      void removeCalibration()
-                    }}
-                  />
-                </svg>
-              )}
+    <div ref={room} className="zaid-page zaid-planroom plan-room">
+      <header className="pdf-bar">
+        <Link to={`/bids/${id}/plans`} className="pdf-tool" aria-label="Back to Plans"><UiIcon name="left" />{!phone && <span className="pdf-spare">Plans</span>}</Link>
+        <h1 className="truncate">{phone && sheetName ? sheetName : bidName}</h1>
+        {source && <>
+          {!phone && listButton}
+          {pager}
+          {!phone && <>
+            <div className="pdf-group" role="group" aria-label="Zoom">
+              <button type="button" className="pdf-tool" aria-label="Zoom out" disabled={zoom.fit} onClick={() => viewer.current?.zoomBy(1 / 1.4)}><UiIcon name="minus" /></button>
+              <span className="pdf-percent">{zoom.percent}%</span>
+              <button type="button" className="pdf-tool" aria-label="Zoom in" onClick={() => viewer.current?.zoomBy(1.4)}><UiIcon name="plus" /></button>
+              <button type="button" className="pdf-tool" aria-label="Show the whole sheet" title="Show the whole sheet" disabled={zoom.fit} onClick={() => viewer.current?.fit()}><UiIcon name="fit" /><span className="pdf-spare">Whole sheet</span></button>
             </div>
-          ) : doc ? (
-            <div
-              className="relative mx-auto"
-              style={renderInfo ? { width: renderInfo.cssW, height: renderInfo.cssH } : undefined}
-            >
-              <canvas ref={canvasRef} className="shadow-lg" />
-              {renderInfo && (
-                <svg
-                  width={renderInfo.cssW}
-                  height={renderInfo.cssH}
-                  onClick={overlayClick}
-                  onMouseMove={(e) => {
-                    if (tool !== 'pan' && pending) setCursor(overlayPoint(e))
-                  }}
-                  className={`absolute inset-0 ${tool === 'pan' ? 'pointer-events-none' : 'cursor-crosshair'}`}
-                >
-                  <MeasureLines
-                    measurements={pageMeasurements}
-                    pending={pending}
-                    cursor={cursor}
-                    calDraft={calDraft}
-                    calLine={sheetScale?.line ?? null}
-                    calLabel={sheetScale?.label ?? null}
-                    cssScale={renderInfo.cssScale}
-                    ftPerPt={ftPerPt}
-                    denom={denom}
-                    tool={tool}
-                    selected={selectedMark}
-                    onSelect={(mid) => setSelectedMark((cur) => (cur === mid ? null : mid))}
-                    onDeleteMeasurement={(mid) => {
-                      setSelectedMark(null)
-                      void deleteMeasurement(mid)
-                    }}
-                    onDeleteCalibration={() => {
-                      setSelectedMark(null)
-                      void removeCalibration()
-                    }}
-                  />
-                </svg>
-              )}
-            </div>
-          ) : (
-            <p className="p-6 text-center text-sm text-slate-500">Pick a file on the left.</p>
-          )}
+            {rotate}
+            <div className="pdf-group" role="group" aria-label="Measuring">{measuring}</div>
+          </>}
+        </>}
+        {!phone && plan && <PlanDownloadButton key={plan.id} filePath={plan.file_path} />}
+      </header>
+
+      {problem && <ActionError title="The plan room had a problem." detail={problem} onDismiss={() => setProblem(null)} />}
+
+      <div className="pdf-body">
+        {listOpen && plans.length > 0 && <aside className="pdf-side" aria-label="Sheets">
+          <div className="pdf-files">
+            {plans.length > 1 && <label><span>{plans.length} files</span>
+              <select className="input" value={plan!.id} onChange={e => setParams({ file: e.target.value }, { replace: true })}>
+                {plans.map(p => <option key={p.id} value={p.id}>{fileName(p)}</option>)}
+              </select>
+            </label>}
+            {phone && <div><PlanDownloadButton key={plan!.id} filePath={plan!.file_path} /><button type="button" className="index-secondary" onClick={() => closeList()}>Close</button></div>}
+          </div>
+          {source && <PlanSheetList key={source.id} source={source} index={index} thumbs={thumbs} page={page} query={query} onQuery={setQuery} onPick={closeList} />}
+        </aside>}
+
+        <div className="pdf-stage">
+          {!plan ? <div className="pdf-message"><h2>No plans yet</h2><p>Add drawings on the Plans page and they open here.</p><Link className="index-secondary" to={`/bids/${id}/plans`}>Go to Plans</Link></div>
+            : file.status === 'failed' ? <div className="pdf-message" role="alert"><h2>This file did not open</h2><p>{file.reason}</p>
+              <button type="button" className="index-secondary" onClick={() => setAttempt(attempt + 1)}>Try again</button></div>
+              : !source ? <div className="pdf-message" role="status"><p>Opening {fileName(plan)}{file.status === 'opening' && file.percent > 0 ? `, ${file.percent}%` : ''}</p></div>
+                : <PlanViewer key={source.id} ref={viewer} source={source} page={page} turn={turn} preview={thumbs?.get(page)} query={query.trim().replace(/\s+/g, ' ')}
+                  placing={tool !== 'move' && !drawn} start={start} marks={marks} lengthOf={lengthOf} selected={selected} label={label}
+                  onSelect={setSelected} onDelete={remove} onPoint={point} onZoom={setZoom} onProblem={reason => setProblem(`This sheet did not draw. (${reason})`)} />}
+          {source && tool !== 'move' && <div className="pdf-hint" role="status">
+            <span>{tool === 'scale' ? start ? 'Now the other end of that length' : `${phone ? 'Tap' : 'Click'} one end of a length you know`
+              : start ? 'Now the other end' : `${phone ? 'Tap' : 'Click'} where to measure from`}{!phone && start ? '. Hold Shift for a straight line' : ''}</span>
+            {tool === 'measure' && <label><span className="sr-only">Round to the nearest</span>
+              <select value={denom} onChange={e => setDenom(Number(e.target.value))}>{PRECISION.map(([n, text]) => <option key={n} value={n}>Nearest {text}</option>)}</select></label>}
+            {tool === 'measure' && measured.length > 0 && !start && <button type="button" onClick={() => setClearing(true)}>Clear all</button>}
+            <button type="button" onClick={stop}>Done</button>
+          </div>}
         </div>
       </div>
 
-      <p className="text-xs text-slate-500">
-        Tips: ← → arrow keys flip pages · Ctrl + scroll zooms · Esc cancels a measurement.
-      </p>
+      {phone && source && <div className="pdf-phone-tools">{listButton}{rotate}{measuring}</div>}
 
-      {/* calibration length dialog */}
-      {calDraft && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 p-6">
-          <div className="w-full max-w-sm rounded-xl border-2 border-slate-800 bg-white shadow-lg">
-            <div className="border-b-2 border-slate-800 px-5 py-3">
-              <h2 className="font-semibold">How long is that line really?</h2>
+      {scaling && <Modal title="Set this sheet's scale" onClose={() => setScaling(false)} className="pdf-scale"
+        description={scale ? `This sheet is set to ${scale.label ?? 'a saved scale'}. Setting it again changes every measurement on it.` : `Lengths can be measured once the sheet has a scale.${canSchedule ? ' It is saved for everyone.' : ''}`}>
+        <div className="pdf-scale-body">
+          <button type="button" data-modal-autofocus className="index-primary" onClick={() => { setScaling(false); setTool('scale') }}>Mark a length I know</button>
+          <p>Most reliable. Pick the two ends of any dimension on the sheet, then type its length.</p>
+          {source?.kind === 'pdf' && <>
+            <h3>Or use the scale printed on the sheet</h3>
+            <div className="pdf-scale-list">
+              {SHEET_SCALES.map(s => <button key={s.label} type="button" className="index-secondary" onClick={() => {
+                void saved.setScale(page, { ftPerPt: feetPerUnit(s.inches), line: null, label: s.label })
+                setScaling(false)
+                setTool('measure')
+              }}>{s.label}</button>)}
             </div>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                void saveCalibration()
-              }}
-              className="space-y-4 p-5"
-            >
-              <div className="flex items-end gap-2">
-                <label className="block flex-1">
-                  <span className="font-mono text-[11px] uppercase tracking-widest text-slate-500">Feet</span>
-                  <input
-                    type="number" min="0" step="1" autoFocus required
-                    value={calFeet}
-                    onChange={(e) => setCalFeet(e.target.value)}
-                    className="input"
-                  />
-                </label>
-                <label className="block flex-1">
-                  <span className="font-mono text-[11px] uppercase tracking-widest text-slate-500">Inches</span>
-                  <input
-                    type="number" min="0" max="11.999" step="any"
-                    value={calInches}
-                    onChange={(e) => setCalInches(e.target.value)}
-                    placeholder="0"
-                    className="input"
-                  />
-                </label>
-              </div>
-              <p className="text-xs text-slate-500">
-                Saved for this sheet — everyone can measure it from now on without recalibrating.
-              </p>
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setCalDraft(null)}
-                  className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700"
-                >
-                  Set scale
-                </button>
-              </div>
-            </form>
-          </div>
+            <p>Only right if the PDF is full size. Half-size sets measure wrong, so check one dimension first.</p>
+          </>}
+          {scale && <button type="button" className="modal-quiet modal-quiet-danger" onClick={() => { setScaling(false); void saved.removeScale(page) }}>Remove this sheet's scale</button>}
         </div>
-      )}
+      </Modal>}
+      {drawn && <LengthDialog kept={canSchedule} onCancel={() => setDrawn(null)} onSave={feet => {
+        void saved.setScale(page, scaleFromLine(drawn, feet))
+        setDrawn(null)
+        setTool('measure')
+      }} />}
+      {clearing && <ConfirmDialog title="Clear this sheet's measurements" onCancel={() => setClearing(false)}
+        message={`Delete ${measured.length === 1 ? 'the measurement' : `all ${measured.length} measurements`} on this sheet? ${canSchedule ? 'They go for everyone. ' : ''}The scale stays.`}
+        onConfirm={() => { setClearing(false); void saved.removeMeasurements(measured) }} />}
     </div>
   )
 }
 
-function MeasureLines({
-  measurements, pending, cursor, calDraft, calLine, calLabel, cssScale, ftPerPt, denom, tool,
-  selected, onSelect, onDeleteMeasurement, onDeleteCalibration,
-}: {
-  measurements: { id: string; a: Pt; b: Pt }[]
-  pending: Pt | null
-  cursor: Pt | null
-  calDraft: { a: Pt; b: Pt } | null
-  calLine: { a: Pt; b: Pt } | null
-  calLabel: string | null
-  cssScale: number
-  ftPerPt: number | null
-  denom: number
-  tool: Tool
-  selected: string | null
-  onSelect: (id: string) => void
-  onDeleteMeasurement: (id: string) => void
-  onDeleteCalibration: () => void
-}) {
-  const S = (p: Pt) => ({ x: p.x * cssScale, y: p.y * cssScale })
-
-  // wide invisible stroke over a line so it's easy to click; click selects the mark
-  const hitArea = (a: Pt, b: Pt, id: string, key: string) => {
-    const A = S(a)
-    const B = S(b)
-    return (
-      <line
-        key={key}
-        x1={A.x} y1={A.y} x2={B.x} y2={B.y}
-        stroke="transparent" strokeWidth={14}
-        onClick={(e) => {
-          e.stopPropagation()
-          onSelect(id)
-        }}
-        className="pointer-events-auto cursor-pointer"
-      />
-    )
+function PageBox({ page, pages, onGo }: { page: number; pages: number; onGo: (page: number) => void }) {
+  const [typed, setTyped] = useState<string | null>(null)
+  const go = () => {
+    const number = Number(typed)
+    if (typed && Number.isInteger(number)) onGo(Math.min(pages, Math.max(1, number)))
+    setTyped(null)
   }
-
-  // small × below the line's midpoint; only shows for the selected mark
-  const deleteBtn = (a: Pt, b: Pt, onClick: () => void, key: string, title: string) => {
-    const A = S(a)
-    const B = S(b)
-    const mx = (A.x + B.x) / 2
-    const my = (A.y + B.y) / 2 + 13
-    return (
-      <g
-        key={key}
-        onClick={(e) => {
-          e.stopPropagation()
-          onClick()
-        }}
-        className="pointer-events-auto cursor-pointer"
-      >
-        <title>{title}</title>
-        <circle cx={mx} cy={my} r={9} fill="white" stroke="#dc2626" strokeWidth={1.5} />
-        <text x={mx} y={my + 4} textAnchor="middle" fontSize={12} fontWeight={700} fill="#dc2626">
-          ×
-        </text>
-      </g>
-    )
-  }
-
-  const segment = (a: Pt, b: Pt, color: string, label: string, key: string | number, dashed = false) => {
-    const A = S(a)
-    const B = S(b)
-    const mx = (A.x + B.x) / 2
-    const my = (A.y + B.y) / 2
-    return (
-      <g key={key}>
-        <line x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={color} strokeWidth={2} strokeDasharray={dashed ? '6 4' : undefined} />
-        <circle cx={A.x} cy={A.y} r={3.5} fill={color} />
-        <circle cx={B.x} cy={B.y} r={3.5} fill={color} />
-        {label && (
-          <text
-            x={mx} y={my - 7}
-            textAnchor="middle"
-            fontSize={13} fontWeight={700} fontFamily="IBM Plex Mono, monospace"
-            fill={color} stroke="white" strokeWidth={4} paintOrder="stroke"
-          >
-            {label}
-          </text>
-        )}
-      </g>
-    )
-  }
-
-  const lengthLabel = (a: Pt, b: Pt) => (ftPerPt ? fmtFeetInches(dist(a, b) * ftPerPt, denom) : 'calibrate first')
-
-  return (
-    <>
-      {/* the sheet's saved calibration reference, always visible in green */}
-      {calLine && segment(calLine.a, calLine.b, '#059669', `✛ ${calLabel ?? ''}`, 'saved-cal')}
-      {calLine && hitArea(calLine.a, calLine.b, 'cal', 'saved-cal-hit')}
-      {calLine && selected === 'cal' &&
-        deleteBtn(calLine.a, calLine.b, onDeleteCalibration, 'saved-cal-x', 'Remove this sheet’s calibration')}
-      {measurements.map((m) => segment(m.a, m.b, '#1d4ed8', lengthLabel(m.a, m.b), m.id))}
-      {measurements.map((m) => hitArea(m.a, m.b, m.id, `hit-${m.id}`))}
-      {measurements.map((m) =>
-        selected === m.id ? deleteBtn(m.a, m.b, () => onDeleteMeasurement(m.id), `x-${m.id}`, 'Delete this measurement') : null,
-      )}
-      {calDraft && segment(calDraft.a, calDraft.b, '#d97706', 'set length…', 'cal')}
-      {pending && cursor &&
-        segment(
-          pending, cursor,
-          tool === 'calibrate' ? '#d97706' : '#1d4ed8',
-          tool === 'calibrate' ? '' : lengthLabel(pending, cursor),
-          'live', true,
-        )}
-    </>
-  )
+  return <label className="pdf-page"><span className="sr-only">Go to sheet</span>
+    <input inputMode="numeric" value={typed ?? page} onFocus={e => { setTyped(String(page)); e.target.select() }} onChange={e => setTyped(e.target.value.replace(/\D/g, ''))}
+      onBlur={go} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} />
+    <span>of {pages}</span>
+  </label>
 }
 
-function PagerButton({ label, onClick, disabled }: { label: string; onClick: () => void; disabled?: boolean }) {
-  return (
-    <button
-      aria-label={label === '◀' ? 'Previous page' : label === '▶' ? 'Next page' : label}
-      onClick={onClick}
-      disabled={disabled}
-      className="rounded-md border border-slate-300 px-2.5 py-1 text-sm font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-30"
-    >
-      {label === '◀' || label === '▶' ? <UiIcon name={label === '◀' ? 'left' : 'right'} /> : label}
-    </button>
-  )
+function LengthDialog({ kept, onSave, onCancel }: { kept: boolean; onSave: (feet: number) => void; onCancel: () => void }) {
+  const [feet, setFeet] = useState('')
+  const [inches, setInches] = useState('')
+  const [wrong, setWrong] = useState(false)
+  return <Modal title="How long is that line?" onClose={onCancel} className="pdf-scale">
+    <form noValidate className="pdf-scale-body" onSubmit={e => {
+      e.preventDefault()
+      const total = Number(feet || 0) + Number(inches || 0) / 12
+      if (total > 0 && Number.isFinite(total)) onSave(total)
+      else setWrong(true)
+    }}>
+      <div className="pdf-length">
+        <label><span>Feet</span><input data-modal-autofocus className="input" type="number" inputMode="numeric" min="0" step="any" value={feet} onChange={e => setFeet(e.target.value)} aria-invalid={wrong} /></label>
+        <label><span>Inches</span><input className="input" type="number" inputMode="decimal" min="0" step="any" value={inches} onChange={e => setInches(e.target.value)} aria-invalid={wrong} /></label>
+      </div>
+      {wrong && <p role="alert" className="text-red-600">Enter the length in feet, inches or both.</p>}
+      {kept && <p>Saved for this sheet, so everyone can measure it from now on.</p>}
+      <div className="app-modal-actions"><button type="button" className="index-secondary" onClick={onCancel}>Cancel</button><button type="submit" className="index-primary">Set scale</button></div>
+    </form>
+  </Modal>
 }
