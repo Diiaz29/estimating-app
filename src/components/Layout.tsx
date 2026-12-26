@@ -8,7 +8,7 @@ import UiIcon from './UiIcon'
 import SaveStatus, { SaveFailed } from './SaveStatus'
 import { profileName } from '../lib/profileName'
 import { canUseChangeList } from '../lib/changeListAccess'
-import { computerOnlyPage, currentPlace, mainMenu, phoneMenu, shopPhoneDetour, shopPhoneMenu } from '../lib/navigation'
+import { computerOnlyPage, currentPlace, mainMenu, phoneMenu, shopDetour, shopMenu, shopPhoneMenu } from '../lib/navigation'
 import { setFullVersion, useVersion } from '../lib/phone'
 import { matchStatusBar } from '../lib/nativeApp'
 import ComputerOnly from './ComputerOnly'
@@ -50,11 +50,11 @@ function WorkspaceLayout() {
   const phone = version === 'phone'
   const changeList = canUseChangeList(session?.user.id)
   const shopPhone = phone && isShop
-  const menu = shopPhone ? shopPhoneMenu() : phone ? phoneMenu({ changeList }) : mainMenu({ isAdmin, isOffice, changeList })
+  const menu = isShop ? phone ? shopPhoneMenu() : shopMenu() : phone ? phoneMenu({ changeList }) : mainMenu({ isAdmin, isOffice, changeList })
   const { pathname, search } = useLocation()
   const { isJob } = useProjectNavigation()
   const place = currentPlace(menu, pathname, search, isJob)
-  const detour = shopPhone ? shopPhoneDetour(pathname, search) : null
+  const detour = isShop ? shopDetour(pathname, search, phone) : null
   const computerOnly = phone ? computerOnlyPage(pathname, search) : null
   const [menuIsOpen, setMenuOpen] = useState(false)
   const menuOpen = menuIsOpen && !phone
@@ -143,7 +143,7 @@ function WorkspaceLayout() {
       {menuOpen && <button className="workspace-backdrop print:hidden" tabIndex={-1} aria-label="Close workspace navigation" onClick={() => setMenuOpen(false)} />}
       <aside id="workspace-navigation" ref={drawer} role={menuOpen ? 'dialog' : undefined} aria-modal={menuOpen || undefined} onKeyDown={handleDrawerKey} className="workspace-sidebar print:hidden" aria-label="Workspace navigation">
         <button className="workspace-drawer-close" aria-label="Close workspace navigation" onClick={() => setMenuOpen(false)}>Close</button>
-        <NavLink to="/" title="Today" className="workspace-brand" onClick={() => setMenuOpen(false)}>
+        <NavLink to="/" title={menu[0].label} className="workspace-brand" onClick={() => setMenuOpen(false)}>
           {logoOk && LOGO_URL ? <img src={LOGO_URL} alt={companyName || 'Company logo'} onError={() => setLogoOk(false)} /> : <span>{companyName}</span>}
         </NavLink>
         <nav ref={tabStrip} aria-label="Workspace pages">

@@ -16,6 +16,7 @@ import RequestForm, { jobLabel, type OrderJob } from '../components/RequestForm'
 import ShopInventory from '../components/ShopInventory'
 import UiIcon from '../components/UiIcon'
 import '../shop-phone.css'
+import { priceFree } from '../lib/priceFree'
 
 type Person = { id: string; first_name: string | null; last_name: string | null; email: string }
 type View = OrderStatus | 'all'
@@ -73,7 +74,7 @@ function Orders() {
     try {
       const [orders, jobResult, peopleResult] = await Promise.all([
         loadMaterialRequests(userId),
-        supabase!.from('bids').select('id,name,job_number,status,completed_at').order('job_number', { ascending: false }),
+        supabase!.from(priceFree('bids')).select('id,name,job_number,status,completed_at').order('job_number', { ascending: false }),
         supabase!.from('profiles').select('id,first_name,last_name,email'),
       ])
       if (jobResult.error) throw new Error(jobResult.error.message)

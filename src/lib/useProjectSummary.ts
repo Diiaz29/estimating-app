@@ -5,6 +5,7 @@ import { REVIEW_QUEUE_FIELDS, type ReviewQueueItem } from './bidReview'
 import { projectNextStep, projectStage, type JobDate, type NextStep } from './projectProgress'
 import { loadHistory } from './useProposalFollowUps'
 import type { FollowUp } from './proposalFollowUps'
+import { JOB_BASICS, priceFree } from './priceFree'
 import { supabase } from './supabase'
 import type { OpenRequest } from './todo'
 import { toDay } from './schedule'
@@ -28,7 +29,7 @@ const nothing = <T,>(value: T) => Promise.resolve(value)
 /** The project header's records. It reloads when the page, a review or a saved
  * project detail changes, and keeps showing the last answer while it does. */
 export function useProjectSummary(id: string | undefined) {
-  const { isAdmin, canEdit, canManageBids, canSchedule, session } = useAuth()
+  const { isAdmin, canEdit, canManageBids, canSchedule, isShop, session } = useAuth()
   const userId = session?.user.id
   const { pathname } = useLocation()
   const [state, setState] = useState<{ id: string; summary: ProjectSummary | null } | null>(null)
@@ -41,7 +42,7 @@ export function useProjectSummary(id: string | undefined) {
       const show = (summary: ProjectSummary | null) => { if (request.current === current) setState({ id: id!, summary }) }
       try {
         const [bid, links, review] = await Promise.all([
-          read<Bid>(supabase!.from('bids').select('*').eq('id', id!).single()),
+          read<Bid>(supabase!.from(priceFree('bids')).select(isShop ? JOB_BASICS : '*').eq('id', id!).single()),
           read<{ won_through: boolean; customer: { company: string } | null }[]>(supabase!.from('bid_customers').select('won_through, customer:customers(company)').eq('bid_id', id!)).catch(() => []),
           canEdit ? read<ReviewQueueItem | null>(supabase!.from('bid_reviews').select(REVIEW_QUEUE_FIELDS).eq('bid_id', id!).maybeSingle())
             .catch(() => undefined) : nothing(null),
@@ -50,6 +51,8 @@ export function useProjectSummary(id: string | undefined) {
         const primary = named.find(l => l.won_through) ?? named[0]
         const header = { bid, stage: projectStage(bid, review?.stage ?? null),
           contractor: primary ? `${primary.customer!.company}${named.length > 1 ? ` +${named.length - 1}` : ''}` : null }
+        // The shop's heading is just the job's name.
+        if (isShop) return show({ ...header, next: undefined })
         // Wrong advice is worse than none, so one missing record leaves the step out.
         if (review === undefined) return show({ ...header, next: undefined })
         try {
@@ -81,7 +84,7 @@ export function useProjectSummary(id: string | undefined) {
       window.removeEventListener('project-changed', refresh)
       window.removeEventListener('bid-review-updated', refresh)
     }
-  }, [id, pathname, userId, isAdmin, canEdit, canManageBids, canSchedule])
+  }, [id, pathname, userId, isAdmin, canEdit, canManageBids, canSchedule, isShop])
 
   const ready = state?.id === id
   return { loading: !ready, summary: ready ? state!.summary : null }

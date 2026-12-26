@@ -16,6 +16,7 @@ import Modal from './Modal'
 import RequestForm, { type OrderJob } from './RequestForm'
 import UiIcon from './UiIcon'
 import '../material-orders.css'
+import { priceFree } from '../lib/priceFree'
 
 type View = 'all' | 'low' | 'check'
 const amount = (value: number) => Number(value).toLocaleString(undefined, { maximumFractionDigits: 3 })
@@ -47,7 +48,7 @@ export default function ShopInventory() {
       const [inventory, requests, profiles, jobResult] = await Promise.all([
         loadInventory(userId), loadMaterialRequests(userId),
         supabase!.from('profiles').select('id,first_name,last_name,email'),
-        supabase!.from('bids').select('id,name,job_number,status,completed_at').order('job_number', { ascending: false }),
+        supabase!.from(priceFree('bids')).select('id,name,job_number,status,completed_at').order('job_number', { ascending: false }),
       ])
       if (profiles.error) throw new Error(profiles.error.message)
       if (jobResult.error) throw new Error(jobResult.error.message)

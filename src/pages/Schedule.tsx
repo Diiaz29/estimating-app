@@ -19,12 +19,13 @@ import Loading from '../components/Loading'
 import LoadError from '../components/LoadError'
 import UiIcon from '../components/UiIcon'
 import '../calendar.css'
+import { JOB_BASICS, priceFree } from '../lib/priceFree'
 
 const blank = (day: string): CalendarEvent => ({ id: crypto.randomUUID(), bid_id: null, kind: 'custom', title: '', event_date: day, end_date: day, event_time: null, notes: '' })
 const dayLabel = (day: string) => parseDay(day).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
 
 export default function Schedule() {
-  const { canSchedule: canManageSchedules, isAdmin, isOffice, session } = useAuth()
+  const { canSchedule: canManageSchedules, isAdmin, isOffice, isShop, session } = useAuth()
   const canSchedule = canManageSchedules || isOffice
   const [search, setSearch] = useSearchParams()
   const phone = usePhone()
@@ -63,7 +64,7 @@ export default function Schedule() {
     void (async () => {
       try {
         const [jobRes, eventRes, holidayRes] = await Promise.all([
-          supabase!.from('bids').select('*').eq('status', 'won').order('created_at'),
+          supabase!.from(priceFree('bids')).select(isShop ? JOB_BASICS : '*').eq('status', 'won').order('created_at'),
           supabase!.from('calendar_events').select('id,bid_id,kind,title,event_date,end_date,event_time,notes').is('deleted_at', null).order('event_date'),
           supabase!.from('holidays').select('day,name').order('day'),
         ])
@@ -77,7 +78,7 @@ export default function Schedule() {
           rows = stored ? JSON.parse(stored) as CalendarEvent[] : []
         }
         if (cancelled) return
-        setJobs(jobRes.data as Bid[])
+        setJobs(jobRes.data as unknown as Bid[])
         setHolidays(new Map((holidayRes.data as Holiday[]).map(h => [h.day, h.name?.trim() || 'Holiday'])))
         setPreview(localPreview)
         setEvents(rows.map(event => ({ ...event, end_date: event.end_date ?? event.event_date })))
@@ -85,7 +86,7 @@ export default function Schedule() {
       finally { if (!cancelled) setLoading(false) }
     })()
     return () => { cancelled = true }
-  }, [reload, previewKey])
+  }, [reload, previewKey, isShop])
 
   // Today links here to add a job's first dates, or to move one that has passed.
   const addFor = search.get('add')

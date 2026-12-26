@@ -3,9 +3,9 @@ import UiIcon from '../components/UiIcon'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import type { Bid } from '../lib/types'
 import { LOGO_URL } from '../lib/branding'
 import type { FieldPhoto, FieldReport } from './Field'
+import { JOB_BASICS, priceFree, type JobBasics } from '../lib/priceFree'
 
 const fmtDay = (iso: string) =>
   new Date(`${iso}T12:00`).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })
@@ -13,7 +13,7 @@ const fmtDay = (iso: string) =>
 /** Printable client report: the PM's write-up plus the photos they picked. */
 export default function FieldReportView() {
   const { id, reportId } = useParams<{ id: string; reportId: string }>()
-  const [bid, setBid] = useState<Bid | null>(null)
+  const [bid, setBid] = useState<JobBasics | null>(null)
   const [report, setReport] = useState<FieldReport | null>(null)
   const [photos, setPhotos] = useState<FieldPhoto[]>([])
   const [photoUrls, setPhotoUrls] = useState<Map<string, string>>(new Map())
@@ -24,13 +24,13 @@ export default function FieldReportView() {
   useEffect(() => {
     ;(async () => {
       const [bidRes, repRes, coRes] = await Promise.all([
-        supabase!.from('bids').select('*').eq('id', id!).single(),
+        supabase!.from(priceFree('bids')).select(JOB_BASICS).eq('id', id!).single(),
         supabase!.from('field_reports').select('*').eq('id', reportId!).single(),
         supabase!.from('text_settings').select('key, value').eq('group_name', 'Company'),
       ])
       if (bidRes.error) return setError(bidRes.error.message)
       if (repRes.error) return setError(repRes.error.message)
-      setBid(bidRes.data as Bid)
+      setBid(bidRes.data as unknown as JobBasics)
       const rep = repRes.data as FieldReport
       setReport(rep)
       setCompany(Object.fromEntries(((coRes.data ?? []) as { key: string; value: string }[]).map((t) => [t.key, t.value])))

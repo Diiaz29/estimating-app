@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computerOnlyPage, currentPlace, mainMenu, phoneMenu, phoneProjectTabs, projectTabs, shopPhoneDetour, shopPhoneMenu, shopPhoneTabs } from './navigation'
+import { computerOnlyPage, currentPlace, mainMenu, phoneMenu, phoneProjectTabs, projectTabs, shopDetour, shopMenu, shopPhoneMenu, shopTabs } from './navigation'
 
 const menu = (role: Partial<Parameters<typeof mainMenu>[0]> = {}) => mainMenu({ isAdmin: false, isOffice: false, changeList: false, ...role })
 const company = (items: ReturnType<typeof mainMenu>) => items.find(i => i.label === 'Company')!.pages.map(p => p.label)
@@ -100,18 +100,30 @@ describe("the shop's phone", () => {
     expect(currentPlace(shopPhoneMenu(), '/material-orders', '?job=a')?.item.label).toBe('Deliveries')
   })
   it('opens every page it offers', () => {
-    for (const page of shopPhoneMenu().flatMap(i => i.pages)) expect(shopPhoneDetour(page.to)).toBeNull()
-    for (const tab of shopPhoneTabs({ base: '/bids/a', pathname: '/bids/a' }).tabs) expect(shopPhoneDetour(tab.pages[0].to)).toBeNull()
-    expect(shopPhoneDetour('/bids/a/plans/room')).toBeNull()
+    for (const page of shopPhoneMenu().flatMap(i => i.pages)) expect(shopDetour(page.to, '', true)).toBeNull()
+    for (const tab of shopTabs({ phone: true, base: '/bids/a', pathname: '/bids/a' }).tabs) expect(shopDetour(tab.pages[0].to, '', true)).toBeNull()
+    expect(shopDetour('/bids/a/plans/room', '', true)).toBeNull()
   })
   it('skips pages with prices', () => {
-    for (const page of ['estimate', 'proposal', 'revisions/r', 'co/c', 'actuals', 'math', 'order', 'field/report/r']) expect(shopPhoneDetour(`/bids/a/${page}`)).toBe('/bids/a')
-    for (const page of ['/', '/bids', '/receipts', '/contractors/c', '/libraries', '/reports', '/nowhere']) expect(shopPhoneDetour(page)).toBe('/jobs')
-    expect(shopPhoneDetour('/material-orders', '?section=inventory')).toBe('/material-orders')
+    for (const page of ['estimate', 'proposal', 'revisions/r', 'co/c', 'actuals', 'math', 'order', 'field/report/r']) expect(shopDetour(`/bids/a/${page}`, '', true)).toBe('/bids/a')
+    for (const page of ['/', '/bids', '/receipts', '/contractors/c', '/libraries', '/reports', '/nowhere']) expect(shopDetour(page, '', true)).toBe('/jobs')
+    expect(shopDetour('/material-orders', '?section=inventory', true)).toBe('/material-orders')
   })
   it('knows which job tab is open', () => {
-    expect(shopPhoneTabs({ base: '/bids/a', pathname: '/bids/a/' }).tab?.label).toBe('Job')
-    expect(shopPhoneTabs({ base: '/bids/a', pathname: '/bids/a/plans/room' }).tab?.label).toBe('Plans')
-    expect(shopPhoneTabs({ base: '/bids/a', pathname: '/bids/a/field' }).tab?.label).toBe('Photos')
+    expect(shopTabs({ phone: true, base: '/bids/a', pathname: '/bids/a/' }).tab?.label).toBe('Job')
+    expect(shopTabs({ phone: true, base: '/bids/a', pathname: '/bids/a/plans/room' }).tab?.label).toBe('Plans')
+    expect(shopTabs({ phone: true, base: '/bids/a', pathname: '/bids/a/field' }).tab?.label).toBe('Photos')
+  })
+})
+
+describe("the shop's computer", () => {
+  it('opens every page it offers', () => {
+    for (const page of shopMenu().flatMap(i => i.pages)) expect(shopDetour(...page.to.split('?') as [string, string])).toBeNull()
+    for (const page of ['', '/plans', '/plans/room', '/field', '/field/report/r']) expect(shopDetour(`/bids/a${page}`)).toBeNull()
+    expect(shopTabs({ base: '/bids/a', pathname: '/bids/a/field' }).tab?.label).toBe('Field')
+  })
+  it('skips pages with prices', () => {
+    for (const page of ['estimate', 'proposal', 'revisions/r', 'co/c', 'actuals', 'math', 'order']) expect(shopDetour(`/bids/a/${page}`)).toBe('/bids/a')
+    for (const page of ['/', '/bids', '/receipts', '/contractors/c', '/libraries', '/libraries/assemblies/a', '/reports', '/settings', '/nowhere']) expect(shopDetour(page)).toBe('/jobs')
   })
 })
