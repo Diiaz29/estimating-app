@@ -50,6 +50,12 @@ describe('wheel', () => {
     expect(isMouseWheel({ deltaX: 0, deltaY: 4, deltaMode: 0, wheelDeltaY: -12 })).toBe(false)
     expect(isMouseWheel({ deltaX: 6, deltaY: 40, deltaMode: 0, wheelDeltaY: -120 })).toBe(false)
   })
+  it('still knows a mouse wheel on a scaled display', () => {
+    const scaled = { deltaX: 0, deltaY: 66.7, deltaMode: 0, wheelDeltaY: -80 }
+    expect(isMouseWheel(scaled, 1.5)).toBe(true)
+    expect(isMouseWheel(scaled)).toBe(false)
+    expect(isMouseWheel({ ...scaled, deltaY: 5, wheelDeltaY: -15 }, 1.5)).toBe(false)
+  })
   it('zooms in when rolled away, by a sensible step', () => {
     expect(wheelZoom({ deltaX: 0, deltaY: -100, deltaMode: 0 })).toBeCloseTo(1.22, 2)
     expect(wheelZoom({ deltaX: 0, deltaY: 100, deltaMode: 0 })).toBeLessThan(1)

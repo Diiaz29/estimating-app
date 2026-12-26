@@ -27,6 +27,9 @@
   .pdf-files > div { display:flex; justify-content:space-between; gap:12px; }
   .pdf-search { padding:0 12px 8px; }
   .pdf-search .index-search { width:100%; max-width:none; min-height:38px; }
+  /* One ring around the whole box, not a second one inside it. */
+  .zaid-app .pdf-search .index-search:has(input:focus) { outline:2px solid var(--z-accent); outline-offset:1px; }
+  .zaid-app .pdf-search .index-search input:focus:not(.light-doc *) { outline:none; }
   .pdf-search p { margin:8px 0 0; color:var(--z-muted); font-size:13px; line-height:1.45; }
   .pdf-sheets { flex:1; min-height:0; margin:0; padding:4px 12px 16px; overflow-y:auto; overscroll-behavior:contain; list-style:none; }
   .pdf-sheets li { scroll-margin:8px; content-visibility:auto; contain-intrinsic-size:auto 194px; }

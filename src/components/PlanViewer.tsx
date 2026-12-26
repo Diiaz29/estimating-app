@@ -18,6 +18,15 @@ const HANDHELD = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coar
 const MOST_PIXELS = HANDHELD ? 6_000_000 : 15_000_000
 const REMEMBERED = HANDHELD ? 3 : 6
 
+let ruler: CanvasRenderingContext2D | null = null
+/** How far along a word some of its letters reach. Letters differ in width, so counting them lands off the word. */
+function shareOfWidth(text: string, share: number) {
+  ruler ??= document.createElement('canvas').getContext('2d')
+  if (!ruler || share <= 0 || share >= 1) return share
+  ruler.font = '100px Arial, sans-serif'
+  return ruler.measureText(text.slice(0, Math.round(share * text.length))).width / ruler.measureText(text).width
+}
+
 /** Draws one rectangle of a sheet. x, y, width and height are screen pixels at that zoom. */
 function draw(sheet: Sheet, turn: Turn, zoom: number, area: { x: number; y: number; width: number; height: number }) {
   const density = Math.min(window.devicePixelRatio || 1, Math.sqrt(MOST_PIXELS / (area.width * area.height)))
@@ -216,7 +225,10 @@ export default function PlanViewer({ ref, source, page, turn, preview, query, pl
     readSheetText(sheet.page).then(pieces => { if (!stale) setText({ sheet, pieces }) }, () => { /* nothing to highlight */ })
     return () => { stale = true }
   }, [query, sheet, text])
-  const found = useMemo(() => text && text.sheet === sheet ? findPieces(text.pieces, query).map(h => ({ ...text.pieces[h.piece], ...h })) : [], [text, sheet, query])
+  const found = useMemo(() => text && text.sheet === sheet ? findPieces(text.pieces, query).map(h => {
+    const piece = text.pieces[h.piece]
+    return { ...piece, from: shareOfWidth(piece.str, h.from), to: shareOfWidth(piece.str, h.to) }
+  }) : [], [text, sheet, query])
 
   // The wheel has to be caught here and not through React, or the browser scrolls and zooms the page as well.
   useEffect(() => {
@@ -225,7 +237,7 @@ export default function PlanViewer({ ref, source, page, turn, preview, query, pl
     const onWheel = (e: globalThis.WheelEvent) => {
       e.preventDefault()
       cancelAnimationFrame(moving.current)
-      if (e.timeStamp - last > 200) mouse = isMouseWheel(e as globalThis.WheelEvent & { wheelDeltaY?: number })
+      if (e.timeStamp - last > 200) mouse = isMouseWheel(e as globalThis.WheelEvent & { wheelDeltaY?: number }, window.devicePixelRatio)
       last = e.timeStamp
       const frame = element.getBoundingClientRect()
       const at = { x: e.clientX - frame.left, y: e.clientY - frame.top }

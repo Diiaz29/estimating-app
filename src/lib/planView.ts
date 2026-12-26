@@ -55,9 +55,11 @@ export const isFit = (v: View, sheet: Size, box: Size) => v.zoom <= fitView(shee
 
 interface Wheel { deltaX: number; deltaY: number; deltaMode: number; wheelDeltaY?: number }
 /** A wheel that clicks, as opposed to two fingers sliding on a touchpad. Browsers don't say which,
- * but a clicking wheel always moves in whole steps of 120. */
-export function isMouseWheel(e: Wheel) {
-  return e.deltaMode !== 0 || (e.deltaX === 0 && !!e.wheelDeltaY && Math.abs(e.wheelDeltaY) >= 120 && e.wheelDeltaY % 120 === 0)
+ * but a clicking wheel moves in whole steps of 120, which some shrink by the display's scaling. */
+export function isMouseWheel(e: Wheel, scaling = 1) {
+  const steps = (size: number) => size >= 119 && Math.abs(size - Math.round(size / 120) * 120) <= 1
+  const size = Math.abs(e.wheelDeltaY ?? 0)
+  return e.deltaMode !== 0 || (e.deltaX === 0 && (steps(size) || steps(size * scaling)))
 }
 export function wheelZoom(e: Wheel) {
   const pixels = e.deltaMode ? e.deltaY * 33 : e.deltaY
