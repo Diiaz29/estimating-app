@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { signOut, useAuth } from '../lib/auth'
 import { LOGO_URL } from '../lib/branding'
 import { supabase } from '../lib/supabase'
@@ -8,7 +8,7 @@ import UiIcon from './UiIcon'
 import SaveStatus, { SaveFailed } from './SaveStatus'
 import { profileName } from '../lib/profileName'
 import { canUseChangeList } from '../lib/changeListAccess'
-import { computerOnlyPage, currentPlace, mainMenu, phoneMenu } from '../lib/navigation'
+import { computerOnlyPage, currentPlace, mainMenu, phoneMenu, shopPhoneDetour, shopPhoneMenu } from '../lib/navigation'
 import { setFullVersion, useVersion } from '../lib/phone'
 import { matchStatusBar } from '../lib/nativeApp'
 import ComputerOnly from './ComputerOnly'
@@ -45,14 +45,16 @@ export default function Layout() {
 }
 
 function WorkspaceLayout() {
-  const { session, profile, isAdmin, isOffice, realRole, viewAs, setViewAs } = useAuth()
+  const { session, profile, isAdmin, isOffice, isShop, realRole, viewAs, setViewAs } = useAuth()
   const version = useVersion()
   const phone = version === 'phone'
   const changeList = canUseChangeList(session?.user.id)
-  const menu = phone ? phoneMenu({ changeList }) : mainMenu({ isAdmin, isOffice, changeList })
+  const shopPhone = phone && isShop
+  const menu = shopPhone ? shopPhoneMenu() : phone ? phoneMenu({ changeList }) : mainMenu({ isAdmin, isOffice, changeList })
   const { pathname, search } = useLocation()
   const { isJob } = useProjectNavigation()
   const place = currentPlace(menu, pathname, search, isJob)
+  const detour = shopPhone ? shopPhoneDetour(pathname, search) : null
   const computerOnly = phone ? computerOnlyPage(pathname, search) : null
   const [menuIsOpen, setMenuOpen] = useState(false)
   const menuOpen = menuIsOpen && !phone
@@ -132,12 +134,12 @@ function WorkspaceLayout() {
   useEffect(() => { matchStatusBar(dark) }, [dark])
 
   const currentPage = place?.page.label ?? 'Project workspace'
-  const pageTitle = place?.page.label === 'Shop inventory' ? 'Shop inventory' : pageTitles[pathname.replace(/\/$/, '') || '/']
+  const pageTitle = place?.page.label === 'Shop inventory' ? 'Shop inventory' : shopPhone && !pathname.startsWith('/bids/') ? place?.page.label : pageTitles[pathname.replace(/\/$/, '') || '/']
   const accountName = profile ? profileName(profile) : session?.user.email ?? 'My profile'
   const initials = [profile?.first_name?.[0], profile?.last_name?.[0]].filter(Boolean).join('').toUpperCase() || accountName[0]?.toUpperCase()
 
   return (
-    <div className={`zaid-app workspace-shell min-h-svh bg-slate-100 print:bg-white ${phone ? pageTitle ? 'phone-mode' : 'phone-mode phone-untitled' : ''} ${pageTitle ? 'workspace-title-in-header' : ''} ${dark ? 'dark' : ''} ${menuOpen ? 'workspace-menu-open' : ''} ${fullWidth ? 'workspace-plan-room' : ''}`}>
+    <div className={`zaid-app workspace-shell min-h-svh bg-slate-100 print:bg-white ${phone ? pageTitle ? 'phone-mode' : 'phone-mode phone-untitled' : ''} ${pageTitle ? 'workspace-title-in-header' : ''} ${dark ? 'dark' : ''} ${menuOpen ? 'workspace-menu-open' : ''} ${fullWidth ? 'workspace-plan-room' : ''} ${pathname.endsWith('/plans/room') ? 'workspace-edge-to-edge' : ''}`}>
       {menuOpen && <button className="workspace-backdrop print:hidden" tabIndex={-1} aria-label="Close workspace navigation" onClick={() => setMenuOpen(false)} />}
       <aside id="workspace-navigation" ref={drawer} role={menuOpen ? 'dialog' : undefined} aria-modal={menuOpen || undefined} onKeyDown={handleDrawerKey} className="workspace-sidebar print:hidden" aria-label="Workspace navigation">
         <button className="workspace-drawer-close" aria-label="Close workspace navigation" onClick={() => setMenuOpen(false)}>Close</button>
@@ -205,10 +207,10 @@ function WorkspaceLayout() {
         {place && place.item.pages.length > 1 && !(phone && (place.item.label === 'More' || !pageTitle)) && <nav className="workspace-section-tabs print:hidden" aria-label={`${place.item.label} pages`}>
           {place.item.pages.map(page => <Link key={page.to} to={page.to} aria-current={page === place.page ? 'page' : undefined}>{page.label}</Link>)}
         </nav>}
-        {computerOnly && !pathname.startsWith('/bids/') ? <ComputerOnly page={computerOnly} /> : <Outlet context={{ dark, toggleTheme } satisfies ShellContext} />}
+        {detour ? <Navigate to={detour} replace /> : computerOnly && !pathname.startsWith('/bids/') ? <ComputerOnly page={computerOnly} /> : <Outlet context={{ dark, toggleTheme } satisfies ShellContext} />}
         <SaveFailed />
       </main>
-      {phone && <nav className="phone-bar print:hidden" aria-label="Main pages">
+      {phone && <nav className="phone-bar print:hidden" style={{ gridTemplateColumns: `repeat(${menu.length}, minmax(0, 1fr))` }} aria-label="Main pages">
         {menu.map(item => <Link key={item.label} to={item.pages[0].to} aria-current={place?.item === item ? 'page' : undefined}>
           <UiIcon name={item.icon} /><span>{item.label}</span>{item.label === 'Today' && <ReviewNotificationBadge />}
         </Link>)}

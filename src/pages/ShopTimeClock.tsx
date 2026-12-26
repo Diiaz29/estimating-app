@@ -1,16 +1,19 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import type { ShopWorker } from '../components/ShopWorkers'
 import { errorMessage, requireLoaded } from '../lib/loadResults'
 import LoadError from '../components/LoadError'
 import { timeCategories, type TimeCategory } from '../lib/timeCategories'
+import PhoneHours from '../components/PhoneHours'
+import { usePhone } from '../lib/phone'
 import ShopRecentTime from '../components/ShopRecentTime'
 
 interface Job { id: string; job_number: string; name: string }
 
 export default function ShopTimeClock() {
   const { session, realRole, viewAs } = useAuth()
+  const phone = usePhone()
   const preview = realRole === 'admin' && viewAs === 'shop'
   const loginId = session?.user.id
   const [previewLogins, setPreviewLogins] = useState<{ id: string; email: string }[]>([])
@@ -30,6 +33,7 @@ export default function ShopTimeClock() {
   const [busy,setBusy] = useState(false)
   const [message,setMessage] = useState('')
   const [recentRefresh,setRecentRefresh] = useState(0)
+  const loaded = useRef(false)
   const load = useCallback(async () => {
     if (!loginId) return
     setLoadError(null)
@@ -43,8 +47,10 @@ export default function ShopTimeClock() {
       requireLoaded({workers:w,jobs:j,logins:p})
       setWorkers(w.data ?? []); setJobs(j.data ?? [])
       setPreviewLogins(p.data ?? [])
+      loaded.current = true
       setJobId(current => current || j.data?.[0]?.id || '')
-    } catch(e) { setLoadError(errorMessage(e)) } finally { setLoading(false) }
+      // A dropped signal while refreshing must not take away a half-filled form.
+    } catch(e) { if (!loaded.current) setLoadError(errorMessage(e)) } finally { setLoading(false) }
   }, [loginId, preview])
   useEffect(() => {
     void load()
@@ -54,6 +60,7 @@ export default function ShopTimeClock() {
   const shownLogin = preview ? (previewLogins.find(p => p.id === previewLogin)?.id ?? previewLogins[0]?.id) : loginId
   const visibleWorkers = workers.filter(w => w.login_id === shownLogin && w.active)
   const selected = visibleWorkers.find(w => w.id===workerId)
+  if (phone && !loading && !loadError) return <PhoneHours key={shownLogin} loginId={shownLogin ?? ''} workers={visibleWorkers} jobs={jobs} preview={preview} reload={load} />
   async function logHours(event: FormEvent) {
     event.preventDefault()
     if (!selected?.active || busy || preview) return

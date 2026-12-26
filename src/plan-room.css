@@ -1,8 +1,8 @@
 /* Plan room: the sheet gets every pixel the toolbar and sheet list don't need. */
 @media screen {
-  .zaid-app.workspace-plan-room .workspace-main { padding:0; }
+  .zaid-app.workspace-edge-to-edge .workspace-main { padding:0; }
   .zaid-app .plan-room { display:flex; flex-direction:column; height:calc(100svh - 64px); min-height:360px; background:var(--z-paper); }
-  .zaid-app.workspace-plan-room .page-loading { padding:24px; }
+  .zaid-app.workspace-edge-to-edge .page-loading { padding:24px; }
   .plan-room > .save-feedback { margin:0 12px 8px; }
 
   .zaid-app .pdf-bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; padding:8px 12px; }
@@ -94,7 +94,7 @@
   @media (max-width:1240px) { .pdf-spare { display:none; } }
 
   /* Phones: name and sheet number on top, tools within thumb reach, the list as a full page. */
-  .zaid-app.phone-mode.workspace-plan-room .workspace-main { padding:0; }
+  .zaid-app.phone-mode.workspace-edge-to-edge .workspace-main { padding:0; }
   .zaid-app.phone-mode .plan-room { height:calc(100svh - var(--phone-bar)); min-height:0; padding-top:env(safe-area-inset-top); }
   .phone-mode .pdf-bar { flex-wrap:nowrap; gap:4px; padding:4px 8px; }
   .zaid-app.phone-mode .pdf-tool { min-width:44px; min-height:44px; }
