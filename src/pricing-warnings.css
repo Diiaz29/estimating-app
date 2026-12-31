@@ -1,5 +1,5 @@
 @media screen {
-  .zaid-app .zaid-estimate > details.estimate-warnings {
+  .zaid-app .zaid-estimate details.estimate-warnings {
     padding: 0;
     background: var(--z-paper);
     color: var(--z-ink);

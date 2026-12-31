@@ -45,7 +45,7 @@
     .zaid-app .index-project-entry { padding-bottom:16px; }
     .zaid-app .index-row-action { display:inline-flex; margin:0 16px; min-height:44px; }
     .zaid-app .zaid-bid-layout input[type="number"]:not(.light-doc *),
-    .zaid-app .zaid-bid-layout .estimate-workspace :is(input,select,textarea):not(.light-doc *),
+    .zaid-app .zaid-bid-layout .estimate-sections :is(input,select,textarea):not(.light-doc *),
     .zaid-app .app-modal :is(input,select,textarea) { font-size:var(--size-lead); min-height:44px; }
     .zaid-app .zaid-bid-layout .takeoff-area button:not(.light-doc *),
     .zaid-app .app-modal button { min-height:44px; min-width:44px; }

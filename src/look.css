@@ -103,7 +103,7 @@
   .zaid-app :is(.takeoff-area, .award-documents) > div.bg-white { border-radius:0; }
   .zaid-app label.cursor-pointer.rounded-md:not(.light-doc *) { min-height:40px; display:inline-flex; align-items:center; justify-content:center; padding-inline:18px; border-radius:22px; white-space:nowrap; }
   .zaid-app .workspace-main .index-search:not(.light-doc *), .zaid-app .workspace-main .price-button { border-radius:12px; }
-  .zaid-app .zaid-estimate > details.estimate-warnings { border:0; border-radius:var(--r); }
+  .zaid-app .zaid-estimate details.estimate-warnings { border:0; border-radius:var(--r); }
   .zaid-app :is(.text-emerald-700, .text-emerald-800, .text-blue-700, .detail-won):not(.light-doc *, .text-gain) { color:var(--z-accent); }
   .zaid-app .workspace-main :is(.border-blue-400, .border-blue-300, .bg-blue-50, .bg-emerald-50):not(.light-doc *) { border-color:transparent; background-color:var(--z-soft); color:var(--z-ink); }
   .zaid-app .workspace-main .text-slate-400:not(.light-doc *) { color:var(--z-muted); }
@@ -275,10 +275,6 @@
   .zaid-app .project-header.is-loading { min-height:480px; }
 
   /* The estimate is a work surface: solid panels, no glass behind figures. */
-  .zaid-app .estimate-section-toolbar { border-radius:var(--r) var(--r) 0 0; }
-  .zaid-app .estimate-section-toolbar .estimate-section-tabs { padding-left:20px; background:none; }
-  .zaid-app .zaid-estimate .estimate-workspace { overflow:clip; border-radius:0 0 var(--r) var(--r); box-shadow:0 20px 28px oklch(40% .06 var(--hue) / .07); }
-  .zaid-app .estimate-area-nav button { border-radius:12px; }
   .zaid-app .estimate-summary-panel :is(.font-bold, strong) { letter-spacing:-.02em; }
 
   @media (max-width:1240px) { .zaid-app.workspace-shell { grid-template-columns:232px minmax(0,1fr); } .zaid-app .workspace-main { padding-inline:24px; } .zaid-app.workspace-shell .project-header { margin-inline:-24px; padding-inline:24px; } }

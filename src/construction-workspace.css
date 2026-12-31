@@ -159,21 +159,12 @@
   .zaid-app .workspace-project-nav { background:var(--z-paper); border:0; border-radius:5px; padding:0 16px; margin-bottom:20px; }
   .zaid-app .workspace-project-primary { gap:0 24px; flex-wrap:wrap; overflow:visible; }
   .zaid-app .workspace-project-more>summary { border:0; }
-  .zaid-app .estimate-section-tabs { background:var(--z-paper); border:0; border-bottom:0; padding:0 16px; margin:0; border-radius:5px 5px 0 0; gap:24px; }
+  .zaid-app .estimate-section-tabs { gap:0 24px; }
   .zaid-app .estimate-section-tabs button { font-size:var(--size-text); min-height:48px; }
-  .zaid-app .estimate-workspace { grid-template-columns:170px minmax(0,1fr) 250px; gap:0; border:0; background:var(--z-paper); border-radius:0 0 5px 5px; align-items:start; }
-  .zaid-app .zaid-estimate .estimate-workspace { margin-top:0; }
-  .zaid-app .estimate-workspace-wide { grid-template-columns:minmax(0,1fr) 250px; }
-  .zaid-app .estimate-area-nav { background:var(--z-paper); padding:16px 12px; min-height:100%; position:static; }
-  .zaid-app .estimate-area-nav h2 { font-size:var(--size-text); font-weight:600; margin-bottom:12px; }
-  .zaid-app .estimate-area-nav button { border-radius:4px; padding:10px; font-size:var(--size-text); }
-  .zaid-app .estimate-workspace-body { padding:20px; min-width:0; }
   .zaid-app .takeoff-area>div { border:0; background:var(--z-paper); border-radius:0; padding:0; }
   .zaid-app .takeoff-area>section.bg-white { border-radius:0; padding:0; }
   .zaid-app .takeoff-area table td { padding-top:12px; padding-bottom:12px; }
   .zaid-app .takeoff-area h2 { font-size:var(--size-section); }
-  .zaid-app .estimate-summary-panel { background:var(--z-canvas); border:0; border-radius:0; padding:20px; position:sticky; top:84px; }
-  .zaid-app .estimate-summary-panel h2 { font-size:var(--size-lead); }
   .zaid-app .zaid-page :is(table,.overflow-hidden.rounded-lg):not(.light-doc,.light-doc *) { background:var(--z-paper); }
   .zaid-app .zaid-page :is(input,select,textarea):not(.light-doc *) { background:var(--z-paper); border-radius:4px; }
   .zaid-app .zaid-page> :is(section.border,div.border):not(.light-doc,.light-doc *) { background:var(--z-paper); border-radius:6px; }
@@ -227,9 +218,6 @@
   }
   .zaid-app .zaid-page :is(button,a).rounded-full:not(.light-doc *) { border-radius:4px; }
   @media(max-width:1200px) {
-    .zaid-app .estimate-workspace { grid-template-columns:150px minmax(0,1fr); }
-    .zaid-app .estimate-workspace-wide { grid-template-columns:minmax(0,1fr); }
-    .zaid-app .estimate-summary-panel { grid-column:1/-1; position:static; border-left:0; }
   }
   @media(max-width:1000px) {
     .construction-overview { grid-template-columns:minmax(0,1fr); }
@@ -239,9 +227,6 @@
     .zaid-app .workspace-main { padding:20px 16px; }
     .construction-page-heading,.project-heading { flex-wrap:wrap; gap:16px; }
     .construction-heading-actions { width:100%; }
-    .zaid-app .estimate-workspace,.zaid-app .estimate-workspace-wide { grid-template-columns:minmax(0,1fr); }
-    .zaid-app .estimate-area-nav { border-right:0; min-height:0; padding:12px; }
-    .zaid-app .estimate-workspace-body { padding:16px; }
     .zaid-app .workspace-project-nav { padding:0 12px 8px; }
     .zaid-app .construction-register .project-index-tools { padding-inline:16px; }
     .construction-register-caption { padding:12px 16px; }
@@ -287,15 +272,6 @@
 }
 
 @layer components {
-  .estimate-section-toolbar { display:flex; align-items:center; gap:12px; padding-right:12px; background:var(--z-paper); border:0; border-bottom:0; border-radius:5px 5px 0 0; }
-  .zaid-app .estimate-section-toolbar .estimate-section-tabs { flex:1; min-width:0; border:0; }
-  .zaid-app .estimate-shop-rate-toggle { flex:none; white-space:nowrap; }
-  .estimate-shop-rate-panel:not([hidden]) { padding:16px; border:0; border-bottom:0; background:var(--z-paper); }
-  .zaid-app .estimate-section-toolbar + .estimate-shop-rate-panel,
-  .zaid-app .estimate-shop-rate-panel + .estimate-workspace { margin-top:0; }
   @media (max-width: 767px) {
-    .estimate-section-toolbar { flex-wrap:wrap; gap:8px 12px; padding:8px 12px; }
-    .zaid-app .estimate-section-toolbar .mobile-estimate-section { flex:1 1 150px; margin:0; }
-    .zaid-app .estimate-shop-rate-toggle { min-height:44px; }
   }
 }
