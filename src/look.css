@@ -328,6 +328,31 @@
   .zaid-app.workspace-shell.dark { --lift-shadow:0 0 0 1px rgb(199 178 153 / .2), 0 8px 18px rgb(0 0 0 / .5); }
   .zaid-app.workspace-shell.dark :is(a.glass-pill, .dash-actions > .index-secondary):hover { background:var(--z-soft); }
 
+  /* ---- checkboxes: one look everywhere, drawn here so every browser shows the same box ---- */
+  .zaid-app.workspace-shell input[type=checkbox]:not(.light-doc *) {
+    --box:16px; appearance:none; position:relative; display:inline-grid; place-content:center; flex:none; box-sizing:border-box;
+    width:var(--box); height:var(--box); min-width:0; min-height:0; padding:0; vertical-align:-3px; cursor:pointer;
+    border:1px solid var(--z-control); border-radius:3px; background:var(--z-paper); box-shadow:none;
+  }
+  .zaid-app.workspace-shell.phone-mode input[type=checkbox]:not(.light-doc *) { --box:20px; }
+  .zaid-app.workspace-shell input[type=checkbox]:not(.light-doc *)::before {
+    content:''; width:calc(var(--box) - 2px); height:calc(var(--box) - 2px); background:var(--z-on-accent); opacity:0;
+    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='black' stroke-width='2.2'%3E%3Cpath d='m2.6 7.4 2.9 2.9 6-6.6'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  /* A larger place to click than the box itself. */
+  .zaid-app.workspace-shell input[type=checkbox]:not(.light-doc *)::after { content:''; position:absolute; inset:-6px; }
+  .zaid-app.workspace-shell input[type=checkbox]:checked:not(.light-doc *) { border-color:var(--z-accent); background:var(--z-accent); }
+  .zaid-app.workspace-shell input[type=checkbox]:checked:not(.light-doc *)::before { opacity:1; }
+  .zaid-app.workspace-shell input[type=checkbox]:disabled:not(.light-doc *) { opacity:.45; cursor:not-allowed; }
+  @media (hover:hover) and (pointer:fine) {
+    .zaid-app.workspace-shell input[type=checkbox]:not(:disabled, .light-doc *):hover { border-color:var(--z-accent); }
+    .zaid-app.workspace-shell input[type=checkbox]:checked:not(:disabled, .light-doc *):hover { border-color:var(--z-action-hover); background:var(--z-action-hover); }
+  }
+  @media (forced-colors:active) {
+    .zaid-app.workspace-shell input[type=checkbox]:not(.light-doc *) { appearance:auto; }
+    .zaid-app.workspace-shell input[type=checkbox]:not(.light-doc *)::before { content:none; }
+  }
+
   /* ---- motion: a soft lift on hover, a short staggered fade-in on Today (other pages: lib/useEntrance.ts). Only position and opacity move, so it stays smooth. ---- */
   @media (prefers-reduced-motion:no-preference) {
     .zaid-app :is(.index-primary, .index-secondary, a.glass-pill, .dash-week a):not(.light-doc *) {
@@ -337,6 +362,10 @@
       .zaid-app :is(.index-primary, .index-secondary, a.glass-pill, .dash-week a):not(:disabled, [aria-disabled=true], .light-doc *):hover { translate:0 -2px; box-shadow:var(--lift-shadow); }
     }
     .zaid-app :is(.index-primary, .index-secondary, a.glass-pill, .dash-week a):not(:disabled, [aria-disabled=true], .light-doc *):active { translate:0 0; box-shadow:none; transition-duration:80ms; }
+
+    .zaid-app input[type=checkbox]:not(.light-doc *) { transition:background-color 120ms var(--z-ease), border-color 120ms var(--z-ease); }
+    .zaid-app input[type=checkbox]:not(.light-doc *)::before { transition:opacity 80ms linear, scale 160ms var(--z-ease); scale:.6; }
+    .zaid-app input[type=checkbox]:checked:not(.light-doc *)::before { scale:1; }
 
     @keyframes dash-in { from { opacity:0; translate:0 14px; } }
     .dash > *, .dash-week > li, .dash-columns > section > * { animation:dash-in 480ms var(--z-ease) var(--in, 0ms) backwards; }

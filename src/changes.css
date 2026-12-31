@@ -16,7 +16,6 @@
 .change-list-items{list-style:none;padding:0;margin:0;}
 .change-list-items li{display:flex;align-items:flex-start;gap:16px;padding:20px 0;border-bottom:1px solid var(--z-line)}
 .change-list-check{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;cursor:pointer}
-.change-list-check input{width:18px;height:18px;accent-color:var(--z-accent)}
 .change-list-copy{flex:1;min-width:0;overflow-wrap:anywhere}
 .change-list-copy h3{font-size:var(--size-lead);font-weight:600;margin:7px 0}
 .change-list-copy p{white-space:pre-wrap;line-height:1.6;margin:8px 0}

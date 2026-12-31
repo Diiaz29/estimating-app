@@ -22,4 +22,3 @@
 .app-setting span { display:grid; gap:2px; }
 .app-setting strong { font-size:var(--size-lead); font-weight:500; }
 .app-setting small { color:var(--z-muted); font-size:var(--size-text); line-height:1.4; }
-.app-setting input { flex:none; width:24px; height:24px; accent-color:var(--z-accent); }

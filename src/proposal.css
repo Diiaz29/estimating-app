@@ -23,7 +23,7 @@
   .zaid-app .proposal-options textarea { display:block; width:100%; margin:4px 0 0; color:var(--z-ink); }
   .proposal-options small { display:block; margin-top:4px; color:var(--z-muted); font-size:var(--size-text); line-height:1.45; }
   .proposal-options > .proposal-check { flex:1 1 280px; display:flex; align-items:flex-start; gap:10px; padding-top:24px; color:var(--z-ink); cursor:pointer; }
-  .zaid-app .proposal-check input { flex:none; width:18px; height:18px; min-height:0; margin:3px 0 0; accent-color:var(--z-accent); }
+  .zaid-app .proposal-check input { margin:3px 0 0; }
   .proposal-note { max-width:80ch; margin:0; padding:0 20px 16px; color:var(--z-muted); font-size:var(--size-text); }
   .proposal-note a { color:var(--z-ink); text-decoration:underline; }
   .proposal-note strong { color:var(--z-ink); }

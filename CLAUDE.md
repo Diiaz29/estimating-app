@@ -93,6 +93,7 @@ can open, read those tables through `priceFree()` (`src/lib/priceFree.ts`) and n
 - Text on screen uses six sizes only, set as `--size-*` in `src/base.css` (12, 14, 16, 20, 28 and one extra-large). Don't add a new
   pixel size. Customer documents (`.light-doc`) keep their own.
 - Hover effects go only on things that do something when clicked, never on plain cards or table rows.
+- Every checkbox is a plain `<input type="checkbox">`, drawn once in `src/look.css`. Don't size or color one on its page.
 - New buttons use `index-primary` or `index-secondary`, so they share the same colors, hover lift and press as the rest. Don't style one from scratch.
 - Pricing/schedule/format logic goes in `src/lib` as pure functions **with tests** — that's the
   tested core. Components stay thin.

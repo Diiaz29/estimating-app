@@ -28,7 +28,6 @@
   .room-fields label { display:flex; align-items:center; gap:8px; color:var(--z-muted); white-space:nowrap; }
   .zaid-app .zaid-bid-layout .room-fields label > input:not([type=checkbox]) { min-height:36px; padding:6px 8px; border:1px solid var(--z-control); border-radius:5px; font-size:var(--size-text); }
   .zaid-app .zaid-bid-layout .room-option { min-height:36px; color:var(--z-ink); cursor:pointer; }
-  .zaid-app .zaid-bid-layout .room-option > input { width:18px; height:18px; min-height:0; accent-color:var(--z-accent); }
   .room-co { padding:4px 10px; border-radius:4px; background:#f7dabd; color:#6b3600; font-weight:600; }
   .room-tools { gap:4px; }
   .zaid-app .room-settings .room-tools button { font-weight:400; display:inline-flex; align-items:center; gap:5px; min-height:36px; padding:0 8px; border-radius:5px; color:var(--z-muted); font-size:var(--size-text); }

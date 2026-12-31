@@ -32,13 +32,13 @@
   .contractor-picker-list ul { max-height:min(260px,40svh); margin:8px 0; padding:0; overflow-y:auto; list-style:none; }
   .contractor-picker-list label { display:flex; align-items:center; gap:12px; min-height:40px; padding:4px 6px; border-radius:5px; font-size:var(--size-text); cursor:pointer; }
   .contractor-picker-list label:hover { background:var(--z-soft); }
-  .zaid-app .contractor-picker-list label input { flex:none; width:18px; height:18px; min-height:0; margin:0; }
+  .zaid-app .contractor-picker-list label input { margin:0; }
   .contractor-picker-list label span { min-width:0; overflow-wrap:anywhere; }
   .contractor-picker-end { display:flex; align-items:center; justify-content:space-between; gap:12px; color:var(--z-muted); font-size:var(--size-text); }
 
   .new-bid-rooms { margin:8px 0 0; padding:0; list-style:none; }
   .new-bid-rooms label { display:flex; gap:12px; padding:10px 0; font-size:var(--size-text); line-height:1.5; cursor:pointer; }
-  .zaid-app .new-bid-rooms input { flex:none; width:18px; height:18px; min-height:0; margin:2px 0 0; }
+  .zaid-app .new-bid-rooms input { margin:3px 0 0; }
   .new-bid-rooms strong { font-weight:600; }
   .new-bid-rooms em { margin-left:8px; color:var(--z-muted); font-style:normal; }
   .new-bid-rooms small { display:block; color:var(--z-muted); font-size:var(--size-text); }

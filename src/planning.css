@@ -62,7 +62,6 @@
   .profit-scope { padding:12px 20px; }
   .profit-scope p { flex:1 1 320px; }
   .profit-scope label { display:flex; align-items:center; gap:8px; font-size:var(--size-note); cursor:pointer; }
-  .profit-scope input { width:17px; height:17px; accent-color:var(--z-accent); }
   .profit-list, .profit-item { border-top:1px solid var(--z-line); }
   .profit-job-row, .profit-group {
     display:grid; grid-template-columns:minmax(0,2.5fr) 1fr 1.1fr .9fr 1fr 1fr 106px; align-items:center;

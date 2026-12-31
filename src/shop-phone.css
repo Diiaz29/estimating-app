@@ -71,7 +71,6 @@
   .shop-extra[open] { display:grid; gap:14px; }
   .shop-extra > label { display:block; margin-top:10px; }
   .shop-extra > .shop-check { display:flex; align-items:center; gap:10px; min-height:44px; }
-  .shop-check input { width:22px; height:22px; }
   .shop-saved { font-weight:500; }
   .shop-saved:empty { display:none; }
   .shop-saved .ui-icon { display:inline; width:20px; height:20px; margin-right:6px; vertical-align:-4px; }

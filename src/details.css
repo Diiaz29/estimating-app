@@ -18,7 +18,7 @@
   .zaid-app .detail-address .copy-address-control { margin:0; }
   .detail-address [role=status]:empty { display:none; }
   .detail-check { display:inline-flex; align-items:center; gap:10px; min-height:44px; font-size:var(--size-text); cursor:pointer; }
-  .zaid-app .detail-check input { flex:none; width:18px; height:18px; min-height:0; margin:0; accent-color:var(--z-accent); }
+  .zaid-app .detail-check input { margin:0; }
 
   .detail-contractors ul { margin:8px 0 12px; padding:0; list-style:none; }
   .detail-contractors li { display:flex; flex-wrap:wrap; align-items:center; gap:0 14px; min-height:48px; border-bottom:1px solid var(--z-line); font-size:var(--size-text); }

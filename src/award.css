@@ -24,7 +24,7 @@
   .award-options label > span:first-of-type { flex:1; min-width:0; overflow-wrap:anywhere; }
   .award-options p { margin:8px 0 0; color:var(--z-muted); font-size:var(--size-text); }
   .award-check { display:flex; align-items:center; gap:10px; min-height:44px; font-size:var(--size-text); cursor:pointer; }
-  .zaid-app :is(.award-options,.award-check) input[type=checkbox] { flex:none; width:18px; height:18px; min-height:0; margin:0; accent-color:var(--z-accent); }
+  .zaid-app :is(.award-options,.award-check) input[type=checkbox] { margin:0; }
   .award-negotiated { margin:4px 0 0 28px; }
   .award-total { display:flex; align-items:baseline; justify-content:space-between; gap:16px; margin:0; padding-top:14px; border-top:1px solid var(--z-line); font-size:var(--size-text); font-weight:600; }
   .award-total small { color:var(--z-muted); font-size:var(--size-text); font-weight:400; }
