@@ -10,6 +10,7 @@ const reviews = new Map<string, Row>()
 const revisions: Row[] = []
 const notes: Row[] = []
 const followups: Row[] = []
+const awards = new Map<string, Row>()
 const assigned = new Map<string, string>()
 const now = () => new Date().toISOString()
 const rowsOf = (body: unknown) => (Array.isArray(body) ? body : body ? [body] : []) as Row[]
@@ -130,6 +131,10 @@ export function reviewReply(saved: Saved, me: string, method: string, path: stri
       const mine = revisions.filter(r => (!eq('bid_id') || r.bid_id === eq('bid_id')) && (!eq('id') || r.id === eq('id')) && (query.get('rev_number') !== 'not.is.null' || r.rev_number != null))
       return mine.length ? list([...mine, ...rowsOf(recorded)].sort((a, b) => Number(b.rev_number ?? 0) - Number(a.rev_number ?? 0))) : null
     }
+    if (path === 'bid_awards' && awards.size) {
+      const wanted = query.get('bid_id')
+      return list([...[...awards.values()].filter(a => !wanted || wanted.includes(a.bid_id as string)), ...rowsOf(recorded).filter(r => !awards.has(r.bid_id as string))])
+    }
     if (path === 'bid_followups' && followups.length) {
       const wanted = query.get('bid_id') ?? ''
       return list([...followups.filter(f => wanted.includes(f.bid_id as string)).reverse(), ...rowsOf(recorded)])
@@ -147,6 +152,11 @@ export function reviewReply(saved: Saved, me: string, method: string, path: stri
   if (path === 'rpc/transition_bid_review') return transition(saved, me, first.p_action as string, first)
   if (path === 'rpc/return_bid_review_to_estimator') return transition(saved, me, 'return', first)
   if (path === 'rpc/record_bid_followup') return followUp(saved, me, first)
+  if (path === 'bid_awards' && method === 'POST') {
+    const row = { created_at: now(), updated_at: now(), ...first }
+    awards.set(first.bid_id as string, row)
+    return { body: single ? row : [row], status: 201 }
+  }
   if (path === 'revisions' && method === 'POST') {
     const row = { id: crypto.randomUUID(), note: null, created_at: now(), ...first }
     revisions.push(row)

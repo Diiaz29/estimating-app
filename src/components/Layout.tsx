@@ -17,6 +17,7 @@ import { useEntrance } from '../lib/useEntrance'
 import ComputerOnly from './ComputerOnly'
 import '../phone.css'
 import '../today.css'
+import Confetti from './Confetti'
 import { BidReviewNotificationsProvider, ReviewNotificationBadge } from './BidReviewNotifications'
 import { ProjectNavigationProvider, useProjectNavigation } from './ProjectNavigation'
 
@@ -149,6 +150,7 @@ function WorkspaceLayout() {
 
   return (
     <div className={`zaid-app workspace-shell min-h-svh bg-slate-100 print:bg-white ${phone ? pageTitle ? 'phone-mode' : 'phone-mode phone-untitled' : ''} ${pageTitle ? 'workspace-title-in-header' : ''} ${dark ? 'dark' : ''} ${menuOpen ? 'workspace-menu-open' : ''} ${pathname === '/' ? 'is-today' : ''} ${pathname.startsWith('/bids/') ? 'is-project' : ''} ${fullWidth ? 'workspace-plan-room' : ''} ${pathname.endsWith('/plans/room') ? 'workspace-edge-to-edge' : ''}`}>
+      <Confetti />
       {menuOpen && <button className="workspace-backdrop print:hidden" tabIndex={-1} aria-label="Close workspace navigation" onClick={() => setMenuOpen(false)} />}
       <aside id="workspace-navigation" ref={drawer} role={menuOpen ? 'dialog' : undefined} aria-modal={menuOpen || undefined} onKeyDown={handleDrawerKey} className="workspace-sidebar print:hidden" aria-label="Workspace navigation">
         <button className="workspace-drawer-close" aria-label="Close workspace navigation" onClick={() => setMenuOpen(false)}>Close</button>

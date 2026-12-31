@@ -6,5 +6,5 @@ anywhere without signing in and never contacts the live database. Not part of th
 
 `npx vite build -c preview/vite.config.ts` writes `preview/dist`.
 
-`reviews.ts` stands in for the review steps (submit, approve, send back, sign, mark as sent), so they can be tried on the made-up
+`reviews.ts` stands in for the review steps (submit, approve, send back, sign, mark as sent) and the contract recorded with a win, so they can be tried on the made-up
 bids. Everything resets when the page reloads.

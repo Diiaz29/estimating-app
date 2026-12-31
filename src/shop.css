@@ -16,4 +16,6 @@
   }
   .phone-mode .shop-scene { margin:0 0 8px; }
 }
+/* Confetti when a bid is won (Confetti.tsx): over everything, and never in the way of a click. */
+.win-confetti { position:fixed; inset:0; z-index:1000; width:100%; height:100%; pointer-events:none; }
 @media print { .shop-scene { display:none; } }

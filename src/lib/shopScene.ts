@@ -1,3 +1,5 @@
+import { CHEER } from './celebration'
+
 /** The shop from above at an angle, drawn from its real floor plan. Everything is in feet: x runs down to the right, y down to the left, z up. */
 /** What the project is up to, which decides what the office does and which part stands out. */
 export type Act = 'received' | 'pricing' | 'review' | 'sent' | 'won' | 'complete' | 'lost'
@@ -63,7 +65,7 @@ export function backToFront<T extends { from: P3; to: P3 }>(things: T[]): T[] {
   return out
 }
 
-interface Person { at: P3; face: number; look: number; hat?: boolean; apron?: boolean; walk?: number; size?: number; hands?: [P3, P3]; sit?: boolean }
+interface Person { at: P3; face: number; look: number; hat?: boolean; apron?: boolean; walk?: number; size?: number; hands?: [P3, P3]; sit?: boolean; holding?: boolean }
 const TALL = 1.18
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v))
@@ -111,11 +113,13 @@ function mute(fill: string, floor: string, strength: number): string {
   return out
 }
 
-/** Draws the shop `time` seconds in and says how many people are in it. */
-export function drawShop(ctx: Ctx, time: number, c: Look, act: Act = 'won', focus: Focus = focusOf(act)): number {
+/** Draws the shop `time` seconds in and says how many people are in it. `cheer` is how many seconds into celebrating a win they are. */
+export function drawShop(ctx: Ctx, time: number, c: Look, act: Act = 'won', focus: Focus = focusOf(act), cheer = 0): number {
   const t = time % ROUND, round = Math.floor(time / ROUND) % LOAD
   const things: Thing[] = []
   let people = 0, strength = 1
+  // Arms up and hopping together, then back to what they were doing
+  const joy = ease(cheer, 0, 0.45) - ease(cheer, CHEER - 0.6, CHEER), hop = Math.abs(Math.sin(cheer * Math.PI / 0.62)) * joy, wave = Math.sin(cheer * Math.PI * 2 / 0.62) * 0.3
   const tone = (fill: string) => mute(fill, c.floor, strength)
   const poly = (points: P3[], fill: string) => {
     ctx.beginPath()
@@ -143,10 +147,10 @@ export function drawShop(ctx: Ctx, time: number, c: Look, act: Act = 'won', focu
   /** A packed box; `taped` runs the tape across the top. */
   const carton = (x: number, y: number, z: number, taped = 1, w = 2.6, d = 2.6, h = 2.4) => { cube(x, y, z, w, d, h, c.box); if (taped <= 0) return; onTop(x, y + d * 0.4, z + h + 0.01, w * taped, d * 0.2, c.tapeBox); if (taped === 1) onX(x + w, y + d * 0.4, z + h * 0.55, d * 0.2, h * 0.45, shade(c.tapeBox, -0.14)) }
 
-  function person({ at: [x, y, z], face, look, hat, apron, walk, hands, sit, size = 1 }: Person) {
+  function person({ at: [x, y, z], face, look, hat, apron, walk, hands, sit, holding, size = 1 }: Person) {
     people++
     const fx = Math.cos(face), fy = Math.sin(face), rx = -fy, ry = fx, k = TALL * size
-    const step = walk === undefined ? 0 : Math.sin(walk), bob = walk === undefined ? 0 : Math.abs(Math.cos(walk)) * 0.12
+    const step = walk === undefined ? 0 : Math.sin(walk) * (1 - joy), bob = (walk === undefined ? 0 : Math.abs(Math.cos(walk)) * 0.12) + (sit ? 0 : hop * 1.1)
     /** From forward, side and up to a spot in the shop. */
     const to = (f: number, s: number, u: number): P3 => [x + (fx * f + rx * s) * k, y + (fy * f + ry * s) * k, z + u * k + bob]
     const shirt = SHIRT[look % 4], skin = SKIN[look % 3], hair = HAIR[look % 3]
@@ -165,7 +169,8 @@ export function drawShop(ctx: Ctx, time: number, c: Look, act: Act = 'won', focu
     }
     const near = rx + ry > 0 ? 1 : -1, ahead = fx + fy
     const rest: [P3, P3] = [[-step * 0.8, 1, 2.6], [step * 0.8, -1, 2.6]]
-    const [right, left] = hands ?? rest
+    const raise = (hand: P3, s: number): P3 => joy > 0 ? between(hand, holding ? [1.5, s * 0.8, 6.3] : [0.35, s * (1.5 + wave * s), sit ? 6.1 : 6.9], joy) : hand
+    const right = raise((hands ?? rest)[0], 1), left = raise((hands ?? rest)[1], -1)
     const farArm = () => arm(-near, near > 0 ? left : right), nearArm = () => arm(near, near > 0 ? right : left)
     leg(-near, -near * step); leg(near, near * step)
     farArm()
@@ -182,7 +187,10 @@ export function drawShop(ctx: Ctx, time: number, c: Look, act: Act = 'won', focu
     ctx.beginPath(); ctx.arc(hx - gx * r * 0.62, hy - gy * r * 0.45 - r * 0.5, r * 1.08, 0, 7); ctx.fillStyle = tone(hat ? c.ink : hair); ctx.fill(); ctx.restore()
     if (hat) { ctx.beginPath(); ctx.ellipse(hx + gx * r * 0.75, hy + gy * r * 0.6 - r * 0.3, r * 0.62, r * 0.24, Math.atan2(gy, gx), 0, 7); ctx.fillStyle = tone(c.ink); ctx.fill() }
   }
-  const worker = (who: Person, carry?: () => void, reach = 0, part?: keyof Focus) => {
+  const worker = (doing: Person, carry?: () => void, reach = 0, part?: keyof Focus) => {
+    // They turn to us for a cheer, unless they have a box in their hands
+    const turn = Math.atan2(Math.sin(Math.PI / 4 - doing.face), Math.cos(Math.PI / 4 - doing.face))
+    const who = joy > 0 && !carry && !doing.sit ? { ...doing, face: doing.face + turn * joy } : { ...doing, holding: !!carry }
     const [x, y, z] = who.at
     add([x - 0.6 , y - 0.6, z], [1.2 + Math.max(0, Math.cos(who.face)) * reach, 1.2 + Math.max(0, Math.sin(who.face)) * reach, 7], () => {
       const inFront = Math.cos(who.face) + Math.sin(who.face) > 0
@@ -360,12 +368,12 @@ export function drawShop(ctx: Ctx, time: number, c: Look, act: Act = 'won', focu
     // One loader walks the box from the packing table to its place on the truck
     const walked = TO_TRUCK * steady(t, 1, 11) + (THERE_AND_BACK - TO_TRUCK) * steady(t, 12.6, 23.2)
     const { at, face } = along(LOADING, walked), full = t > 0.6 && t < 11.6, out = ease(t, 0, 0.6) - ease(t, 11.6, 12.2)
-    const inHands: P3 = [at[0] + Math.cos(face) * 2.1 - 1.3, at[1] + Math.sin(face) * 2.1 - 1.3, at[2] + 3.1]
+    const inHands: P3 = [at[0] + Math.cos(face) * 2.1 - 1.3, at[1] + Math.sin(face) * 2.1 - 1.3, at[2] + 3.1 + joy * 3.6 + hop * 1.1]
     const moving = (t > 1 && t < 11) || (t > 12.6 && t < 23.2)
     worker({ at, face, look: 1, apron: true, walk: moving ? walked * 1.05 : 0, hands: out > 0.02 ? [[1.3 * out, 1 - 0.2 * out, 2.6 + 0.4 * out], [1.3 * out, -1 + 0.2 * out, 2.6 + 0.4 * out]] : undefined },
       full ? () => carton(...inHands) : undefined, full ? 2.6 : 0)
-    const hop = t <= 0.6 ? between([24.6, 47.3, 2.8], inHands, ease(t, 0, 0.6)) : t >= 11.6 && t <= 12.4 ? between(inHands, SLOTS[round], ease(t, 11.6, 12.4)) : null
-    if (hop) add(hop, [2.6, 2.6, 2.4], () => carton(...hop))
+    const passing = t <= 0.6 ? between([24.6, 47.3, 2.8], inHands, ease(t, 0, 0.6)) : t >= 11.6 && t <= 12.4 ? between(inHands, SLOTS[round], ease(t, 11.6, 12.4)) : null
+    if (passing) add(passing, [2.6, 2.6, 2.4], () => carton(...passing))
   } else {
     // The job is finished: the kitchen, in place, with someone giving it a last wipe
     cube(46, 2, -0.6, 21, 15, 0.8, c.wood2)

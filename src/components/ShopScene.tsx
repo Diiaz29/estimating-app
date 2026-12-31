@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { DARK, drawShop, focusOf, FRAME, LIGHT, ROUND, type Act } from '../lib/shopScene'
+import { CHEER, takeCheer } from '../lib/celebration'
 import UiIcon from './UiIcon'
 import '../shop.css'
 
@@ -12,6 +13,8 @@ export default function ShopScene({ act }: { act: Act }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const time = useRef(START)
   const focus = useRef(focusOf(act))
+  /** Seconds into celebrating a win; 0 when at work */
+  const cheer = useRef(0)
   const [paused, setPaused] = useState(() => { try { return localStorage.getItem(PAUSED) === 'yes' } catch { return false } })
   const [still] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
 
@@ -26,7 +29,7 @@ export default function ShopScene({ act }: { act: Act }) {
       ctx.setTransform(1, 0, 0, 1, 0, 0)
       ctx.clearRect(0, 0, el.width, el.height)
       ctx.setTransform(scale, 0, 0, scale, FRAME.left * scale, FRAME.top * scale)
-      drawShop(ctx, time.current, shell?.classList.contains('dark') ? DARK : LIGHT, act, focus.current)
+      drawShop(ctx, time.current, shell?.classList.contains('dark') ? DARK : LIGHT, act, focus.current, cheer.current)
     }
     if (paused || still) {
       focus.current = goal
@@ -42,7 +45,10 @@ export default function ShopScene({ act }: { act: Act }) {
     const step = (now: number) => {
       const passed = Math.min(0.1, before ? (now - before) / 1000 : 0)
       before = now
-      time.current += passed
+      // Work stops while they cheer, and picks up where it left off
+      if (act === 'won' && !cheer.current && takeCheer()) cheer.current = 0.001
+      if (cheer.current) cheer.current = act === 'won' && cheer.current + passed < CHEER ? cheer.current + passed : 0
+      else time.current += passed
       // When the status changes, the parts trade places over about half a second
       const move = (from: number, to: number) => from + Math.sign(to - from) * Math.min(Math.abs(to - from), passed * 2)
       const { office, shop, dock } = focus.current

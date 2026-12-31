@@ -7,7 +7,7 @@ import { useAutosave } from '../lib/useAutosave'
 import { useBidReview } from '../lib/useBidReview'
 import { checkedWrite } from '../lib/saveQueue'
 import SaveFeedback from '../components/SaveFeedback'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { savesSettled } from '../lib/autosave'
@@ -25,6 +25,7 @@ import BidEstimatorAssignment from '../components/BidEstimatorAssignment'
 import BidContractors from '../components/BidContractors'
 import { loadBidArchives, setBidArchived } from '../lib/bidArchives'
 import { duplicateBid } from '../lib/duplicateBid'
+import { celebrateWin } from '../lib/celebration'
 import { notifyProjectChanged } from '../lib/projectEvents'
 import { projectTabs } from '../lib/navigation'
 import { usePhone } from '../lib/phone'
@@ -118,6 +119,7 @@ export default function BidDetail() {
   }, [bid?.status, location.hash])
 
   // Sliding the stage bar to Won opens the window that records the contract.
+  const justWon = useRef(false) // still true if a later step of winning has to be tried again
   const markWon = !!(location.state as { markWon?: boolean } | null)?.markWon
   useEffect(() => {
     if (!markWon || !bid || !contractorsReady) return
@@ -197,6 +199,7 @@ export default function BidDetail() {
         await details.flush()
         await checkedWrite(supabase!.from('bids').update({ status: 'won' }).eq('id', bid.id).select('id').single())
         won = true
+        justWon.current = true
         setBid(current => current && { ...current, status: 'won' })
         setProjectStatus(bid.id, 'won')
       }
@@ -211,6 +214,8 @@ export default function BidDetail() {
       }
       setWinner(null)
       notifyProjectChanged()
+      if (justWon.current) celebrateWin()
+      justWon.current = false
     } catch (e) {
       setConversionError((won ? 'The job is marked Won. ' : '') + 'Could not confirm the ' + step + '. ' + (e instanceof Error ? e.message : 'Try again.'))
     } finally { setBusy(false) }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { CHEER } from './celebration'
 import { along, backToFront, drawShop, ease, LIGHT, LOAD, ROUND, shopAct, type Act, type P3 } from './shopScene'
 
 const ACTS: Act[] = ['received', 'pricing', 'review', 'sent', 'won', 'complete', 'lost']
@@ -31,6 +32,15 @@ describe('the shop scene', () => {
       const first = sketch(), last = sketch()
       drawShop(first.ctx, 3, LIGHT, act); drawShop(last.ctx, 3 + ROUND * LOAD, LIGHT, act)
       expect(last.spots).toEqual(first.spots)
+    }
+  })
+
+  it('cheers with the same crew, and starts and ends exactly at work', () => {
+    const at = (t: number, cheer: number) => { const { ctx, spots } = sketch(); return { people: drawShop(ctx, t, LIGHT, 'won', undefined, cheer), spots } }
+    for (let t = 0; t < ROUND; t += 1.3) {
+      for (let cheer = 0; cheer < CHEER; cheer += 0.4) { const seen = at(t, cheer); expect(seen.people).toBe(8); expect(seen.spots.every(Number.isFinite)).toBe(true) }
+      expect(at(t, 2).spots).not.toEqual(at(t, 0).spots)
+      expect(at(t, CHEER).spots).toEqual(at(t, 0).spots)
     }
   })
 
