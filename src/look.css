@@ -302,8 +302,9 @@
 
   @media (prefers-reduced-transparency:reduce) { .zaid-app.workspace-shell { --glass:var(--z-paper); } }
 
-  /* A dark shadow can't show on a dark page, so dark mode lifts with a sand edge and glow. */
-  .zaid-app.workspace-shell.dark { --lift-shadow:0 0 0 1px rgb(199 178 153 / .5), 0 6px 22px rgb(199 178 153 / .3); }
+  /* A dark shadow can't show on a dark page, so dark mode lifts with a faint light edge over a deep, soft shadow. No glow. */
+  .zaid-app.workspace-shell.dark { --lift-shadow:0 0 0 1px rgb(199 178 153 / .2), 0 8px 18px rgb(0 0 0 / .5); }
+  .zaid-app.workspace-shell.dark :is(a.glass-pill, .dash-actions > .index-secondary):hover { background:var(--z-soft); }
 
   /* ---- motion: a soft lift on hover, a short staggered fade-in on Today. Only position and opacity move, so it stays smooth. ---- */
   @media (prefers-reduced-motion:no-preference) {
