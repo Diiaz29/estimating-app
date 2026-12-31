@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 
 const RISE: Keyframe[] = [{ opacity: 0, translate: '0 14px' }, { opacity: 1, translate: '0 0' }]
-const FADE: Keyframe[] = [{ opacity: 0 }, { opacity: 1 }]
 const EASE = 'cubic-bezier(.16, 1, .3, 1)'
 const loading = '.page-loading, p[role="status"]'
 
@@ -33,8 +32,8 @@ export function useEntrance(main: RefObject<HTMLElement | null>, pathname: strin
     if (!root || pathname.endsWith('/plans/room') || matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
     const running: Animation[] = []
-    const play = (e: Element, index: number, frames = RISE) => {
-      if (e.getBoundingClientRect().top < innerHeight) running.push(e.animate(frames, { duration: 480, delay: Math.min(index, 6) * 60, easing: EASE, fill: 'backwards' }))
+    const play = (e: Element, index: number) => {
+      if (e.getBoundingClientRect().top < innerHeight) running.push(e.animate(RISE, { duration: 480, delay: Math.min(index, 6) * 60, easing: EASE, fill: 'backwards' }))
     }
     let headingDue = !!project && newProject, pageDue = true
     const look = () => {
@@ -44,7 +43,7 @@ export function useEntrance(main: RefObject<HTMLElement | null>, pathname: strin
       if (headingDue && heading) {
         headingDue = false
         lastProject.current = project
-        ;[...heading.children].forEach((e, i) => play(e, i, e.matches('.project-photo') ? FADE : RISE))
+        ;[...heading.children].forEach((e, i) => play(e, i))
       }
       const page = layout ? layout.lastElementChild : root
       if (pageDue && page) {

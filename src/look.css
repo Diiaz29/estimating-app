@@ -1,5 +1,5 @@
 /* The shared look, on top of every page: soft light behind the page, one floating
-   menu, rounded cards, a photo behind each project, six text sizes on an 8px grid.
+   menu, rounded cards, the shop at work beside each project, six text sizes on an 8px grid.
    Screen only; customer documents (.light-doc) keep their own typesetting. */
 @media screen {
   .zaid-app.workspace-shell {
@@ -266,7 +266,7 @@
   .project-stage-note a { font-weight:600; text-decoration:underline; }
   .zaid-app .workspace-project-nav { position:relative; z-index:1; margin:16px 0 24px; padding:0; min-height:0; background:none; }
   .zaid-app .workspace-shell-none, .zaid-app .project-header + .workspace-project-nav { border-radius:0; }
-  .zaid-app .project-header.is-loading { min-height:480px; }
+  .zaid-app .project-header.is-loading { min-height:540px; }
 
   /* The estimate is a work surface: solid panels, no glass behind figures. */
   .zaid-app .estimate-summary-panel :is(.font-bold, strong) { letter-spacing:-.02em; }
