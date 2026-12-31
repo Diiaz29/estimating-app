@@ -59,13 +59,6 @@
     .zaid-app .phone-cards td[data-label]::before { content:attr(data-label); display:block; margin-bottom:4px; color:var(--z-muted); font-size:var(--size-note); font-weight:500; }
     .zaid-app .phone-cards td > input:not([type=checkbox]) { width:100%; text-align:left; }
     .zaid-app .overflow-x-auto:has(> .estimate-items-table) { overflow:visible; }
-    .zaid-app .actuals-compare, .zaid-app .actuals-compare :is(thead, tbody, tfoot) { display:block; }
-    .zaid-app .actuals-compare tr { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:2px 8px; padding:12px 16px; }
-    .zaid-app table.actuals-compare:not(.light-doc *) :is(th, td) { padding:0; font-size:var(--size-text); background:transparent; }
-    .zaid-app table.actuals-compare:not(.light-doc *) th { font-size:var(--size-note); }
-    .zaid-app .actuals-compare td:first-child { grid-column:1 / -1; }
-    .zaid-app .actuals-compare td[colspan] { grid-column:span 2; }
-    .zaid-app .actuals-compare :is(th:first-child, td:empty) { display:none; }
   }
   .zaid-app .zaid-header-tools select { min-width:92px; }
   @media (max-width:800px) {

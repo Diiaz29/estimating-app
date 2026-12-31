@@ -45,7 +45,7 @@ window.fetch = async (input, init) => {
   const path = url.pathname.slice(9)
   const text = request.method === 'GET' || request.method === 'HEAD' ? '' : await request.text()
   const single = request.headers.get('accept')?.includes('vnd.pgrst.object') ? '1' : ''
-  const link = linkReply(request.method, path, url.searchParams, text)
+  const link = linkReply(request.method, path, url.searchParams, text, !!single)
   if (link) return answer(link.body, link.status)
   const key = [request.method, path, [...url.searchParams].map(p => p.join('=')).sort().join('&'), text, single].join('|')
   const hit = saved.get(key) ?? [...saved].find(([k]) => loose(k) === loose(key))?.[1]

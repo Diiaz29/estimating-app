@@ -6,7 +6,7 @@
   .spending-ring > svg { display:block; width:100%; height:auto; }
   .spending-ring g > path { fill:currentColor; stroke:currentColor; stroke-linejoin:round; cursor:pointer; }
   .spending-wipe { fill:none; stroke:#fff; stroke-width:24; stroke-dasharray:100 200; }
-  .spending.has-pick g > path:not(.is-picked) { opacity:.28; }
+  .spending-ring.has-pick g > path:not(.is-picked) { opacity:.28; }
   .spending-ring > p { position:absolute; inset:58.1% 15% auto; translate:0 -50%; margin:0; text-align:center; pointer-events:none; }
   .spending-ring strong { display:block; color:var(--z-ink); font-size:var(--size-title); font-weight:600; line-height:1.2; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
   .spending-ring span { display:block; color:var(--z-muted); font-size:var(--size-text); line-height:1.35; }
@@ -28,17 +28,7 @@
   .estimate-price-parts .spending { padding:0; border-radius:0; background:none; box-shadow:none; }
   .estimate-price-parts .spending-ring > p { inset-inline:24%; }
   .estimate-price-parts .spending ul { margin-inline:-8px; }
-  .estimate-price-parts > p, .job-spending > p { margin:10px 0 0; color:var(--z-muted); font-size:var(--size-text); line-height:1.5; }
-
-  /* With room to spare, the list sits beside the circle. */
-  .job-spending { padding:20px; border-radius:var(--r); background:var(--z-paper); box-shadow:var(--card-shadow); }
-  .zaid-app .job-spending > h2 { margin:0 0 16px; }
-  .job-spending .spending { padding:0; border-radius:0; background:none; box-shadow:none; }
-  @media (min-width:760px) {
-    .job-spending .spending { display:grid; grid-template-columns:232px minmax(0, 1fr); align-items:center; column-gap:32px; }
-    .job-spending .spending-ring { margin:0; }
-    .job-spending .spending-inside { grid-column:2; }
-  }
+  .estimate-price-parts > p { margin:10px 0 0; color:var(--z-muted); font-size:var(--size-text); line-height:1.5; }
 
   @media (prefers-reduced-motion:no-preference) {
     @keyframes ring-wipe { from { stroke-dasharray:0 200; } }

@@ -35,8 +35,8 @@ them by key. When adding a pricing behavior, add a setting — don't inline a co
   zooming), and `src/lib/pdf.ts` is the only place that sets up pdf.js.
 - `src/pages/Finances.tsx` — admin-only money page read from QuickBooks. `src/lib/finances.ts` is its tested maths. It calls a
   `read-books` server function that doesn't exist yet, so outside the preview it says QuickBooks isn't connected.
-  `src/lib/bookLinks.ts` matches QuickBooks jobs to SpotOn jobs by id (`quickbooks_job_links`, admins only); `JobBooks.tsx` shows the matched
-  job's invoices and costs on its Costs page.
+  `src/lib/bookLinks.ts` matches QuickBooks jobs to SpotOn jobs by id (`quickbooks_job_links`, admins only); a job's Costs page
+  (`Actuals.tsx`) is `JobMoney.tsx` (contract, paid, spent, profit; admins only) above `JobCosts.tsx` (one list of costs that opens to receipts and hours).
 - `src/pages/Receipts.tsx` — adding receipts and the expense report. The rows are `src/components/ReceiptList.tsx`, editing one is
   `ReceiptDetails.tsx` (each field saves by itself), and `src/lib/receiptList.ts` is the tested filtering and grouping.
 - `src/components/SpendingRing.tsx` — the open ring that splits an amount by category: spending on Finances, the price on a bid's

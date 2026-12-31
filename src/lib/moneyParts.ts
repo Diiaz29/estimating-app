@@ -32,16 +32,21 @@ export function priceParts(areas: Area[], linesByArea: ReadonlyMap<string, LineI
   ]
 }
 
-type Receipts = Record<'materials' | 'delivery' | 'travel' | 'subs' | 'other', number | null>
-/** What a job has cost so far, in the same rows as the Costs table. */
-export function jobSpending(receipts: Receipts, laborRows: ReturnType<typeof jobLaborCostRows>): Spending[] {
+export type ReceiptKind = 'materials' | 'delivery' | 'travel' | 'subs' | 'other'
+export interface JobCostRow { name: string; estimated: number; /** Null when nothing is recorded yet. */ actual: number | null; from: ReceiptKind | 'shop' | 'install' | 'overhead' }
+/** Every cost of a job, estimated beside so far. Labor comes from hours, the rest from receipts. */
+export function jobCostRows(estimated: Record<ReceiptKind, number>, receipts: { category: ReceiptKind; amount: number | null }[], laborRows: ReturnType<typeof jobLaborCostRows>): JobCostRow[] {
+  const paid = (name: string, kind: ReceiptKind): JobCostRow => {
+    const mine = receipts.filter(r => r.category === kind)
+    return { name, from: kind, estimated: estimated[kind], actual: mine.length ? mine.reduce((sum, r) => sum + Number(r.amount ?? 0), 0) : null }
+  }
   return [
-    { name: 'Materials', amount: receipts.materials ?? 0 },
-    ...laborRows.map(row => ({ name: row.label.replace(/ \(.*\)$/, ''), amount: row.actual ?? 0 })),
-    { name: 'Delivery', amount: receipts.delivery ?? 0 }, { name: 'Travel', amount: receipts.travel ?? 0 },
-    { name: 'Subcontractors', amount: receipts.subs ?? 0 }, { name: 'Other costs', amount: receipts.other ?? 0 },
+    paid('Materials', 'materials'),
+    ...laborRows.map(row => ({ name: row.label.replace(/ \(.*\)$/, ''), from: row.label.startsWith('Shop') ? 'shop' as const : row.label.startsWith('Install') ? 'install' as const : 'overhead' as const, estimated: row.estimated, actual: row.actual })),
+    paid('Delivery', 'delivery'), paid('Travel', 'travel'), paid('Subcontractors', 'subs'), paid('Other costs', 'other'),
   ]
 }
+export const jobSpending = (rows: JobCostRow[]): Spending[] => rows.map(r => ({ name: r.name, amount: r.actual ?? 0 }))
 
 /** Money back has no size to draw, so it is said in words. */
 export function creditNote(rows: Spending[]): string | null {

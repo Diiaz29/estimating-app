@@ -1,0 +1,97 @@
+/* A job's Costs page: one line of totals, then one list of costs that opens to its receipts and hours. */
+@media screen {
+  .job-card { padding:20px; border-radius:var(--r); background:var(--z-paper); box-shadow:var(--card-shadow); }
+  .zaid-app .job-card h2 { margin:0; font-size:var(--size-section); font-weight:600; }
+  .job-quiet { margin:0; color:var(--z-muted); font-size:var(--size-text); line-height:1.5; }
+  .job-quiet > a { color:var(--z-ink); font-weight:600; text-decoration:underline; text-underline-offset:3px; }
+  .job-card b { color:var(--z-ink); font-weight:600; }
+  .job-card summary { width:fit-content; min-height:32px; cursor:pointer; color:var(--z-ink); font-size:var(--size-text); font-weight:600; line-height:32px; }
+
+  .job-money > dl { display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:16px 24px; margin:0; }
+  .job-money :is(dt, dd) { margin:0; color:var(--z-muted); font-size:var(--size-text); }
+  .job-money dd > strong { display:block; color:var(--z-ink); font-size:var(--size-title); line-height:1.25; font-weight:600; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
+  .job-money > .job-quiet { margin-top:12px; }
+  .job-match { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px 24px; margin-top:16px; padding:12px 12px 12px 16px; border-radius:16px; background:var(--z-soft); }
+  .job-match > p { flex:1 1 280px; margin:0; font-size:var(--size-text); line-height:1.5; }
+  .zaid-app .job-match .index-secondary { background:var(--z-paper); }
+  .job-money-foot { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:4px 24px; margin-top:12px; }
+  .job-money-foot:empty { display:none; }
+  .job-money-foot > details[open] { flex:1 1 100%; }
+  .job-money-foot table { margin-top:4px; }
+  .job-money-foot :is(td, tr) { padding-inline:0; }
+
+  .job-costs { --shade-1:#40362f; --shade-2:#6d5c4f; --shade-3:#94806c; --shade-4:#b49b7d; --shade-5:#cbb698; --shade-6:#ddd1c3; }
+  .dark .job-costs { --shade-1:#f1e4d3; --shade-2:#d3bd9f; --shade-3:#b39b7d; --shade-4:#96826c; --shade-5:#7c6c5d; --shade-6:#645a50; }
+  .job-costs.is-dropping { outline:2px dashed var(--z-ink); outline-offset:-2px; }
+  .job-costs > header { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:8px; }
+  .job-add { display:grid; grid-template-columns:150px 130px minmax(0, 1fr) auto; align-items:end; gap:12px; margin:8px 0 16px; padding:16px; border-radius:16px; background:var(--z-soft); }
+  .job-add > label:not(.index-primary) { display:grid; gap:6px; font-size:var(--size-text); font-weight:500; }
+  .job-add > .index-primary { display:inline-flex; align-items:center; justify-content:center; white-space:nowrap; cursor:pointer; }
+  .job-add > p { grid-column:1 / -1; }
+  .job-costs-body { display:grid; grid-template-columns:232px minmax(0, 1fr); gap:32px; align-items:start; }
+  .job-costs-body > div { position:sticky; top:96px; padding-top:20px; }
+  .job-costs .spending-ring { margin:0 auto; }
+
+  .job-costs table { width:100%; border-collapse:collapse; font-size:var(--size-text); font-variant-numeric:tabular-nums; }
+  .zaid-app .zaid-page .job-card.job-costs :is(thead, tr, th, td) { background:none; }
+  .zaid-app .zaid-page .job-card.job-costs :is(th, td) { padding:0 0 0 16px; border:0; color:var(--z-ink); font-size:var(--size-text); font-weight:400; text-align:right; white-space:nowrap; letter-spacing:0; text-transform:none; }
+  .zaid-app .zaid-page .job-card.job-costs thead th { height:36px; color:var(--z-muted); font-size:var(--size-note); font-weight:600; }
+  .zaid-app .zaid-page .job-card.job-costs tfoot :is(th, td) { font-weight:600; }
+  @media (min-width:761px) {
+    .zaid-app .zaid-page .job-card.job-costs tr > :first-child { width:42%; padding-left:0; text-align:left; white-space:normal; }
+    .zaid-app .zaid-page .job-card.job-costs :is(tbody > tr:not(.job-inside), tfoot > tr) > * { height:56px; border-top:1px solid var(--z-line); }
+    .zaid-app .zaid-page .job-card.job-costs tbody > tr:first-child > * { border-top-color:var(--z-line); }
+  }
+  .job-costs tbody th > button { display:grid; grid-template-columns:12px minmax(0, 1fr) 16px; align-items:center; gap:12px; width:100%; min-height:55px; padding:6px 0; color:var(--z-ink); font-weight:500; text-align:left; }
+  .job-costs th > button > i { width:12px; height:12px; border-radius:4px; box-shadow:inset 0 0 0 1.5px var(--z-line); }
+  .job-costs th > button > i[style] { box-shadow:none; }
+  .job-costs th > button > svg { width:14px; height:14px; color:var(--z-muted); }
+  .job-costs th > button:hover > span > span { text-decoration:underline; text-underline-offset:3px; text-decoration-color:var(--z-control); }
+  .job-costs small { display:block; margin-top:1px; color:var(--z-muted); font-size:var(--size-text); font-weight:400; }
+  .job-none { color:var(--z-muted); }
+  .zaid-app .zaid-page .job-card.job-costs .job-inside > td { width:auto; padding:0 0 16px; }
+  .job-inside > td > div { display:grid; gap:12px; padding:16px; border-radius:16px; background:var(--z-soft); }
+  .job-inside .job-quiet .records-quiet { padding-left:0; }
+  .job-hours > label { display:grid; gap:6px; max-width:200px; font-size:var(--size-text); font-weight:500; }
+  .job-hours > .job-quiet { margin-top:8px; }
+  .job-hours > .records-quiet { padding-left:0; }
+  .job-receipts { list-style:none; display:grid; gap:8px; margin:0; padding:0; }
+  .job-receipts > li { display:grid; grid-template-columns:minmax(120px, 1fr) 146px 104px 136px auto; gap:8px; align-items:center; }
+  .zaid-app .job-receipts .input { width:100%; min-width:0; height:40px; margin:0; padding:0 10px; background:var(--z-paper); font-size:var(--size-text); }
+  .job-receipts > li > span { display:flex; gap:8px; }
+
+  .job-costs > details { margin-top:8px; }
+  .job-costs > .job-books { margin-top:16px; }
+  .job-books ul { list-style:none; margin:8px 0; padding:0; font-size:var(--size-text); font-variant-numeric:tabular-nums; }
+  .job-books li { display:grid; grid-template-columns:56px minmax(0, 2fr) minmax(0, 3fr) 96px; gap:16px; padding:6px 0; }
+  .job-books li > span { color:var(--z-muted); }
+  .job-books li > b:last-child { text-align:right; }
+  .job-how > * + * { margin-top:4px; }
+  .job-notes > h2 { margin-bottom:12px; }
+
+  @media (max-width:1180px) {
+    .job-costs-body { grid-template-columns:minmax(0, 1fr); gap:12px; }
+    .job-costs-body > div { position:static; padding:0; }
+  }
+  @media (max-width:1000px) { .job-money > dl { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+  @media (max-width:760px) {
+    .job-add { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+    .job-add > label:nth-of-type(n+3) { grid-column:1 / -1; }
+    .job-receipts > li { grid-template-columns:repeat(2, minmax(0, 1fr)); padding-bottom:12px; }
+    .job-receipts > li > input:first-child { grid-column:1 / -1; }
+    .job-costs thead { display:none; }
+    .zaid-app .zaid-page .job-card.job-costs :is(table, tbody, tfoot) { display:block; }
+    .zaid-app .zaid-page .job-card.job-costs :is(tbody > tr, tfoot > tr) { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:2px 8px; padding:8px 0; border-top:1px solid var(--z-line); }
+    .zaid-app .zaid-page .job-card.job-costs :is(tbody > tr, tfoot > tr) > :is(th, td) { width:auto; height:auto; padding:0; border:0; text-align:left; white-space:normal; }
+    .zaid-app .zaid-page .job-card.job-costs tr > :is(th, [colspan]) { grid-column:1 / -1; }
+    .zaid-app .zaid-page .job-card.job-costs .job-inside { padding:0 0 12px; border:0; }
+    .job-costs td[data-label]:not(:empty)::before { content:attr(data-label); display:block; color:var(--z-muted); font-size:var(--size-note); }
+    .job-books li { grid-template-columns:minmax(0, 1fr) auto; gap:0 16px; }
+    .job-books li > span:first-child { display:none; }
+    .job-books li > span { grid-row:2; }
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    @keyframes job-open { from { opacity:0; translate:0 -6px; } }
+    .job-inside > td > div, .job-add { animation:job-open 220ms var(--z-ease); }
+  }
+}

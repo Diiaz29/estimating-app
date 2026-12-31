@@ -5,7 +5,7 @@ import { supabase } from './supabase'
 import type { Bid } from './types'
 
 /** Which SpotOn job each QuickBooks job is, and every SpotOn job to choose from. Admins only, in the database too. */
-export function useJobLinks() {
+export function useJobLinks(enabled = true) {
   const [links, setLinks] = useState<JobLink[] | null>(null)
   const [bids, setBids] = useState<Bid[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -16,13 +16,14 @@ export function useJobLinks() {
     setLinks((data ?? []) as JobLink[])
   }, [])
   useEffect(() => {
+    if (!enabled) return
     let current = true
     Promise.all([load(), supabase!.from('bids').select('*').order('created_at', { ascending: false })]).then(([, found]) => {
       if (found.error) throw found.error
       if (current) setBids((found.data ?? []) as Bid[])
     }).catch(e => { if (current) setError(`Job matches could not be loaded. ${errorMessage(e)}`) })
     return () => { current = false }
-  }, [load])
+  }, [load, enabled])
 
   const run = useCallback(async (change: () => Promise<void>) => {
     setSaving(true); setError(null)

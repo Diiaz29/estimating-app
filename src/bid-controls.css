@@ -79,20 +79,7 @@
     text-overflow:ellipsis;
   }
 
-  /* Receipt entry follows the same label/control alignment as time entry. */
-  .zaid-app .zaid-bid-layout .bid-receipt-form {
-    display:grid;
-    grid-template-columns:140px 130px minmax(180px,1fr);
-    align-items:end;
-    gap:16px;
-  }
-  .zaid-app .zaid-bid-layout .bid-receipt-form .input { width:100%; min-width:0; }
-  .zaid-app .zaid-bid-layout .bid-receipt-form > label:last-child { grid-column:1 / -1; justify-self:end; }
-
   @media(max-width:639px) {
     .zaid-app .zaid-bid-layout .input:not(textarea,.light-doc *) { font-size:var(--size-lead); }
-    .zaid-app .zaid-bid-layout .bid-receipt-form { grid-template-columns:repeat(2,minmax(0,1fr)); }
-    .zaid-app .zaid-bid-layout .bid-receipt-form > label:nth-child(3) { grid-column:1 / -1; }
-    .zaid-app .zaid-bid-layout .bid-receipt-form > label:last-child { justify-self:stretch; }
   }
 }

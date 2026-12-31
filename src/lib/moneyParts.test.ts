@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { creditNote, jobSpending, priceParts } from './moneyParts'
+import { creditNote, jobCostRows, jobSpending, priceParts } from './moneyParts'
 import { buildContext, priceBid } from './pricing'
 import type { Area, Assembly, AssemblyMaterial, Bid, LineItem, Material, Setting } from './types'
 
@@ -39,10 +39,15 @@ describe('priceParts', () => {
   })
 })
 
-it('lists what a job has cost in the same rows as the Costs table', () => {
-  const rows = jobSpending({ materials: 500, delivery: null, travel: -20, subs: null, other: 10 }, [
-    { label: 'Shop labor', estimated: 1, actual: 200 }, { label: 'Overhead (shop + install)', estimated: 1, actual: null }])
-  expect(rows.map(r => r.name)).toEqual(['Materials', 'Shop labor', 'Overhead', 'Delivery', 'Travel', 'Subcontractors', 'Other costs'])
+it('lists every cost of a job, and tells nothing recorded from zero', () => {
+  const costs = jobCostRows({ materials: 600, delivery: 5, travel: 6, subs: 7, other: 8 }, [
+    { category: 'materials', amount: 300 }, { category: 'materials', amount: 200 }, { category: 'materials', amount: null }, { category: 'travel', amount: -20 }, { category: 'other', amount: 10 }], [
+    { label: 'Shop labor', estimated: 1, actual: 200 }, { label: 'Install labor', estimated: 1, actual: null }, { label: 'Overhead (shop + install)', estimated: 1, actual: null }])
+  expect(costs.map(r => r.name)).toEqual(['Materials', 'Shop labor', 'Install labor', 'Overhead', 'Delivery', 'Travel', 'Subcontractors', 'Other costs'])
+  expect(costs.map(r => r.from)).toEqual(['materials', 'shop', 'install', 'overhead', 'delivery', 'travel', 'subs', 'other'])
+  expect(costs[0]).toMatchObject({ estimated: 600, actual: 500 })
+  expect(costs[4].actual).toBeNull()
+  const rows = jobSpending(costs)
   expect(sum(rows)).toBe(690)
   expect(creditNote(rows)).toBe('Not in the circle: Travel \u2212$20.')
   expect(creditNote(rows.filter(r => r.amount >= 0))).toBeNull()
