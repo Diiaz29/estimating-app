@@ -24,6 +24,9 @@ import { requireLoaded, errorMessage } from '../lib/loadResults'
 import { useSaveQueue } from '../lib/useSaveQueue'
 import { writeActualsFields, type ActualsEdit } from '../lib/actualsWrite'
 import ActualsPrintSheet from '../components/ActualsPrintSheet'
+import SpendingRing from '../components/SpendingRing'
+import { spendingParts } from '../lib/finances'
+import { creditNote, jobSpending } from '../lib/moneyParts'
 import ContractBreakdown from '../components/ContractBreakdown'
 import { contractBreakdown } from '../lib/contractBreakdown'
 
@@ -252,6 +255,8 @@ export default function Actuals() {
   const actTotal =
     (rMaterials ?? 0) + actShopLabor + actInstallLabor +
     (rDelivery ?? 0) + (rTravel ?? 0) + (rSubs ?? 0) + (rOther ?? 0)
+  const spentRows = jobSpending({ materials: rMaterials, delivery: rDelivery, travel: rTravel, subs: rSubs, other: rOther }, laborRows)
+  const spent = spendingParts(spentRows)
   const anyEntered = receipts.length > 0 || a.shop_hours != null || a.install_hours != null
 
   const estTotal = cb.materials + cb.shopLabor + labor.estimatedInstallCost + cb.delivery + cb.travel + cb.subs + cb.other
@@ -367,6 +372,12 @@ export default function Actuals() {
           </tfoot>
         </table>
       </div>
+
+      {spent.total > 0 && <section className="job-spending" aria-labelledby="job-spending">
+        <h2 id="job-spending" className="text-sm font-semibold">Where this job’s money went</h2>
+        <SpendingRing parts={spent.parts} total={spent.total} label="spent so far" />
+        {creditNote(spentRows) && <p>{creditNote(spentRows)}</p>}
+      </section>}
 
       {contractRows.length > 0 && <details className="rounded-lg border border-slate-300 bg-white p-4">
         <summary className="cursor-pointer text-sm font-semibold">What the customer pays <span className="ml-1 font-normal tabular-nums text-slate-500">{fmtMoney(contractAmount)} before tax</span></summary>

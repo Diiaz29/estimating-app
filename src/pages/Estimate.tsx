@@ -1,5 +1,8 @@
 import Loading from '../components/Loading'
 import ProductionScopeNotice from '../components/ProductionScopeNotice'
+import SpendingRing from '../components/SpendingRing'
+import { spendingParts } from '../lib/finances'
+import { creditNote, priceParts } from '../lib/moneyParts'
 import { useProductionScope } from '../lib/useProductionScope'
 import AssemblyPicker from '../components/AssemblyPicker'
 import { assemblyLines, type AssemblyPick } from '../lib/assemblyPicker'
@@ -57,6 +60,14 @@ function hardwareLabel(name: string): string {
 
 /** A retired item stays listed where it is already picked, so the menu matches the price. */
 const retired = (item: { active: boolean }) => item.active ? '' : ' (retired)'
+
+/** Tells the styles how tall the summary is, so a tall one scrolls until its end shows and then stays put. */
+function trackHeight(panel: HTMLDivElement | null) {
+  if (!panel) return
+  const watch = new ResizeObserver(() => panel.style.setProperty('--panel-height', `${panel.offsetHeight}px`))
+  watch.observe(panel)
+  return () => watch.disconnect()
+}
 
 export default function Estimate() {
   const { id } = useParams<{ id: string }>()
@@ -875,8 +886,10 @@ export default function Estimate() {
     )
   }
 
+  const priceRows = priceParts(areas, linesByArea, ctx, pricing)
+  const priceSplit = spendingParts(priceRows)
   const summaryPanel = (
-      <div className="estimate-summary-panel" id="estimate-summary" tabIndex={-1}>
+      <div ref={trackHeight} className="estimate-summary-panel" id="estimate-summary" tabIndex={-1}>
         <h2>{bid.status === "won" ? "Job summary" : "Bid summary"}</h2>
         <div className="estimate-summary-lines">
           <TotalCell label="Rooms" title="Every room in the base bid. Options are priced separately." value={fmtMoney(pricing.cabinetTotal)} />
@@ -924,6 +937,11 @@ export default function Estimate() {
           )}
         </div>
         {isAdmin && !phone && <Link to={`/bids/${bid.id}/math`} className="index-secondary estimate-math-link print:hidden" title="See every calculation behind these numbers">Show the math</Link>}
+        {bid.status !== 'won' && priceSplit.total > 0 && <section className="estimate-price-parts print:hidden" aria-labelledby="price-parts">
+          <h3 id="price-parts">What makes up the price</h3>
+          <SpendingRing parts={priceSplit.parts} total={priceSplit.total} label="rooms and added costs" />
+          {creditNote(priceRows) && <p>{creditNote(priceRows)}</p>}
+        </section>}
       </div>
   )
   const notices = <>

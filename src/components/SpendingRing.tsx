@@ -1,21 +1,22 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { wholeDollars, type SpendingPart } from '../lib/finances'
 import { RING_LINE, ringPieces } from '../lib/ring'
 import '../spending.css'
 
 const percent = (share: number) => share < .01 ? 'Under 1%' : `${Math.round(share * 100)}%`
 
-/** Where the money went: a ring with one shade per category. Pressing a category puts its figures in the middle. */
+/** What an amount is made of: a ring with one shade per category. Pressing a category puts its figures in the middle. */
 export default function SpendingRing({ parts, total, label }: { parts: SpendingPart[]; total: number; label: string }) {
   const [picked, setPicked] = useState<string | null>(null)
+  const wipe = useId()
   const pieces = ringPieces(parts.map(p => p.amount))
   const part = parts.find(p => p.name === picked)
   const pick = (name: string) => setPicked(picked === name ? null : name)
   return <div className={part ? 'spending has-pick' : 'spending'}>
     <div className="spending-ring">
       <svg viewBox="0 0 200 172" aria-hidden="true">
-        <mask id="spending-wipe" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="172"><path className="spending-wipe" d={RING_LINE} pathLength={100} /></mask>
-        <g mask="url(#spending-wipe)">{pieces.map(({ path, corner }, i) => <path key={parts[i].name} className={parts[i] === part ? 'is-picked' : undefined} d={path}
+        <mask id={wipe} maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="172"><path className="spending-wipe" d={RING_LINE} pathLength={100} /></mask>
+        <g mask={`url(#${wipe})`}>{pieces.map(({ path, corner }, i) => <path key={parts[i].name} className={parts[i] === part ? 'is-picked' : undefined} d={path}
           style={{ color: `var(--shade-${i + 1})`, strokeWidth: corner * 2 }} onClick={() => pick(parts[i].name)} />)}</g>
       </svg>
       <p role="status"><strong>{wholeDollars(part?.amount ?? total)}</strong><span>{part?.name ?? label}</span></p>

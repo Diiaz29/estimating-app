@@ -70,6 +70,7 @@
 
   /* Totals */
   .zaid-app .estimate-summary-panel { scroll-margin-top:80px; }
+  @media (min-width:1201px) { .zaid-app .estimate-summary-panel { top:clamp(-70px, calc(100svh - var(--panel-height, 0px) - 20px), 84px); } } /* never so high that the bid total is hidden */
   .estimate-summary-private { margin:0 0 12px; padding-top:14px; color:var(--z-muted); font-size:var(--size-note); }
   .zaid-app .estimate-summary-panel .estimate-math-link { display:flex; margin-top:4px; }
 

@@ -1,6 +1,6 @@
 /* Six steps of the one brown, the biggest category strongest. Every shade is named in the list below the ring. */
 @media screen {
-  .spending { --shade-1:#40362f; --shade-2:#6d5c4f; --shade-3:#94806c; --shade-4:#b49b7d; --shade-5:#cbb698; --shade-6:#ddd1c3; padding:20px 12px 12px; border-radius:var(--r); background:var(--z-paper); box-shadow:var(--card-shadow); }
+  .spending { container-type:inline-size; --shade-1:#40362f; --shade-2:#6d5c4f; --shade-3:#94806c; --shade-4:#b49b7d; --shade-5:#cbb698; --shade-6:#ddd1c3; padding:20px 12px 12px; border-radius:var(--r); background:var(--z-paper); box-shadow:var(--card-shadow); }
   .dark .spending { --shade-1:#f1e4d3; --shade-2:#d3bd9f; --shade-3:#b39b7d; --shade-4:#96826c; --shade-5:#7c6c5d; --shade-6:#645a50; }
   .spending-ring { position:relative; width:min(100%, 232px); margin:0 auto 12px; }
   .spending-ring > svg { display:block; width:100%; height:auto; }
@@ -19,6 +19,32 @@
   .spending li em { color:var(--z-muted); font-style:normal; text-align:right; font-variant-numeric:tabular-nums; }
   .spending-inside { margin:8px; color:var(--z-muted); font-size:var(--size-text); line-height:1.5; }
   @media (max-width:640px) { .spending li > button { min-height:44px; } }
+
+  /* Beside a bid's totals there is room for a name and its share; pressing it shows the dollars. */
+  @container (max-width:280px) {
+    .spending li > button { position:relative; grid-template-columns:12px minmax(0, 1fr) auto; min-height:32px; padding-block:4px; }
+    .spending li b { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  }
+  .estimate-price-parts { margin-top:20px; }
+  .zaid-app .estimate-price-parts > h3 { margin:0 0 14px; color:var(--z-ink); font-size:var(--size-lead); font-weight:600; }
+  .estimate-price-parts .spending { padding:0; border-radius:0; background:none; box-shadow:none; }
+  .estimate-price-parts .spending ul { margin-inline:-8px; }
+  .estimate-price-parts > p, .job-spending > p { margin:10px 0 0; color:var(--z-muted); font-size:var(--size-text); line-height:1.5; }
+
+  /* With room to spare, the list sits beside the circle. */
+  .job-spending { padding:20px; border-radius:var(--r); background:var(--z-paper); box-shadow:var(--card-shadow); }
+  .zaid-app .job-spending > h2 { margin:0 0 16px; }
+  .job-spending .spending { padding:0; border-radius:0; background:none; box-shadow:none; }
+  @media (min-width:760px) {
+    .job-spending .spending { display:grid; grid-template-columns:232px minmax(0, 1fr); align-items:center; column-gap:32px; }
+    .job-spending .spending-ring { margin:0; }
+    .job-spending .spending-inside { grid-column:2; }
+  }
+  @media (min-width:760px) and (max-width:1200px) {
+    .estimate-price-parts .spending { display:grid; grid-template-columns:232px minmax(0, 1fr); align-items:center; column-gap:32px; }
+    .estimate-price-parts .spending-ring { margin:0; }
+    .estimate-price-parts .spending-inside { grid-column:2; }
+  }
 
   @media (prefers-reduced-motion:no-preference) {
     @keyframes ring-wipe { from { stroke-dasharray:0 200; } }
