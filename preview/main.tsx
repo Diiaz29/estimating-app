@@ -7,7 +7,7 @@ import '../src/look.css'
 import './control.css'
 
 function Preview() {
-  const [tone, setTone] = useState<'blue' | 'brown'>('blue')
+  const [tone, setTone] = useState<'blue' | 'brown'>('brown')
   const [theme, setTheme] = useState<'light' | 'dark'>('light')
   useEffect(() => { document.documentElement.dataset.tone = tone }, [tone])
   const pick = (next: 'light' | 'dark') => { localStorage.setItem('theme', next); setTheme(next) }
@@ -16,8 +16,8 @@ function Preview() {
     <aside className="preview-control" aria-label="Preview choices">
       <span>Preview, made-up jobs</span>
       <div role="group" aria-label="Colors">
-        <button aria-pressed={tone === 'blue'} onClick={() => setTone('blue')}>Blue</button>
         <button aria-pressed={tone === 'brown'} onClick={() => setTone('brown')}>Brown</button>
+        <button aria-pressed={tone === 'blue'} onClick={() => setTone('blue')}>Blue</button>
       </div>
       <div role="group" aria-label="Light or dark">
         <button aria-pressed={theme === 'light'} onClick={() => pick('light')}>Light</button>

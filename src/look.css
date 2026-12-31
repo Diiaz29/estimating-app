@@ -16,9 +16,8 @@
     grid-template-columns:256px minmax(0,1fr);
     font-family:'Inter','Segoe UI Variable Display','SF Pro Display',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;
   }
-  :root { --hue:225; --pop-hue:255; }
-  :root[data-tone=brown] { --hue:66; --pop-hue:52; }
-  :root[data-tone=brown] .zaid-app.workspace-shell:not(.dark) { --sky:oklch(86.5% .03 var(--hue)); --sky-2:oklch(91.5% .021 var(--hue)); --z-canvas:oklch(96% .01 var(--hue)); --z-soft:oklch(93% .016 var(--hue)); }
+  :root { --hue:50; }
+  :root[data-tone=blue] { --hue:225; --pop-hue:255; }
   .zaid-app.workspace-shell.dark {
     --z-canvas:oklch(19% .022 var(--hue)); --z-paper:oklch(24.5% .026 var(--hue)); --z-soft:oklch(30% .032 var(--hue)); --z-hover:oklch(34% .034 var(--hue));
     --z-ink:oklch(95.5% .008 var(--hue)); --z-muted:oklch(76% .022 var(--hue)); --z-line:oklch(32% .024 var(--hue)); --z-control:oklch(58% .03 var(--hue));
@@ -28,6 +27,20 @@
     --sky:oklch(31% .055 var(--hue)); --sky-2:oklch(24% .036 var(--hue));
     --card-shadow:0 1px 0 oklch(100% 0 0 / .05) inset, 0 12px 32px oklch(10% .02 var(--hue) / .35);
     --glass:oklch(23% .028 var(--hue) / .62); --glass-edge:oklch(100% 0 0 / .16);
+  }
+
+  /* The live site's own browns: ZAID brown, sand, and the neutrals already used on every page. */
+  :root:not([data-tone=blue]) .zaid-app.workspace-shell {
+    --z-canvas:#f3f0ee; --z-paper:#fff; --z-soft:#eee6df; --z-hover:#e7dbcf; --z-ink:#1e1a17; --z-muted:#655e56; --z-line:#e1d8cf; --z-control:#8f8173;
+    --z-accent:#534741; --z-action-hover:#403831; --z-on-accent:#fff;
+    --deep-1:#534741; --deep-2:#66594c; --deep-muted:#e4d6c7; --pop:#534741; --bar:#c7b299; --menu-on:#c7b299;
+    --sky:#e1d8cf; --sky-2:#eee6df; --glass:rgb(255 255 255 / .72);
+  }
+  :root:not([data-tone=blue]) .zaid-app.workspace-shell.dark {
+    --z-canvas:#211e1b; --z-paper:#2b2723; --z-soft:#3c342c; --z-hover:#48423b; --z-ink:#f4efea; --z-muted:#bdb2a7; --z-line:#48423b; --z-control:#9d8c7b;
+    --z-accent:#c7b299; --z-action-hover:#dfc8b2; --z-on-accent:#1e1a17;
+    --deep-1:#40382f; --deep-2:#534741; --pop:#c7b299; --bar:#66594c;
+    --sky:#40382f; --sky-2:#302a23; --glass:rgb(43 39 35 / .72);
   }
 
   /* Ambient light: an eased fall-off, not a straight two-stop gradient. */
@@ -53,11 +66,11 @@
   .workspace-menu-group { margin:16px 12px 4px; color:var(--deep-muted); font-size:13px; font-weight:500; }
   .zaid-app.workspace-shell .workspace-sidebar nav a { min-height:44px; padding:8px 12px; border-radius:12px; font-size:15px; font-weight:500; }
   .zaid-app.workspace-shell .workspace-sidebar nav a:not([aria-current]):hover { background:oklch(100% 0 0 / .1); }
-  .zaid-app.workspace-shell .workspace-sidebar nav a[aria-current=page] { background:#fff; color:oklch(26% .045 var(--hue)); box-shadow:0 4px 12px oklch(20% .05 var(--hue) / .2); }
+  .zaid-app.workspace-shell .workspace-sidebar nav a[aria-current=page] { background:var(--menu-on, #fff); color:#1e1a17; box-shadow:0 4px 12px oklch(20% .05 var(--hue) / .2); }
   .workspace-menu-count, .zaid-app .workspace-sidebar .review-count { margin-left:auto; min-width:26px; height:24px; padding:0 8px; display:inline-grid; place-items:center; border-radius:12px; background:oklch(100% 0 0 / .18); color:inherit; font-size:12px; font-weight:600; font-variant-numeric:tabular-nums; }
-  a[aria-current] > .workspace-menu-count, .zaid-app .workspace-sidebar a[aria-current] .review-count { background:oklch(92% .03 var(--hue)); }
+  a[aria-current] > .workspace-menu-count, .zaid-app .workspace-sidebar a[aria-current] .review-count { background:rgb(255 255 255 / .5); }
   .zaid-app .workspace-sidebar a:focus-visible, .zaid-app .workspace-sidebar button:focus-visible { outline:2px solid #fff; outline-offset:2px; }
-  .workspace-account-avatar { background:oklch(100% 0 0 / .92); color:oklch(28% .05 var(--hue)); }
+  .workspace-account-avatar { background:var(--menu-on, #fff); color:oklch(28% .05 var(--hue)); }
   .workspace-account-name small { color:var(--deep-muted); }
   .zaid-app .workspace-account-identity:hover, .zaid-app .workspace-account-toggle:hover { background:oklch(100% 0 0 / .1); }
   .workspace-account { padding:12px; }
@@ -112,7 +125,7 @@
   .zaid-app .workspace-main .bg-violet-50:not(.light-doc *) { background-color:var(--z-soft); color:var(--z-ink); }
   .zaid-app .team-calendar-event { border-radius:8px; }
   .zaid-app .team-signature-preview { border-radius:12px; }
-  .zaid-app .workspace-main .team-signature-preview span { color:#4b4b4b; }
+  .zaid-app .workspace-main .team-signature-preview span.text-slate-400:not(.light-doc *) { color:#655e56; }
   @media (min-width:801px) and (max-width:1720px) { .zaid-app .zaid-team > .overflow-hidden > .team-member-row { grid-template-columns:minmax(200px,1fr) minmax(0,1.4fr) auto 60px; } .zaid-app .zaid-team .team-member-row > .team-role-options { grid-column:1 / 3; grid-row:2; } }
 
   /* Page tabs become one pill row, like the pills in the hero. */
@@ -180,7 +193,7 @@
   .dash-money > p > span { color:var(--z-muted); font-size:14px; }
   .dash-bars { list-style:none; margin:0; padding:0; display:flex; align-items:flex-end; gap:6px; }
   .zaid-app .dash-bars a { display:grid; justify-items:center; gap:4px; min-width:44px; color:var(--z-muted); font-size:12px; font-weight:500; }
-  .dash-bars i { display:block; width:24px; border-radius:6px 6px 3px 3px; background:color-mix(in oklab, var(--deep-2) 62%, var(--z-soft)); }
+  .dash-bars i { display:block; width:24px; border-radius:6px 6px 3px 3px; background:var(--bar, color-mix(in oklab, var(--deep-2) 62%, var(--z-soft))); }
   .dash-bars small { font-size:12px; }
   .dash-bars .is-booked i, .dash-key i { background:var(--pop); }
   .dash-bars a:hover i { filter:brightness(1.1); }
