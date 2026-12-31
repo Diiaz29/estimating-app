@@ -117,7 +117,7 @@ export default function MathView() {
           The math — check page
         </span>
       </div>
-      <h1 className="print-title text-lg font-semibold tracking-tight">
+      <h1 className="print-title text-xl font-semibold tracking-tight">
         <span className="mr-2 code-text text-sm text-slate-500">{bid.job_number}</span>
         {bid.name}
       </h1>

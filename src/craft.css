@@ -7,7 +7,7 @@
 
 @media screen {
   /* Job, product and color codes: 0 can't be read as O. */
-  .zaid-app .code-text { font-family:'Plex Mono Codes', ui-monospace, monospace; font-size:.94em; font-variant-numeric:slashed-zero tabular-nums; font-feature-settings:'zero'; letter-spacing:-.01em; }
+  .zaid-app .code-text { font-family:'Plex Mono Codes', ui-monospace, monospace; font-size:1em; font-variant-numeric:slashed-zero tabular-nums; font-feature-settings:'zero'; letter-spacing:-.01em; }
 
   /* Fewer lines: a panel is its own fill, so it needs no outline or rule under its title. */
   .zaid-app :is(div, section, article, nav, form, ul, ol, details, aside):is(.border, .border-2):is([class*='border-slate-']):not(.light-doc, .light-doc *, .border-dashed) { border-color:transparent; }
@@ -61,13 +61,13 @@
     .zaid-app .phone-cards td:last-child:not([data-label]):not(.is-wide) { grid-column:2; justify-self:end; }
     .zaid-app .phone-cards td > button { min-width:44px; min-height:44px; margin:-8px -14px -8px 0; }
     .zaid-app .phone-cards td.is-wide { grid-column:1 / -1; order:-1; }
-    .zaid-app .phone-cards td[data-label]::before { content:attr(data-label); display:block; margin-bottom:4px; color:var(--z-muted); font-size:12px; font-weight:500; }
+    .zaid-app .phone-cards td[data-label]::before { content:attr(data-label); display:block; margin-bottom:4px; color:var(--z-muted); font-size:var(--size-note); font-weight:500; }
     .zaid-app .phone-cards td > input:not([type=checkbox]) { width:100%; text-align:left; }
     .zaid-app .overflow-x-auto:has(> .estimate-items-table) { overflow:visible; }
     .zaid-app .actuals-compare, .zaid-app .actuals-compare :is(thead, tbody, tfoot) { display:block; }
     .zaid-app .actuals-compare tr { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:2px 8px; padding:12px 16px; }
-    .zaid-app table.actuals-compare:not(.light-doc *) :is(th, td) { padding:0; font-size:14px; background:transparent; }
-    .zaid-app table.actuals-compare:not(.light-doc *) th { font-size:12px; }
+    .zaid-app table.actuals-compare:not(.light-doc *) :is(th, td) { padding:0; font-size:var(--size-text); background:transparent; }
+    .zaid-app table.actuals-compare:not(.light-doc *) th { font-size:var(--size-note); }
     .zaid-app .actuals-compare td:first-child { grid-column:1 / -1; }
     .zaid-app .actuals-compare td[colspan] { grid-column:span 2; }
     .zaid-app .actuals-compare :is(th:first-child, td:empty) { display:none; }

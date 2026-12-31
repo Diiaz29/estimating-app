@@ -116,8 +116,8 @@ export default function Overhead({ embedded = false, onRateApplied }: {
           </Link>
         </div>}
         {embedded
-          ? <h2 className="text-lg font-semibold tracking-tight">Labor and overhead</h2>
-          : <h1 className="mt-2 text-lg font-semibold tracking-tight">Labor and overhead</h1>}
+          ? <h2 className="text-xl font-semibold tracking-tight">Labor and overhead</h2>
+          : <h1 className="mt-2 text-xl font-semibold tracking-tight">Labor and overhead</h1>}
         <p className="mt-1 text-sm text-slate-500">
           Separate production payroll from company overhead. Both remain included in one combined cost rate for building and installing.
         </p>
@@ -160,7 +160,7 @@ export default function Overhead({ embedded = false, onRateApplied }: {
               <span className="font-mono text-[11px] uppercase tracking-widest text-slate-500">
                 Total per year
               </span>
-              <span className="text-lg font-semibold tabular-nums">{fmtMoney(annualTotal)}</span>
+              <span className="text-xl font-semibold tabular-nums">{fmtMoney(annualTotal)}</span>
             </div>
             <div className="flex flex-wrap justify-between gap-2 border-t border-slate-200 px-4 py-2 text-sm"><span>Labor per year: <b>{fmtMoney(allocation.labor)}</b></span><span>Overhead per year: <b>{fmtMoney(allocation.overhead)}</b></span></div>
           </div>
@@ -198,7 +198,7 @@ export default function Overhead({ embedded = false, onRateApplied }: {
             <span className="font-mono text-[11px] uppercase tracking-widest text-slate-500">
               Billable hours per year
             </span>
-            <span className="text-lg font-semibold tabular-nums">
+            <span className="text-xl font-semibold tabular-nums">
               {Math.round(billableHours).toLocaleString()}
             </span>
           </div>
@@ -220,7 +220,7 @@ export default function Overhead({ embedded = false, onRateApplied }: {
           <button type="button" className="index-secondary mb-4" disabled={busy || annualTotal <= 0} onClick={() => void applyRate()}>Save breakdown only</button>
           <div className="flex flex-wrap items-center gap-4">
             <div>
-              <div className="text-3xl font-semibold tabular-nums">
+              <div className="text-title font-semibold tabular-nums">
                 {annualTotal > 0 ? fmtMoney(rate) : '—'}
                 <span className="text-sm font-normal text-slate-400"> /hr</span>
               </div>

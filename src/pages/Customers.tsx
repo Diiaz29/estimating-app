@@ -46,7 +46,7 @@ export default function Customers() {
   return (
     <div className="zaid-page zaid-customers space-y-4">
       <div className="project-heading">
-        <div><h1 className="text-lg font-semibold tracking-tight">Contractors & clients</h1><p>Companies you bid to and work with.</p></div>
+        <div><h1 className="text-xl font-semibold tracking-tight">Contractors & clients</h1><p>Companies you bid to and work with.</p></div>
         {canEdit && (
           <button
             onClick={() => setShowNew(true)}

@@ -245,7 +245,7 @@ export default function OrderSheet() {
         <Link to={`/bids/${bid.id}`} className="print-title text-sm text-slate-500 hover:text-slate-900">
           <UiIcon name="left" /> <span className="code-text">{bid.job_number}</span>
         </Link>
-        <h1 className="print-title min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">
+        <h1 className="print-title min-w-0 flex-1 truncate text-xl font-semibold tracking-tight">
           {bid.name} — order sheet
         </h1>
         {staff && !!allRows.length && <button className="index-primary print:hidden" disabled={updating || !!scope.issues.length || !purchases} onClick={() => setRequesting(true)}>Request materials</button>}
@@ -333,7 +333,7 @@ export default function OrderSheet() {
           <span className="font-mono text-[11px] uppercase tracking-widest text-slate-500">
             Estimated purchase total
           </span>
-          <span className="text-lg font-semibold tabular-nums">{fmtMoney(grandTotal)}</span>
+          <span className="text-xl font-semibold tabular-nums">{fmtMoney(grandTotal)}</span>
         </div>
       )}
     </div>

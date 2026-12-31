@@ -148,7 +148,7 @@ export default function Field() {
 
   return (
     <div className="zaid-page zaid-field max-w-4xl space-y-6">
-      <h1 className="print-title text-lg font-semibold tracking-tight">
+      <h1 className="print-title text-xl font-semibold tracking-tight">
         <span className="mr-2 code-text text-sm text-slate-500">{bid.job_number}</span>
         {bid.name} — field
       </h1>
@@ -209,7 +209,7 @@ export default function Field() {
                     <button
                       onClick={() => setRemovingPhoto(p)}
                       title="Delete photo"
-                      className="ml-1 px-1 text-lg leading-none text-slate-400 hover:text-red-600"
+                      className="ml-1 px-1 text-xl leading-none text-slate-400 hover:text-red-600"
                     >
                       ×
                     </button>
@@ -236,7 +236,7 @@ export default function Field() {
               <div key={t.id} className={`flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2 text-sm ${i > 0 ? 'border-t border-slate-100' : ''}`}>
                 <span className="w-24 font-mono text-xs text-slate-500">{fmtDay(t.work_date)}</span>
                 <span className="font-medium">{t.worker}</span>
-                <span className="rounded border border-slate-200 px-1 font-mono text-[9px] uppercase text-slate-400">
+                <span className="rounded border border-slate-200 px-1 font-mono text-xs uppercase text-slate-400">
                   {timeCategoryLabel(t.kind)}{t.night ? ' night' : ''}
                 </span>
                 {t.note && <span className="min-w-0 flex-1 truncate text-xs text-slate-500">{t.note}</span>}

@@ -5,7 +5,7 @@
   .sheet-request-item { display:grid; grid-template-columns:minmax(0,1fr) 85px; gap:12px; align-items:center; padding:10px 0; border-top:1px solid var(--z-line); scroll-margin-bottom:100px; }
   .sheet-request-item label { display:flex; gap:12px; align-items:center; }
   .sheet-request-item input[type=checkbox] { width:18px; height:18px; flex:none; }
-  .sheet-request-item input[type=number] { width:100%; font-size:16px; }
+  .sheet-request-item input[type=number] { width:100%; font-size:var(--size-lead); }
   .sheet-request-item small, .sheet-detail { display:block; margin-top:4px; color:var(--z-muted); }
   .sheet-request-item > span { text-align:right; }
 }

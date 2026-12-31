@@ -2,6 +2,11 @@
 @tailwind components;
 @tailwind utilities;
 
+/* The app's six text sizes. Use these instead of a new px value, so sizes stay consistent.
+   note: small labels. text: normal text, tables, buttons. lead: card titles, phone inputs.
+   section: section headings. title: page titles, key totals. huge: Today headline, job countdown. */
+:root { --size-note:12px; --size-text:14px; --size-lead:16px; --size-section:20px; --size-title:28px; --size-huge:clamp(36px, 3.4vw, 52px); }
+
 @layer base {
   body {
     @apply font-sans text-slate-900 antialiased;
@@ -12,7 +17,7 @@
     input,
     select,
     textarea {
-      font-size: 16px;
+      font-size: var(--size-lead);
     }
   }
 }

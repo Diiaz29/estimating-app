@@ -11,6 +11,7 @@ export default {
   theme: {
     extend: {
       colors: { slate: shade, amber: attention, violet: soft, blue: soft, emerald: soft, gain: '#047857' },
+      fontSize: { title: ['var(--size-title)', '36px'] },
       fontFamily: {
         sans: ['"IBM Plex Sans"', 'system-ui', 'sans-serif'],
         mono: ['"IBM Plex Mono"', 'ui-monospace', 'monospace'],

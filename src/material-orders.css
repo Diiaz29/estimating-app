@@ -6,7 +6,7 @@
   .stock-count { display:inline-flex; align-items:center; flex-wrap:wrap; gap:0 8px; color:var(--z-muted); }
   .zaid-app .stock-count input { width:80px; text-align:right; }
   .records .stock-need { font-weight:600; }
-  .stock-count-hint { color:var(--z-muted); font-size:13px; line-height:1.5; }
+  .stock-count-hint { color:var(--z-muted); font-size:var(--size-note); line-height:1.5; }
   .material-orders-error { color:#b32727; }
   .dark .material-orders-error { color:#fca5a5; }
   .material-order-modal { width:min(560px,calc(100vw - 32px)); }
@@ -18,10 +18,10 @@
   .material-order-form .app-modal-actions { margin-top:24px; }
   /* Used by the copy button beside a job address. */
   .copy-address-control { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:8px; }
-  .copy-address-control span { font-size:12px; }
+  .copy-address-control span { font-size:var(--size-note); }
   @media(max-width:640px) {
     .material-order-form { padding:16px; }
     .material-order-form-pair { grid-template-columns:1fr; }
-    .material-order-form .input { font-size:16px; }
+    .material-order-form .input { font-size:var(--size-lead); }
   }
 }

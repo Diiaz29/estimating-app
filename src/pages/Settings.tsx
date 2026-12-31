@@ -240,7 +240,7 @@ export default function Settings() {
     <div className="zaid-page zaid-settings space-y-5">
       <div className="flex items-center gap-3">
         <div>
-          <h1 className="text-lg font-semibold tracking-tight">Settings</h1>
+          <h1 className="text-xl font-semibold tracking-tight">Settings</h1>
           <p className="mt-0.5 text-sm text-slate-500">
             Every rate, markup, and threshold the pricing engine uses. Nothing is hardcoded — change
             it here, and every future estimate follows. Changes save when you leave a box.

@@ -73,7 +73,7 @@ export default function Team() {
   return (
     <div className="zaid-page zaid-team space-y-4">
       <div>
-        <h1 className="text-lg font-semibold tracking-tight">Team</h1>
+        <h1 className="text-xl font-semibold tracking-tight">Team</h1>
         <p className="mt-1 text-sm text-slate-500">
           <span className="font-medium">Admin</span> — everything.{' '}
           <span className="font-medium">Estimator</span> — create and edit bids, estimates,
@@ -217,7 +217,7 @@ function ResetPasswordForm({ profile, onCancel, onReset }: { profile: Profile; o
     <dialog ref={dialog} aria-labelledby="reset-password-title" className="team-password-dialog w-full max-w-sm rounded-xl p-6" onCancel={(e) => { e.preventDefault(); if (!busy) onCancel() }}>
       <form onSubmit={submit} className="space-y-4">
         <div>
-          <h2 id="reset-password-title" className="text-lg font-semibold">Reset password</h2>
+          <h2 id="reset-password-title" className="text-xl font-semibold">Reset password</h2>
           <p className="mt-1 break-all text-sm text-slate-500">{profile.email}</p>
         </div>
         <p className="text-sm text-slate-500">Their current password will stop working. Share the new password with them after saving.</p>
@@ -333,7 +333,7 @@ function CardsSection({ profiles }: { profiles: Profile[] }) {
             >
               {c.active ? 'retire' : 'unretire'}
             </button>
-            <button onClick={() => void remove(c)} className="px-1 text-lg leading-none text-slate-300 hover:text-red-600" title="Delete — receipts on this card lose the link">
+            <button onClick={() => void remove(c)} className="px-1 text-xl leading-none text-slate-300 hover:text-red-600" title="Delete — receipts on this card lose the link">
               ×
             </button>
             </div>

@@ -125,7 +125,7 @@ export default function RevisionView() {
         </p>
       ) : (
         <>
-          <h1 className="text-lg font-semibold tracking-tight">
+          <h1 className="text-xl font-semibold tracking-tight">
             <span className="mr-2 code-text text-sm text-slate-500">{d.job_number}</span>
             {d.bid_name}
           </h1>
@@ -202,8 +202,8 @@ export default function RevisionView() {
 function Cell({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
     <div className="flex min-w-[7.5rem] flex-1 flex-col px-3 py-2">
-      <span className="text-[9px] uppercase tracking-widest text-amber-700">{label}</span>
-      <span className={`tabular-nums text-amber-900 ${strong ? 'text-lg font-semibold' : 'text-sm'}`}>{value}</span>
+      <span className="text-xs uppercase tracking-widest text-amber-700">{label}</span>
+      <span className={`tabular-nums text-amber-900 ${strong ? 'text-xl font-semibold' : 'text-sm'}`}>{value}</span>
     </div>
   )
 }

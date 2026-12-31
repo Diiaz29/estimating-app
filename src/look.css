@@ -61,7 +61,7 @@
     background:linear-gradient(180deg, var(--deep-1) 0%, color-mix(in oklab, var(--deep-1) 82%, var(--deep-2)) 45%, color-mix(in oklab, var(--deep-1) 35%, var(--deep-2)) 80%, var(--deep-2) 100%);
     box-shadow:0 1px 0 oklch(100% 0 0 / .18) inset, 0 16px 40px oklch(35% .06 var(--hue) / .22);
   }
-  .zaid-app .workspace-sidebar .workspace-brand { height:auto; min-height:72px; justify-content:center; padding:20px 20px 12px; background:none; color:#fff; font-size:16px; font-weight:600; }
+  .zaid-app .workspace-sidebar .workspace-brand { height:auto; min-height:72px; justify-content:center; padding:20px 20px 12px; background:none; color:#fff; font-size:var(--size-lead); font-weight:600; }
   /* The full logo, straight on the menu; the crop drops the file's empty top and bottom. */
   .zaid-app .workspace-brand img { width:119.34px; height:auto; max-height:none; aspect-ratio:1.9; object-fit:cover; }
   .zaid-app.workspace-shell .workspace-sidebar nav { padding:8px 12px; gap:2px; }
@@ -69,11 +69,11 @@
   .zaid-app .workspace-drawer-close { border:0; border-radius:20px; top:20px; right:12px; background:oklch(100% 0 0 / .16); color:#fff; }
   .zaid-app.workspace-menu-open .workspace-sidebar .workspace-brand { justify-content:flex-start; padding-right:88px; }
 
-  .workspace-menu-group { margin:16px 12px 4px; color:var(--deep-muted); font-size:13px; font-weight:500; }
-  .zaid-app.workspace-shell .workspace-sidebar nav a { min-height:44px; padding:8px 12px; border-radius:12px; font-size:15px; font-weight:500; }
+  .workspace-menu-group { margin:16px 12px 4px; color:var(--deep-muted); font-size:var(--size-text); font-weight:500; }
+  .zaid-app.workspace-shell .workspace-sidebar nav a { min-height:44px; padding:8px 12px; border-radius:12px; font-size:var(--size-text); font-weight:500; }
   .zaid-app.workspace-shell .workspace-sidebar nav a:not([aria-current]):hover { background:oklch(100% 0 0 / .1); }
   .zaid-app.workspace-shell .workspace-sidebar nav a[aria-current=page] { background:var(--menu-on, #fff); color:#1e1a17; box-shadow:0 4px 12px oklch(20% .05 var(--hue) / .2); }
-  .workspace-menu-count, .zaid-app .workspace-sidebar .review-count { margin-left:auto; min-width:26px; height:24px; padding:0 8px; display:inline-grid; place-items:center; border-radius:12px; background:oklch(100% 0 0 / .18); color:inherit; font-size:12px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .workspace-menu-count, .zaid-app .workspace-sidebar .review-count { margin-left:auto; min-width:26px; height:24px; padding:0 8px; display:inline-grid; place-items:center; border-radius:12px; background:oklch(100% 0 0 / .18); color:inherit; font-size:var(--size-note); font-weight:600; font-variant-numeric:tabular-nums; }
   a[aria-current] > .workspace-menu-count, .zaid-app .workspace-sidebar a[aria-current] .review-count { background:rgb(255 255 255 / .5); }
   .zaid-app .workspace-sidebar a:focus-visible, .zaid-app .workspace-sidebar button:focus-visible { outline:2px solid #fff; outline-offset:2px; }
   .workspace-account-avatar { background:var(--menu-on, #fff); color:oklch(28% .05 var(--hue)); }
@@ -91,7 +91,7 @@
   @supports not (animation-timeline:scroll()) { .zaid-app.workspace-shell .workspace-context { background:var(--glass); -webkit-backdrop-filter:blur(18px); backdrop-filter:blur(18px); } }
   .zaid-app .workspace-context-inner { padding-inline:32px; }
   .zaid-app .workspace-main { padding:16px 32px 64px; }
-  .zaid-app h1.workspace-page-title { font-size:28px; letter-spacing:-.03em; }
+  .zaid-app h1.workspace-page-title { font-size:var(--size-title); letter-spacing:-.03em; }
   .zaid-app.is-today .workspace-page-title { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
   .zaid-app.is-project:not(.workspace-title-in-header) .workspace-context-label > span { visibility:hidden; }
   .zaid-app .zaid-header-tools label { padding:0 0 0 14px; border-radius:18px; background:var(--glass); }
@@ -101,7 +101,7 @@
   /* ---- shared pieces on every page ---- */
   .zaid-app :is(.index-primary, .index-secondary):not(.light-doc *),
   .zaid-app button[class*='bg-slate-9']:not(.rounded-full, .light-doc *) { border-radius:22px; }
-  .zaid-app :is(.index-primary, .index-secondary) { min-height:40px; padding:8px 18px; font-size:14px; }
+  .zaid-app :is(.index-primary, .index-secondary) { min-height:40px; padding:8px 18px; font-size:var(--size-text); }
   .zaid-app .index-secondary { border-color:transparent; background:var(--z-soft); }
   .zaid-app .index-secondary:hover { background:var(--z-hover); }
   .zaid-app :is(button, a).rounded-md:not(.light-doc *) { border-radius:18px; }
@@ -145,11 +145,11 @@
   /* ---- Today ---- */
   .dash { max-width:1480px; gap:24px; margin:0 auto; }
   .dash-head { display:flex; align-items:flex-end; justify-content:space-between; gap:16px 32px; margin-bottom:8px; }
-  .dash-date { margin:0 0 4px; color:var(--z-muted); font-size:16px; font-weight:500; }
-  .zaid-app .dash h2.dash-headline:not(.light-doc *) { margin:0; max-width:24ch; max-width:min(100%, 26em); font-size:clamp(32px, 3.3vw, 52px); line-height:1.08; font-weight:600; letter-spacing:-.04em; text-wrap:balance; }
+  .dash-date { margin:0 0 4px; color:var(--z-muted); font-size:var(--size-lead); font-weight:500; }
+  .zaid-app .dash h2.dash-headline:not(.light-doc *) { margin:0; max-width:24ch; max-width:min(100%, 26em); font-size:var(--size-huge); line-height:1.08; font-weight:600; letter-spacing:-.04em; text-wrap:balance; }
   .dash-headline > span { color:color-mix(in oklab, var(--z-accent) 82%, var(--z-muted)); }
   .dash-actions { display:flex; flex:none; gap:8px; padding-bottom:4px; }
-  .zaid-app .dash-actions > * { min-height:48px; padding-inline:24px; border-radius:24px; font-size:15px; }
+  .zaid-app .dash-actions > * { min-height:48px; padding-inline:24px; border-radius:24px; font-size:var(--size-text); }
   .zaid-app .dash-actions > .index-secondary { background:var(--glass); box-shadow:0 0 0 1px var(--glass-edge) inset; }
   .zaid-app .dash-actions > .index-primary { border:0; background:linear-gradient(180deg, var(--deep-2), color-mix(in oklab, var(--deep-1) 60%, var(--deep-2)) 60%, var(--deep-1)); color:#fff; box-shadow:0 1px 0 oklch(100% 0 0 / .25) inset, 0 8px 20px oklch(38% .07 var(--hue) / .3); }
   .dash-actions .index-primary > span { max-width:250px; overflow:hidden; text-overflow:ellipsis; }
@@ -157,14 +157,14 @@
   .dash-week-card { padding:8px; border-radius:28px; background:var(--glass); box-shadow:0 0 0 1px var(--glass-edge) inset, var(--card-shadow); }
   .dash-week { list-style:none; margin:0; padding:0; display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:8px; }
   .dash-week > li { display:flex; flex-direction:column; gap:8px; min-width:0; min-height:204px; padding:16px 12px 12px; border-radius:20px; background:color-mix(in oklab, var(--z-paper) 70%, transparent); }
-  .zaid-app .dash-week h3 { display:flex; align-items:baseline; gap:6px; margin:0 0 4px; padding:0 6px; font-size:16px; font-weight:600; }
+  .zaid-app .dash-week h3 { display:flex; align-items:baseline; gap:6px; margin:0 0 4px; padding:0 6px; font-size:var(--size-lead); font-weight:600; }
   .dash-week h3 > b { font-weight:500; font-variant-numeric:tabular-nums; }
-  .dash-week h3 > small { margin-left:auto; font-size:13px; }
+  .dash-week h3 > small { margin-left:auto; font-size:var(--size-text); }
   .zaid-app .dash-week a { display:block; padding:10px 12px; border-radius:12px; background:var(--z-soft); color:var(--z-ink); line-height:1.35; }
   .zaid-app .dash-week a:hover { background:var(--z-hover); }
-  .dash-week a > strong { display:block; font-size:14px; font-weight:600; overflow-wrap:anywhere; }
-  .dash-week a > span { color:var(--z-muted); font-size:13px; }
-  .dash-week > li > p { margin:0; padding:0 6px; color:var(--z-muted); font-size:14px; }
+  .dash-week a > strong { display:block; font-size:var(--size-text); font-weight:600; overflow-wrap:anywhere; }
+  .dash-week a > span { color:var(--z-muted); font-size:var(--size-text); }
+  .dash-week > li > p { margin:0; padding:0 6px; color:var(--z-muted); font-size:var(--size-text); }
   .dash-week > .is-today { color:#fff; background:linear-gradient(180deg, var(--deep-2), color-mix(in oklab, var(--deep-1) 55%, var(--deep-2)) 55%, var(--deep-1)); box-shadow:0 1px 0 oklch(100% 0 0 / .25) inset, 0 12px 24px oklch(35% .06 var(--hue) / .25); }
   .zaid-app .dash-week > .is-today h3, .dash-week > .is-today > p { color:#fff; }
   .zaid-app .dash-week > .is-today a { background:oklch(100% 0 0 / .13); color:#fff; }
@@ -176,36 +176,36 @@
   .dash-columns > section { min-width:0; display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
   .dash-title { display:flex; align-items:baseline; justify-content:space-between; gap:16px; padding:0 8px; }
   .dash-list + .dash-title, .dash-money + .dash-title { margin-top:12px; }
-  .zaid-app .dash .dash-title h2 { margin:0; font-size:18px; }
-  .dash-title > a { color:var(--z-muted); font-size:14px; font-weight:500; font-variant-numeric:tabular-nums; }
+  .zaid-app .dash .dash-title h2 { margin:0; font-size:var(--size-section); }
+  .dash-title > a { color:var(--z-muted); font-size:var(--size-text); font-weight:500; font-variant-numeric:tabular-nums; }
   .dash-title > a:hover { color:var(--z-ink); text-decoration:underline; }
   .dash-list, .dash-money { margin:0; border-radius:var(--r); background:var(--z-paper); box-shadow:var(--card-shadow); }
   .dash-list { list-style:none; padding:4px 0; }
   .dash-list > li { display:grid; grid-template-columns:40px minmax(0,1fr) auto; gap:12px; align-items:start; padding:14px 16px; }
   .dash-list > li + li { box-shadow:0 1px 0 var(--z-line) inset; }
-  .dash-avatar, .dash-icon { width:40px; height:40px; display:grid; place-items:center; border-radius:50%; background:var(--z-soft); color:var(--z-ink); font-size:13px; font-weight:600; }
+  .dash-avatar, .dash-icon { width:40px; height:40px; display:grid; place-items:center; border-radius:50%; background:var(--z-soft); color:var(--z-ink); font-size:var(--size-text); font-weight:600; }
   .dash-icon { border-radius:12px; background:linear-gradient(180deg, var(--deep-2), var(--deep-1)); color:#fff; }
   .dash-icon svg { width:18px; height:18px; }
-  .dash-what > a { display:inline-block; color:var(--z-ink); font-size:15px; font-weight:600; line-height:1.35; overflow-wrap:anywhere; }
+  .dash-what > a { display:inline-block; color:var(--z-ink); font-size:var(--size-text); font-weight:600; line-height:1.35; overflow-wrap:anywhere; }
   .dash-what > a:hover { text-decoration:underline; }
-  .dash-what > p { margin:2px 0 0; color:var(--z-muted); font-size:14px; line-height:1.4; overflow-wrap:anywhere; }
-  .zaid-app .dash-what .dash-when.is-due { display:inline-block; white-space:nowrap; margin:4px 0 0; padding:2px 10px; border-radius:12px; font-size:13px; }
+  .dash-what > p { margin:2px 0 0; color:var(--z-muted); font-size:var(--size-text); line-height:1.4; overflow-wrap:anywhere; }
+  .zaid-app .dash-what .dash-when.is-due { display:inline-block; white-space:nowrap; margin:4px 0 0; padding:2px 10px; border-radius:12px; font-size:var(--size-text); }
   .dash-do { display:grid; justify-items:end; gap:8px; }
-  .dash-do > b { font-size:15px; font-weight:600; font-variant-numeric:tabular-nums; }
-  .zaid-app .dash-do > .index-secondary { min-height:36px; padding:4px 14px; font-size:13px; }
+  .dash-do > b { font-size:var(--size-text); font-weight:600; font-variant-numeric:tabular-nums; }
+  .zaid-app .dash-do > .index-secondary { min-height:36px; padding:4px 14px; font-size:var(--size-text); }
   .dash-money { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:8px 20px; padding:20px; }
   .dash-money > p { margin:0; }
-  .dash-money > p > strong { display:block; font-size:clamp(30px, 2.5vw, 40px); line-height:1.1; font-weight:600; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
-  .dash-money > p > span { color:var(--z-muted); font-size:14px; }
+  .dash-money > p > strong { display:block; font-size:var(--size-title); line-height:1.1; font-weight:600; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
+  .dash-money > p > span { color:var(--z-muted); font-size:var(--size-text); }
   .dash-bars { list-style:none; margin:0; padding:0; display:flex; align-items:flex-end; gap:6px; }
-  .zaid-app .dash-bars a { display:grid; justify-items:center; gap:4px; min-width:44px; color:var(--z-muted); font-size:12px; font-weight:500; }
+  .zaid-app .dash-bars a { display:grid; justify-items:center; gap:4px; min-width:44px; color:var(--z-muted); font-size:var(--size-note); font-weight:500; }
   .dash-bars i { display:block; width:24px; border-radius:6px 6px 3px 3px; background:var(--bar, color-mix(in oklab, var(--deep-2) 62%, var(--z-soft))); }
-  .dash-bars small { font-size:12px; }
+  .dash-bars small { font-size:var(--size-note); }
   .dash-bars .is-booked i, .dash-key i { background:var(--pop); }
   .dash-bars a:hover i { filter:brightness(1.1); }
-  .zaid-app .dash-money > .dash-key { grid-column:1 / -1; display:flex; align-items:center; justify-content:flex-end; gap:8px; color:var(--z-muted); font-size:13px; }
+  .zaid-app .dash-money > .dash-key { grid-column:1 / -1; display:flex; align-items:center; justify-content:flex-end; gap:8px; color:var(--z-muted); font-size:var(--size-text); }
   .dash-key i { width:10px; height:10px; border-radius:3px; }
-  .dash-rate { margin:0; padding:0 8px; color:var(--z-muted); font-size:14px; }
+  .dash-rate { margin:0; padding:0 8px; color:var(--z-muted); font-size:var(--size-text); }
   .dash-rate strong { color:var(--z-ink); font-weight:600; }
   .dash-rate a { margin-left:8px; text-decoration:underline; }
   .zaid-app .dash .today-dates { background:var(--z-paper); }
@@ -221,26 +221,26 @@
     background:linear-gradient(90deg, color-mix(in oklab, var(--sky-2) 97%, transparent) 0%, color-mix(in oklab, var(--sky-2) 90%, transparent) 30%, color-mix(in oklab, var(--sky-2) 58%, transparent) 52%, color-mix(in oklab, var(--sky-2) 26%, transparent) 72%, color-mix(in oklab, var(--sky-2) 20%, transparent) 100%); }
   .zaid-app .project-header-top { align-items:flex-end; min-height:264px; padding:16px 0 24px; }
   .zaid-app .project-header.is-compact .project-header-top { min-height:0; padding:0 0 16px; }
-  .zaid-app .project-header-name > p { align-items:center; gap:8px; margin:0; color:var(--z-ink); font-size:16px; }
+  .zaid-app .project-header-name > p { align-items:center; gap:8px; margin:0; color:var(--z-ink); font-size:var(--size-lead); }
   .zaid-app .project-header-name > .project-header-who { gap:4px 16px; margin-top:8px; font-weight:500; }
-  .zaid-app .glass-pill, .zaid-app .project-header-name > p > a.glass-pill { display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:0 16px; border-radius:20px; background:var(--glass); color:var(--z-ink); font-size:14px; font-weight:600; text-decoration:none; box-shadow:0 0 0 1px var(--glass-edge) inset, 0 6px 18px oklch(35% .05 var(--hue) / .12); -webkit-backdrop-filter:blur(18px) saturate(1.4); backdrop-filter:blur(18px) saturate(1.4); }
+  .zaid-app .glass-pill, .zaid-app .project-header-name > p > a.glass-pill { display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:0 16px; border-radius:20px; background:var(--glass); color:var(--z-ink); font-size:var(--size-text); font-weight:600; text-decoration:none; box-shadow:0 0 0 1px var(--glass-edge) inset, 0 6px 18px oklch(35% .05 var(--hue) / .12); -webkit-backdrop-filter:blur(18px) saturate(1.4); backdrop-filter:blur(18px) saturate(1.4); }
   .project-status::before { content:''; width:8px; height:8px; border-radius:50%; background:var(--pop); }
   .project-status.is-won::before { background:oklch(62% .16 150); }
   .project-status.is-lost::before { background:#dc2626; }
-  .zaid-app .project-header h1 { margin-top:24px; max-width:18em; font-size:clamp(28px, 3vw, 44px); line-height:1.1; font-weight:600; letter-spacing:-.04em; }
-  .zaid-app .project-header.is-compact h1 { margin-top:16px; font-size:28px; }
-  .project-clock { flex:none; display:grid; gap:4px; margin:0; padding:20px 28px; border-radius:28px; background:var(--glass); box-shadow:0 0 0 1px var(--glass-edge) inset, 0 16px 40px oklch(30% .05 var(--hue) / .16); -webkit-backdrop-filter:blur(22px) saturate(1.4); backdrop-filter:blur(22px) saturate(1.4); font-size:14px; font-weight:500; }
-  .project-clock > strong { display:flex; align-items:baseline; gap:12px; font-size:72px; line-height:1; font-weight:500; letter-spacing:-.05em; font-variant-numeric:tabular-nums; }
-  .project-clock small { margin-left:4px; color:var(--z-muted); font-size:28px; letter-spacing:-.02em; }
+  .zaid-app .project-header h1 { margin-top:24px; max-width:18em; font-size:var(--size-title); line-height:1.1; font-weight:600; letter-spacing:-.04em; }
+  .zaid-app .project-header.is-compact h1 { margin-top:16px; font-size:var(--size-title); }
+  .project-clock { flex:none; display:grid; gap:4px; margin:0; padding:20px 28px; border-radius:28px; background:var(--glass); box-shadow:0 0 0 1px var(--glass-edge) inset, 0 16px 40px oklch(30% .05 var(--hue) / .16); -webkit-backdrop-filter:blur(22px) saturate(1.4); backdrop-filter:blur(22px) saturate(1.4); font-size:var(--size-text); font-weight:500; }
+  .project-clock > strong { display:flex; align-items:baseline; gap:12px; font-size:var(--size-huge); line-height:1; font-weight:500; letter-spacing:-.05em; font-variant-numeric:tabular-nums; }
+  .project-clock small { margin-left:4px; color:var(--z-muted); font-size:var(--size-title); letter-spacing:-.02em; }
   .is-compact .project-clock { grid-template-columns:auto auto; align-items:baseline; gap:4px 12px; padding:10px 20px; border-radius:22px; }
-  .is-compact .project-clock > strong { gap:8px; font-size:28px; font-weight:600; }
-  .is-compact .project-clock small { font-size:16px; margin-left:2px; }
+  .is-compact .project-clock > strong { gap:8px; font-size:var(--size-title); font-weight:600; }
+  .is-compact .project-clock small { font-size:var(--size-lead); margin-left:2px; }
   .is-compact .project-clock > strong ~ span { display:none; }
   .zaid-app .project-header-progress { padding:20px 24px; border-radius:24px; background:var(--glass); box-shadow:0 0 0 1px var(--glass-edge) inset, 0 16px 40px oklch(30% .05 var(--hue) / .14); -webkit-backdrop-filter:blur(22px) saturate(1.4); backdrop-filter:blur(22px) saturate(1.4); }
   .zaid-app .project-header .index-primary { min-height:44px; padding-inline:22px; }
   /* One route line from received to complete, with a dot where the project is. */
   .project-stages { gap:0; max-width:760px; }
-  .zaid-app .project-stages > li { position:relative; padding:16px 8px 0 0; border:0; font-size:14px; }
+  .zaid-app .project-stages > li { position:relative; padding:16px 8px 0 0; border:0; font-size:var(--size-text); }
   .project-stages > li::before { content:''; position:absolute; top:4px; left:0; right:0; height:4px; background:color-mix(in oklab, var(--z-control) 42%, transparent); }
   .project-stages > li:first-child::before { border-radius:2px 0 0 2px; }
   .project-stages > li:last-child::before { border-radius:0 2px 2px 0; }
@@ -267,14 +267,14 @@
   }
   @media (max-width:640px) {
     .dash { gap:20px; }
-    .zaid-app .dash h2.dash-headline:not(.light-doc *) { font-size:32px; }
+    .zaid-app .dash h2.dash-headline:not(.light-doc *) { font-size:var(--size-huge); }
     .dash-actions { width:100%; }
     .zaid-app .dash-actions > .index-primary { flex:1; min-width:0; order:-1; }
     .dash-week { grid-template-columns:minmax(0,1fr); }
     .dash-columns { grid-template-columns:minmax(0,1fr); }
     .zaid-app .dash-do > .index-secondary { min-height:44px; }
     .zaid-app .project-header-top { align-items:flex-start; min-height:0; gap:20px; padding:8px 0 16px; }
-    .project-clock { padding:0; background:none; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none; font-size:16px; }
+    .project-clock { padding:0; background:none; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none; font-size:var(--size-lead); }
     .zaid-app .workspace-project-nav .workspace-project-primary { width:100%; justify-content:space-between; }
     .zaid-app.workspace-shell .workspace-project-primary a { padding:0 10px; }
   }
@@ -287,8 +287,8 @@
   .zaid-app .phone-bar a { min-height:56px; border-radius:24px; color:var(--z-ink); }
   .zaid-app .phone-bar a[aria-current] .ui-icon { background:var(--z-accent); color:var(--z-on-accent); }
   .zaid-app.phone-mode .project-header { margin-top:-8px; padding-top:16px; }
-  .zaid-app.phone-mode .project-header h1 { margin-top:16px; font-size:28px; }
-  .zaid-app.phone-mode .project-header.is-compact h1 { font-size:22px; }
+  .zaid-app.phone-mode .project-header h1 { margin-top:16px; font-size:var(--size-title); }
+  .zaid-app.phone-mode .project-header.is-compact h1 { font-size:var(--size-section); }
   .zaid-app.phone-mode .project-header-progress { padding:16px; }
   .zaid-app.phone-mode .project-photo { inset:0 0 auto; height:560px; }
   .zaid-app.phone-mode .is-compact .project-photo { height:320px; }
@@ -296,7 +296,7 @@
   .zaid-app.phone-mode .project-header:not(.is-compact) .project-header-progress { margin-top:128px; }
   .zaid-app.phone-mode .workspace-project-nav { margin:12px 0 16px; padding:0; }
   .zaid-app.phone-mode .workspace-project-primary { flex-wrap:nowrap; }
-  .zaid-app.phone-mode .workspace-project-primary:has(> :nth-child(5)) a { padding:0 8px; font-size:14px; }
+  .zaid-app.phone-mode .workspace-project-primary:has(> :nth-child(5)) a { padding:0 8px; font-size:var(--size-text); }
   .zaid-app.phone-mode :is(.phone-estimate dl, .estimate-summary-panel, .phone-room, .phone-note-page, .phone-more > ul):not(.light-doc *) { border-radius:16px; box-shadow:var(--card-shadow); }
 
   @media (prefers-reduced-transparency:reduce) { .zaid-app.workspace-shell { --glass:var(--z-paper); } }

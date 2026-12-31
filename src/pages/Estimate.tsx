@@ -949,7 +949,7 @@ export default function Estimate() {
         <Link to={`/bids/${bid.id}`} className="-my-2 shrink-0 py-2 text-sm text-slate-500 hover:text-slate-900">
           <UiIcon name="left" /> <span className="code-text">{bid.job_number}</span>
         </Link>
-        <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">
+        <h1 className="min-w-0 flex-1 truncate text-xl font-semibold tracking-tight">
           {bid.name} — estimate
         </h1>
       </div>
@@ -1229,7 +1229,7 @@ export default function Estimate() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="font-mono text-[11px] uppercase tracking-widest text-slate-500">CO #{selectedCo.co_number} · {selectedCo.status}</p>
-                <h2 className="text-lg font-semibold">{selectedCo.title} — estimate</h2>
+                <h2 className="text-xl font-semibold">{selectedCo.title} — estimate</h2>
                 <p className="mt-1 text-sm text-slate-500">{selectedCo.status === 'draft' ? 'Add rooms, assemblies, one-off items and subcontract quotes just like a normal estimate.' : 'Approved scope is locked. Reopen the change order before editing.'}</p>
               </div>
               <div className="text-right">
@@ -1335,7 +1335,7 @@ export default function Estimate() {
                     e.preventDefault()
                     setRemovingRevision(r)
                   }}
-                  className="-my-2 -mr-2 inline-flex h-10 w-10 items-center justify-center text-lg leading-none text-slate-300 hover:text-red-600 sm:my-0 sm:mr-0 sm:h-auto sm:w-auto sm:text-base"
+                  className="-my-2 -mr-2 inline-flex h-10 w-10 items-center justify-center text-xl leading-none text-slate-300 hover:text-red-600 sm:my-0 sm:mr-0 sm:h-auto sm:w-auto sm:text-base"
                   title="Delete this snapshot"
                 >
                   <UiIcon name="close" />
@@ -1635,8 +1635,8 @@ function TotalCell({
   const toneCls = tone === 'bad' ? 'text-red-600' : tone === 'warn' ? 'text-amber-600' : tone === 'good' ? 'text-emerald-700' : ''
   return (
     <div className={`flex min-w-fit flex-1 flex-col whitespace-nowrap px-3 py-2 sm:min-w-[7.5rem] ${muted ? 'bg-slate-50' : ''}`} title={title}>
-      <span className="text-[9px] uppercase tracking-widest text-slate-400">{label}</span>
-      <span className={`tabular-nums ${strong ? 'text-lg font-semibold' : 'text-sm'} ${toneCls}`}>{value}</span>
+      <span className="text-xs uppercase tracking-widest text-slate-400">{label}</span>
+      <span className={`tabular-nums ${strong ? 'text-xl font-semibold' : 'text-sm'} ${toneCls}`}>{value}</span>
     </div>
   )
 }
@@ -2244,7 +2244,7 @@ function LineRow({
         <button
           onClick={onRemove}
           aria-label={`Remove ${assembly?.name ?? line.name ?? 'line item'}`}
-          className="inline-flex h-10 w-9 items-center justify-center text-lg leading-none text-slate-300 hover:text-red-600 sm:h-auto sm:w-auto sm:text-sm"
+          className="inline-flex h-10 w-9 items-center justify-center text-xl leading-none text-slate-300 hover:text-red-600 sm:h-auto sm:w-auto sm:text-sm"
         >
           <UiIcon name="close" />
         </button>

@@ -760,7 +760,7 @@ export default function Receipts() {
                       </button>
                       {quickBooksCheckbox(r)}
                       <span className="receipt-row-save order-last w-full text-xs" role="status">{rowSaves[r.id]}</span>
-                      <button aria-label={`Remove receipt: ${r.note || r.receipt_date}`} disabled={saves.pending > 0} onClick={() => setRemoving(r)} className="order-6 ml-auto px-3 py-1 text-2xl leading-none text-slate-300 hover:text-red-600 sm:ml-0 sm:px-1 sm:py-0 sm:text-lg">×</button>
+                      <button aria-label={`Remove receipt: ${r.note || r.receipt_date}`} disabled={saves.pending > 0} onClick={() => setRemoving(r)} className="order-6 ml-auto px-3 py-1 text-title leading-none text-slate-300 hover:text-red-600 sm:ml-0 sm:px-1 sm:py-0 sm:text-xl">×</button>
                     </div>
                   ))}
                 </div>
@@ -898,7 +898,7 @@ export default function Receipts() {
                             </button>
                             {quickBooksCheckbox(r)}
                       <span className="receipt-row-save order-last w-full text-xs" role="status">{rowSaves[r.id]}</span>
-                      <button aria-label={`Remove receipt: ${r.note || r.receipt_date}`} disabled={saves.pending > 0} onClick={() => setRemoving(r)} className="order-6 ml-auto px-3 py-1 text-2xl leading-none text-slate-300 hover:text-red-600 sm:ml-0 sm:px-1 sm:py-0 sm:text-lg">×</button>
+                      <button aria-label={`Remove receipt: ${r.note || r.receipt_date}`} disabled={saves.pending > 0} onClick={() => setRemoving(r)} className="order-6 ml-auto px-3 py-1 text-title leading-none text-slate-300 hover:text-red-600 sm:ml-0 sm:px-1 sm:py-0 sm:text-xl">×</button>
                           </div>
                         ))}
                       </div>
@@ -937,7 +937,7 @@ export default function Receipts() {
         </p>
       )}
       <div hidden={phone} className="construction-receipt-heading print:hidden">
-        <h1 className="text-lg font-semibold tracking-tight">Receipts</h1>
+        <h1 className="text-xl font-semibold tracking-tight">Receipts</h1>
         <p className="mt-0.5 text-sm text-slate-500">
           Drop every receipt here and say which job it belongs to — it shows up on that job's Actuals
           automatically.
@@ -968,7 +968,7 @@ export default function Receipts() {
         {current && (
           <div className="mb-3 flex flex-wrap items-start gap-3 rounded-md border border-slate-300 bg-slate-50 p-3">
             {current.isPdf ? (
-              <a href={current.previewUrl} target="_blank" rel="noreferrer" className="flex h-24 w-20 flex-col items-center justify-center rounded border border-slate-300 bg-white text-2xl">
+              <a href={current.previewUrl} target="_blank" rel="noreferrer" className="flex h-24 w-20 flex-col items-center justify-center rounded border border-slate-300 bg-white text-title">
                 <span className="text-xs font-semibold">PDF</span><span className="mt-1 text-[10px] text-slate-500">open</span>
               </a>
             ) : (
@@ -1602,7 +1602,7 @@ function ListManager({
                 onClick={() => void remove(item)}
                 disabled={item.inUse}
                 title={item.inUse ? 'Receipts use this — can’t delete' : 'Delete'}
-                className="px-2 text-lg leading-none text-slate-300 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:text-slate-300"
+                className="px-2 text-xl leading-none text-slate-300 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:text-slate-300"
               >
                 ×
               </button>
