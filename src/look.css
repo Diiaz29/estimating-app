@@ -244,8 +244,9 @@
   .project-stages > li::before { content:''; position:absolute; top:4px; left:0; right:0; height:4px; background:color-mix(in oklab, var(--z-control) 42%, transparent); }
   .project-stages > li:first-child::before { border-radius:2px 0 0 2px; }
   .project-stages > li:last-child::before { border-radius:0 2px 2px 0; }
-  .project-stages > .is-done::before { background:var(--z-accent); }
-  .dark .project-stages > .is-done::before { background:var(--pop); }
+  .project-stages { --done:var(--z-accent); }
+  .dark .project-stages { --done:var(--pop); }
+  .project-stages > .is-done::before { background:linear-gradient(var(--done), var(--done)) 0 0 / 100% 100% no-repeat, color-mix(in oklab, var(--z-control) 42%, transparent); }
   .project-stages > :is(.is-current, .is-lost)::after { content:''; position:absolute; top:-1px; left:0; width:14px; height:14px; border-radius:50%; background:var(--pop); box-shadow:0 0 0 3px var(--z-paper); }
   .zaid-app .workspace-project-nav { position:relative; z-index:1; margin:16px 0 24px; padding:0; min-height:0; background:none; }
   .zaid-app .workspace-shell-none, .zaid-app .project-header + .workspace-project-nav { border-radius:0; }
@@ -319,5 +320,20 @@
     .dash-week > li:nth-child(1) { --in:90ms; } .dash-week > li:nth-child(2) { --in:130ms; } .dash-week > li:nth-child(3) { --in:170ms; }
     .dash-week > li:nth-child(4) { --in:210ms; } .dash-week > li:nth-child(5) { --in:250ms; } .dash-week > li:nth-child(n+6) { --in:290ms; }
     .dash-columns > section { --in:200ms; } .dash-columns > section:nth-child(2) { --in:270ms; } .dash-columns > section:nth-child(3) { --in:340ms; }
+
+    /* Graphs draw themselves: bars grow from their baseline, meters and the project's progress line fill from the left. */
+    @keyframes grow-up { from { scale:1 0; } }
+    @keyframes grow-across { from { scale:0 1; } }
+    @keyframes fill-across { from { background-size:0 100%, auto; } }
+    @keyframes appear { from { opacity:0; } }
+    @keyframes dot-in { from { opacity:0; scale:0; } }
+    .dash-bars i { transform-origin:bottom; animation:grow-up 800ms var(--z-ease) calc(var(--in) + 240ms + var(--n, 0) * 90ms) backwards; }
+    .dash-bars a > span { animation:appear 400ms ease-out calc(var(--in) + 520ms + var(--n, 0) * 90ms) backwards; }
+    .dash-bars > li:nth-child(2) { --n:1; } .dash-bars > li:nth-child(3) { --n:2; } .dash-bars > li:nth-child(4) { --n:3; } .dash-bars > li:nth-child(n+5) { --n:4; }
+    .report-rate i, .capacity-track > span { transform-origin:left; animation:grow-across 800ms var(--z-ease) calc(120ms + var(--n, 0) * 50ms) backwards; }
+    :is(.records tr, .capacity-week):nth-child(2) { --n:1; } :is(.records tr, .capacity-week):nth-child(3) { --n:2; } :is(.records tr, .capacity-week):nth-child(4) { --n:3; } :is(.records tr, .capacity-week):nth-child(5) { --n:4; } :is(.records tr, .capacity-week):nth-child(n+6) { --n:5; }
+    .project-stages > .is-done::before { animation:fill-across 140ms linear calc(150ms + var(--n, 0) * 130ms) backwards; }
+    .project-stages > li:nth-child(2) { --n:1; } .project-stages > li:nth-child(3) { --n:2; } .project-stages > li:nth-child(4) { --n:3; } .project-stages > li:nth-child(5) { --n:4; } .project-stages > li:nth-child(6) { --n:5; }
+    .project-stages > :is(.is-current, .is-lost)::after { animation:dot-in 320ms var(--z-ease) calc(150ms + var(--n, 0) * 130ms) backwards; }
   }
 }
