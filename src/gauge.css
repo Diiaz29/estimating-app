@@ -1,0 +1,34 @@
+/* Speedometer dial. The number and note below it say the same thing in words, so the drawing is decoration for screen readers. */
+@media screen {
+  .gauge { --gauge-over:#b32727; display:grid; justify-items:center; align-content:start; min-width:0; text-align:center; }
+  .dark .gauge { --gauge-over:#ff8d8d; }
+  .gauge > .gauge-label { margin:0 0 8px; color:var(--z-ink); font-size:var(--size-text); font-weight:600; }
+  .gauge > svg { display:block; width:min(100%, 200px); height:auto; overflow:visible; }
+  .gauge :is(.gauge-track, .gauge-past, .gauge-fill, .gauge-extra) { fill:none; stroke-width:16; }
+  .gauge-track { stroke:color-mix(in oklab, var(--z-control) 26%, var(--z-paper)); }
+  .gauge-past { stroke:color-mix(in oklab, var(--gauge-over) 34%, var(--z-paper)); }
+  .gauge-fill { stroke:var(--z-accent); stroke-dasharray:var(--point) 200; }
+  .gauge-extra { stroke:var(--gauge-over); stroke-dasharray:var(--extra) 200; }
+  .gauge-tick { stroke:var(--z-control); stroke-width:1.5; }
+  .gauge-tick.is-limit { stroke:var(--z-ink); stroke-width:2.5; }
+  .gauge-needle { fill:var(--z-ink); transform:rotate(var(--turn)); transform-origin:100px 100px; }
+  .gauge-hub { fill:var(--z-ink); stroke:var(--z-paper); stroke-width:3; }
+  .gauge > strong { margin-top:4px; color:var(--z-ink); font-size:var(--size-title); font-weight:600; line-height:1.25; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
+  .gauge > .gauge-note { color:var(--z-muted); font-size:var(--size-text); line-height:1.45; font-variant-numeric:tabular-nums; }
+  .gauge-note p { margin:0; }
+  .gauge-note a { color:var(--z-ink); text-decoration:underline; text-underline-offset:3px; }
+  .gauge-note b { color:var(--z-ink); font-weight:600; }
+  .gauge.is-over .gauge-note b { color:var(--gauge-over); }
+
+  .gauge-row { display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:24px 20px; padding:20px; }
+  .gauge-card { padding:20px; border-radius:var(--r); background:var(--z-paper); box-shadow:var(--card-shadow); }
+
+  @media (prefers-reduced-motion:no-preference) {
+    @keyframes needle-in { from { transform:rotate(-90deg); } }
+    @keyframes gauge-in { from { stroke-dasharray:0 200; } }
+    @keyframes gauge-extra-in { from { opacity:0; } }
+    .gauge-needle { transition:transform 600ms var(--z-ease); animation:needle-in 1100ms var(--z-ease) 250ms backwards; }
+    .gauge-fill { transition:stroke-dasharray 600ms var(--z-ease); animation:gauge-in 1100ms var(--z-ease) 250ms backwards; }
+    .gauge-extra { animation:gauge-extra-in 300ms ease-out 700ms backwards; }
+  }
+}

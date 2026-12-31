@@ -10,6 +10,8 @@ import { errorMessage } from '../lib/loadResults'
 import { useSharedCrew } from '../lib/useSharedCrew'
 import { parseDay, toDay } from '../lib/schedule'
 import { timeWeek } from '../lib/timeWeek'
+import Gauge from './Gauge'
+import { shareOf } from '../lib/gauge'
 import CrewSettingsDialog from './CrewSettingsDialog'
 import LoadError from './LoadError'
 import Modal from './Modal'
@@ -162,6 +164,16 @@ function Meter({ week, phase }: {week: CapacityWeek; phase:keyof CrewHours}) {
   </span>
 }
 
+function WeekGauge({ week, phase }: { week: CapacityWeek; phase: keyof CrewHours }) {
+  const planned = week.planned[phase]
+  const available = week.available[phase]
+  const left = available - planned
+  return <Gauge label={`${phaseLabel[phase]} this week`} limit share={shareOf(planned, available)}>
+    <p>{available ? <>{hoursNumber(planned)} of {hr(available)} booked</> : planned ? <><b>{hr(planned)}</b> booked, crew closed</> : 'Crew closed'}</p>
+    {available > 0 && <p>{left ? <><b>{hr(Math.abs(left))}</b> {left < 0 ? 'over' : 'free'}</> : <b>Fully booked</b>}</p>}
+  </Gauge>
+}
+
 function WeekRow({ week, current, edit, colorFor, scenarioId, openCalendar }: {
   week: CapacityWeek; current: boolean; edit?:() => void; colorFor:Props['colorFor']; scenarioId?:string; openCalendar:Props['onCalendar']
 }) {
@@ -246,6 +258,7 @@ export default function CapacityPlanner({ jobs, events, userId, colorFor, onCale
   const switching = weekly.start !== start
   const { weeks, issues, plannedWeeks } = plan
   const editingWeek = weeks.find(w => w.start === editing)
+  const nowWeek = weeks.find(w => w.start === thisWeek)
   const inWindow = weeks.some(w => w.jobs.length)
   const nearest = plannedWeeks.find(d => d >= weekly.start) ?? plannedWeeks.at(-1)
   const scenarioJob = data.jobs.find(j => j.id === scenario?.id)
@@ -290,6 +303,7 @@ export default function CapacityPlanner({ jobs, events, userId, colorFor, onCale
         </div>
         {!inWindow && nearest && <div className="profit-scope"><p>No scheduled hours in these weeks.</p>
           <button className="plan-link" onClick={() => setStart(timeWeek(nearest, -1).start)}>Show scheduled work</button></div>}
+        {nowWeek && <div className="gauge-row capacity-now">{phases.map(p => <WeekGauge key={p} week={nowWeek} phase={p} />)}</div>}
         <div className="capacity-row plan-headrow" aria-hidden="true">
           <span>Week</span><span>Shop hours</span><span>Install hours</span><span>Weekly status</span>
         </div>

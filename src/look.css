@@ -185,9 +185,6 @@
   .dash-bars a:hover i { filter:brightness(1.1); }
   .zaid-app .dash-money > .dash-key { grid-column:1 / -1; display:flex; align-items:center; justify-content:flex-end; gap:8px; color:var(--z-muted); font-size:var(--size-text); }
   .dash-key i { width:10px; height:10px; border-radius:3px; }
-  .dash-rate { margin:0; padding:0 8px; color:var(--z-muted); font-size:var(--size-text); }
-  .dash-rate strong { color:var(--z-ink); font-weight:600; }
-  .dash-rate a { margin-left:8px; text-decoration:underline; }
   .zaid-app .dash .today-dates { background:var(--z-paper); }
   .zaid-app .dash .today-list { border-radius:var(--r); }
 

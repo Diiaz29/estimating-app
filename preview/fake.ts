@@ -27,8 +27,8 @@ localStorage.setItem('sb-preview-auth-token', JSON.stringify({ access_token: `${
 const realFetch = window.fetch.bind(window)
 const file = realFetch(new URL('./recorded.json', document.baseURI)).then(r => r.json()) as Promise<[string, Saved][]>
 const ready = file.then(list => new Map(list))
-/** Dates differ by time zone, so a near match without them is close enough. */
-const loose = (key: string) => key.replace(/\d{4}-\d\d-\d\d(T[\d:.]+(Z|%2B[\d:%A]+)?)?/g, '*')
+/** Dates differ by time zone, and the order rarely matters, so a near match without them is close enough. */
+const loose = (key: string) => key.replace(/&?order=[^&|]*/, '').replace(/\d{4}-\d\d-\d\d(T[\d:.]+(Z|%2B[\d:%A]+)?)?/g, '*')
 const answer = (body: unknown, status = 200, range?: string) => new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...(range ? { 'content-range': range } : {}) } })
 
 window.fetch = async (input, init) => {

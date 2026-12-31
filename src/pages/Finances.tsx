@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ListEmpty, ListSearch } from '../components/ListBits'
+import Gauge from '../components/Gauge'
 import Loading from '../components/Loading'
 import Modal from '../components/Modal'
 import MonthChart from '../components/MonthChart'
@@ -197,7 +198,7 @@ function Jobs({ books }: { books: Books }) {
   const shown = all || find || customer ? found : found.slice(0, FIRST)
   return <>
     <Head title="Profit per job" sub={`${count(jobs.length, 'job')} this year`} figure={total(jobs, j => j.estimate)} label="estimated profit" />
-    {untagged > 0 && <section className="fin-card fin-tagged"><div><p><b>Only {Math.round(taggedShare * 100)}% of your costs are put to a job,</b> so profit as booked looks far too high. The estimate shares the other {wholeDollars(untagged)} between jobs by their part of the income. It shows the size of each profit, not the exact figure.</p>
+    {untagged > 0 && <section className="fin-card fin-tagged"><div><Gauge label="Costs put to a job" share={taggedShare} /><p><b>Only {Math.round(taggedShare * 100)}% of your costs are put to a job,</b> so profit as booked looks far too high. The estimate shares the other {wholeDollars(untagged)} between jobs by their part of the income. It shows the size of each profit, not the exact figure.</p>
       <Link className="index-secondary" to={at('charges')}>See those charges</Link></div></section>}
     <section className="records" aria-label="Profit per job">
       <div className="records-tools"><ListSearch label="Find a job" placeholder="Find a job" value={text} onChange={setText} />
