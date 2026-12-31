@@ -37,7 +37,7 @@ them by key. When adding a pricing behavior, add a setting — don't inline a co
   `read-books` server function that doesn't exist yet, so outside the preview it says QuickBooks isn't connected.
 - `src/pages/Receipts.tsx` — adding receipts and the expense report. The rows are `src/components/ReceiptList.tsx`, editing one is
   `ReceiptDetails.tsx` (each field saves by itself), and `src/lib/receiptList.ts` is the tested filtering and grouping.
-- `src/components/Gauge.tsx` — the open ring with its percent in the middle, for a share of something (0 to 100%), or use against an estimate with `limit`.
+- `src/components/SpendingRing.tsx` — the open ring of spending by category on Finances. `src/lib/ring.ts` is its tested geometry.
 - `src/pages/*` — one file per screen; `src/pages/libraries/*` for the library screens.
 - `src/components/*` — shared UI (Layout, LibraryBits with staleness badges, ConfirmDialog, etc.).
 - `supabase/migrations/*` — ordered SQL (0001–0017). Each adds tables + RLS. Add new migrations,

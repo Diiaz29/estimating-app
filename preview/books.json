@@ -420,5 +420,43 @@
    "amount": 1685.3,
    "account": "Materials"
   }
+ ],
+ "spending": [
+  {
+   "name": "Materials",
+   "amount": 50246.18
+  },
+  {
+   "name": "Subcontractors",
+   "amount": 20100.75
+  },
+  {
+   "name": "Freight",
+   "amount": 2615
+  },
+  {
+   "name": "Payroll",
+   "amount": 163425.67
+  },
+  {
+   "name": "Rent",
+   "amount": 21600
+  },
+  {
+   "name": "Insurance",
+   "amount": 7850
+  },
+  {
+   "name": "Repairs",
+   "amount": 1240
+  },
+  {
+   "name": "Office expenses",
+   "amount": 312.4
+  },
+  {
+   "name": "Software",
+   "amount": 2160
+  }
  ]
 }

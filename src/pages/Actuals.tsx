@@ -17,8 +17,6 @@ import { actualsLaborCosts } from '../lib/actuals'
 import { watchLoggedHours } from '../lib/watchLoggedHours'
 import { effectiveHours, loadLoggedHours, type LoggedHours } from '../lib/actualsHours'
 import { costRateBreakdown, jobLaborCostRows } from '../lib/costAllocation'
-import Gauge from '../components/Gauge'
-import { shareOf } from '../lib/gauge'
 import ConfirmDialog from '../components/ConfirmDialog'
 import LoadError from '../components/LoadError'
 import SaveFeedback from '../components/SaveFeedback'
@@ -292,16 +290,6 @@ export default function Actuals() {
           count as $0 until you fill them in below.
         </p>
       )}
-
-      <section className="rounded-lg border border-slate-300 bg-white p-4" aria-labelledby="used-so-far">
-        <h2 id="used-so-far" className="text-sm font-semibold">Used so far</h2>
-        <div className="gauge-row">
-          <UsedGauge label="Total cost" used={anyEntered ? actTotal : null} estimate={estTotal} show={fmtMoney} />
-          <UsedGauge label="Shop hours" used={a.shop_hours} estimate={cb.shopHours} show={hoursText} />
-          <UsedGauge label="Install hours" used={a.install_hours} estimate={pricing.installHours} show={hoursText} />
-        </div>
-        <p className="text-xs text-slate-500">The gap in each circle is the estimate. Red means it went over.</p>
-      </section>
 
       <section className="rounded-lg border border-slate-300 bg-white p-4">
         <h2 className="mb-3 text-sm font-semibold">Hours worked</h2>
@@ -623,17 +611,6 @@ function ReceiptsSection({
       )}
     </section>
   )
-}
-
-const hoursText = (n: number) => `${n.toLocaleString(undefined, { maximumFractionDigits: 1 })} hrs`
-
-function UsedGauge({ label, used, estimate, show }: { label: string; used: number | null; estimate: number; show: (n: number) => string }) {
-  const left = estimate - (used ?? 0)
-  return <Gauge label={label} limit share={shareOf(used ?? 0, estimate)}>
-    <p>{used == null ? 'Nothing recorded yet' : `${show(used)} used`}</p>
-    <p>{estimate > 0 ? `${show(estimate)} estimated` : 'None in the estimate'}</p>
-    {used != null && estimate > 0 && <p><b>{left ? `${show(Math.abs(left))} ${left < 0 ? 'over' : 'left'}` : 'All used'}</b></p>}
-  </Gauge>
 }
 
 function HoursField({ label, estimated, manual, logged, disabled, onSave }: {

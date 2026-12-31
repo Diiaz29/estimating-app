@@ -2,7 +2,6 @@ import Loading from '../components/Loading'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { FollowUpDialog, HistoryError, LastContact } from '../components/FollowUps'
-import Gauge from '../components/Gauge'
 import UiIcon from '../components/UiIcon'
 import JobDateReminder from '../components/JobDateReminder'
 import NewBidForm from '../components/NewBidForm'
@@ -11,7 +10,6 @@ import { usePhone } from '../lib/phone'
 import { loadBidArchives } from '../lib/bidArchives'
 import { canReviewEstimate, reviewBelongsTo, reviewStageLabel, type ReviewQueueItem } from '../lib/bidReview'
 import { fmtMoney } from '../lib/format'
-import { shareOf } from '../lib/gauge'
 import { jobSummary } from '../lib/jobReporting'
 import { followUpSummary } from '../lib/proposalFollowUps'
 import { setReviewDismissed } from '../lib/reviewDismissals'
@@ -246,7 +244,7 @@ export default function Dashboard() {
           <div className="dash-title"><h2 id="dash-next">Do these next</h2></div>
           {!rest.length ? <p className="today-empty">{loading ? 'Checking…' : 'Nothing else needs you right now.'}</p> : <ul className="dash-list">{visible.map(todoRow)}</ul>}
           {rest.length > firstRows && <button className="index-secondary today-more" onClick={() => setShowAll(!showAll)}>{showAll ? 'Show fewer' : `Show ${rest.length - firstRows} more`}</button>}
-          {won + lost > 0 && <div className="gauge-card"><Gauge label="Bids won" share={shareOf(won, won + lost)}><p>{won} won, <Link to="/bids?status=lost">{lost} lost</Link></p></Gauge></div>}
+          {won + lost > 0 && <p className="dash-rate"><strong>{Math.round(won / (won + lost) * 100)}%</strong> of answered bids won <Link to="/bids?status=lost">{lost} lost</Link></p>}
         </section>
       </div>
 

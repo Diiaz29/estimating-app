@@ -1,7 +1,6 @@
 import Loading from '../components/Loading'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import Gauge from '../components/Gauge'
 import Profitability from '../components/Profitability'
 import UiIcon from '../components/UiIcon'
 import '../planning.css'
@@ -133,13 +132,13 @@ function BidResults() {
   return (
     <div className="reports">
       <section className="records" aria-label="Bid results">
-        <div className="report-top"><Gauge label="Bids won" share={rate}>{rate == null ? 'No answers yet' : `${wonBids.length} won, ${lostBids.length} lost`}</Gauge>
         <dl className="report-figures">
+          <div><dt>Bids won</dt><dd>{rate == null ? '—' : percent(rate)}</dd><small>{rate == null ? 'No answers yet' : `${wonBids.length} won, ${lostBids.length} lost`}</small></div>
           <div><dt>Waiting for an answer</dt><dd>{waiting}</dd><small>{waiting === 1 ? 'Bid sent to a contractor' : 'Bids sent to contractors'}</small></div>
           <div><dt>Confirmed value</dt><dd>{totals.confirmedCount ? fmtMoney(totals.confirmedValue) : '—'}</dd>
             <small>{totals.confirmedCount} of {wonBids.length} won {wonBids.length === 1 ? 'job' : 'jobs'}{totals.estimateCount > 0 && <>, plus {fmtMoney(totals.estimateValue)} not confirmed</>}</small></div>
           <div><dt>Average margin when won</dt><dd>{avgMargin == null ? '—' : percent(avgMargin, 1)}</dd><small>{margins.length ? `From ${margins.length} saved ${margins.length === 1 ? 'proposal' : 'proposals'}` : 'No saved proposals'}</small></div>
-        </dl></div>
+        </dl>
         {totals.unavailable > 0 && <p className="report-note" role="status">{totals.unavailable} won {totals.unavailable === 1 ? 'job has' : 'jobs have'} no value recorded, so {totals.unavailable === 1 ? 'it is' : 'they are'} left out of the totals.</p>}
         {draftError && <p className="report-note" role="status">Estimates that aren’t confirmed couldn’t be loaded. Refresh to try again.</p>}
         <details className="records-more"><summary>How this is counted</summary>

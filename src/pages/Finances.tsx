@@ -1,12 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ListEmpty, ListSearch } from '../components/ListBits'
-import Gauge from '../components/Gauge'
 import Loading from '../components/Loading'
 import Modal from '../components/Modal'
 import MonthChart from '../components/MonthChart'
+import SpendingRing from '../components/SpendingRing'
 import UiIcon from '../components/UiIcon'
-import { count, dueDays, invoiceHeadline, jobProfits, nextSteps, openInvoices, reminder, sortCharges, standing, total, wholeDollars, type Account, type Books, type ChargeGroup, type FinanceView, type JobProfit, type OpenInvoice, type Payment } from '../lib/finances'
+import { count, dueDays, invoiceHeadline, jobProfits, nextSteps, openInvoices, reminder, sortCharges, spendingParts, standing, total, wholeDollars, type Account, type Books, type ChargeGroup, type FinanceView, type JobProfit, type OpenInvoice, type Payment } from '../lib/finances'
 import { fmtMoney } from '../lib/format'
 import { usePhone } from '../lib/phone'
 import { parseDay, toDay } from '../lib/schedule'
@@ -96,6 +96,7 @@ function Overview({ books, today, remind }: { books: Books; today: string; remin
   const soon = total(days, d => d.amount)
   const steps = nextSteps(books, today)
   const s = standing(books, today)
+  const spent = spendingParts(books.spending)
   return <>
     <header className="dash-head">
       <div><p className="dash-date">{parseDay(today).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
@@ -126,6 +127,8 @@ function Overview({ books, today, remind }: { books: Books; today: string; remin
           <div><dt>Paid in {monthOf(s.month)}</dt><dd><strong>{wholeDollars(s.paid)}</strong>{wholeDollars(s.paidLast)} in {monthOf(s.last)}</dd></div>
           <div><dt>Profit this year</dt><dd><strong>{wholeDollars(s.profit)}</strong>{s.income ? `${Math.round(s.profit / s.income * 100)}% of ${wholeDollars(s.income)} income` : 'No income yet'}</dd></div>
         </dl>
+        {spent.parts.length > 0 && <><div className="dash-title"><h2>Where the money goes</h2><p>{today.slice(0, 4)}</p></div>
+          <SpendingRing parts={spent.parts} total={spent.total} label="spent this year" /></>}
       </section>
       <section aria-labelledby="fin-paid"><div className="dash-title"><h2 id="fin-paid">Latest payments</h2><Link to={at('coming-in')}>See more</Link></div>
         <Payments payments={newest(books.payments).slice(0, 4)} />
@@ -198,7 +201,7 @@ function Jobs({ books }: { books: Books }) {
   const shown = all || find || customer ? found : found.slice(0, FIRST)
   return <>
     <Head title="Profit per job" sub={`${count(jobs.length, 'job')} this year`} figure={total(jobs, j => j.estimate)} label="estimated profit" />
-    {untagged > 0 && <section className="fin-card fin-tagged"><div><Gauge label="Costs put to a job" share={taggedShare} /><p><b>Only {Math.round(taggedShare * 100)}% of your costs are put to a job,</b> so profit as booked looks far too high. The estimate shares the other {wholeDollars(untagged)} between jobs by their part of the income. It shows the size of each profit, not the exact figure.</p>
+    {untagged > 0 && <section className="fin-card fin-tagged"><div><p><b>Only {Math.round(taggedShare * 100)}% of your costs are put to a job,</b> so profit as booked looks far too high. The estimate shares the other {wholeDollars(untagged)} between jobs by their part of the income. It shows the size of each profit, not the exact figure.</p>
       <Link className="index-secondary" to={at('charges')}>See those charges</Link></div></section>}
     <section className="records" aria-label="Profit per job">
       <div className="records-tools"><ListSearch label="Find a job" placeholder="Find a job" value={text} onChange={setText} />

@@ -9,6 +9,7 @@ export interface Invoice { number: string; job: string; customer: string; amount
 export interface Payment { date: string; customer: string; amount: number }
 export interface Quote { number: string; name: string; amount: number; sent: string; expired: boolean }
 export interface Charge { id: string; date: string; vendor: string; note: string; amount: number; account: string }
+export interface Spending { name: string; amount: number }
 export interface Books {
   asOf: string
   banks: Account[]
@@ -20,6 +21,8 @@ export interface Books {
   quotes: Quote[]
   /** Costs with no job on them. */
   charges: Charge[]
+  /** Every cost this year by its QuickBooks category, tagged to a job or not. */
+  spending: Spending[]
 }
 
 export const total = <T>(rows: T[], amount: (row: T) => number) => rows.reduce((sum, row) => sum + amount(row), 0)
@@ -98,6 +101,17 @@ export function standing(books: Books, today: string) {
     paid: paidIn(month), paidLast: paidIn(last), month, last,
     income: total(books.months, m => m.income), profit: total(books.months, m => m.profit),
   }
+}
+
+export interface SpendingPart extends Spending { share: number; /** What was folded into this one. */ inside?: Spending[] }
+/** The biggest categories first, with the small ones folded together so the graph stays readable. */
+export function spendingParts(spending: Spending[], most = 6): { parts: SpendingPart[]; total: number } {
+  // A category that got more back than it spent has no size to draw.
+  const rows = spending.filter(s => s.amount > 0).sort((a, b) => b.amount - a.amount)
+  const all = total(rows, s => s.amount)
+  const small = rows.length > most ? rows.slice(most - 1) : []
+  const kept: (Spending & { inside?: Spending[] })[] = small.length ? [...rows.slice(0, most - 1), { name: 'Everything else', amount: total(small, s => s.amount), inside: small }] : rows
+  return { parts: kept.map(s => ({ ...s, share: s.amount / all })), total: all }
 }
 
 export type FinanceView = 'overview' | 'coming-in' | 'cash' | 'jobs' | 'charges'

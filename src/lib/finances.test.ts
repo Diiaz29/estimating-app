@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dueDays, gridLines, invoiceHeadline, jobInNote, jobProfits, nextSteps, openInvoices, reminder, sortCharges, standing, type Books } from './finances'
+import { dueDays, gridLines, invoiceHeadline, jobInNote, jobProfits, nextSteps, openInvoices, reminder, sortCharges, spendingParts, standing, type Books } from './finances'
 
 const today = '2026-12-31'
 const books: Books = {
@@ -11,6 +11,7 @@ const books: Books = {
   invoices: [{ number: '2', job: 'Oak Park Library', customer: 'South', amount: 500, due: '2027-01-05' }, { number: '1', job: 'Copper Kettle Cafe', customer: 'North', amount: 1000, due: '2026-12-21' }],
   payments: [{ date: '2026-12-04', customer: 'North', amount: 300 }, { date: '2026-11-04', customer: 'North', amount: 200 }, { date: '2025-12-04', customer: 'North', amount: 999 }],
   quotes: [],
+  spending: [{ name: 'Materials', amount: 25 }, { name: 'Payroll', amount: 75 }, { name: 'Refunds', amount: -10 }],
   charges: [
     { id: '1', date: '2026-12-01', vendor: 'Supply', note: 'hinges copper', amount: 8000, account: 'Materials' },
     { id: '2', date: '2026-12-02', vendor: 'Supply', note: '', amount: 2000, account: 'Materials' },
@@ -56,4 +57,12 @@ it('adds up where the shop stands', () => {
 it('draws round grid lines around every value', () => {
   expect(gridLines([47000, -8000])).toEqual([-20000, 0, 20000, 40000, 60000])
   expect(gridLines([])).toEqual([0, 1])
+})
+
+it('sorts spending biggest first and folds the small ones together', () => {
+  expect(spendingParts(books.spending)).toEqual({ total: 100, parts: [{ name: 'Payroll', amount: 75, share: .75 }, { name: 'Materials', amount: 25, share: .25 }] })
+  const { parts } = spendingParts([5, 4, 3, 2, 1].map(n => ({ name: `c${n}`, amount: n })), 3)
+  expect(parts.map(p => [p.name, p.amount])).toEqual([['c5', 5], ['c4', 4], ['Everything else', 6]])
+  expect(parts[2].inside).toHaveLength(3)
+  expect(spendingParts([]).parts).toEqual([])
 })
