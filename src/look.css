@@ -1,51 +1,31 @@
 /* The shared look, on top of every page: soft light behind the page, one floating
-   menu, rounded cards, a photo behind each project, four text sizes on an 8px grid.
+   menu, rounded cards, a photo behind each project, six text sizes on an 8px grid.
    Screen only; customer documents (.light-doc) keep their own typesetting. */
 @media screen {
   .zaid-app.workspace-shell {
-    --z-canvas:oklch(96% .012 var(--hue)); --z-paper:oklch(99.6% .003 var(--hue)); --z-soft:oklch(93.4% .02 var(--hue)); --z-hover:oklch(90% .028 var(--hue));
-    --z-ink:oklch(22% .025 var(--hue)); --z-muted:oklch(45% .03 var(--hue)); --z-line:oklch(91% .014 var(--hue)); --z-control:oklch(66% .03 var(--hue));
-    --z-accent:oklch(41% .068 var(--hue)); --z-action-hover:oklch(35% .062 var(--hue)); --z-on-accent:#fff;
-    --deep-1:oklch(37% .062 var(--hue)); --deep-2:oklch(48% .078 var(--hue)); --deep-ink:#fff; --deep-muted:oklch(88% .03 var(--hue));
-    --pop:oklch(52% .16 var(--pop-hue));
-    --sky:oklch(86% .045 var(--hue)); --sky-2:oklch(91.5% .03 var(--hue));
+    /* ZAID brown, sand, and the neutrals used on every page. */
+    --z-canvas:#f3f0ee; --z-paper:#fff; --z-soft:#eee6df; --z-hover:#e7dbcf; --z-ink:#1e1a17; --z-muted:#655e56; --z-line:#e1d8cf; --z-control:#8f8173;
+    --z-accent:#534741; --z-action-hover:#403831; --z-on-accent:#fff;
+    --deep-1:#534741; --deep-2:#66594c; --deep-ink:#fff; --deep-muted:#e4d6c7; --pop:#534741; --bar:#c7b299; --menu-on:#c7b299;
+    --sky:#e1d8cf; --sky-2:#eee6df;
     --lift-shadow:0 10px 24px oklch(30% .05 var(--hue) / .2); --card-shadow:0 1px 2px oklch(40% .05 var(--hue) / .05), 0 10px 28px oklch(40% .06 var(--hue) / .08);
-    --glass:oklch(99% .006 var(--hue) / .72); --glass-edge:oklch(100% 0 0 / .8);
+    --glass:rgb(255 255 255 / .72); --glass-edge:oklch(100% 0 0 / .8);
     --r:20px;
     background:var(--z-canvas);
     grid-template-columns:256px minmax(0,1fr);
     font-family:'Inter','Segoe UI Variable Display','SF Pro Display',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;
   }
   :root { --hue:50; }
-  :root[data-tone=blue] { --hue:225; --pop-hue:255; }
-  .zaid-app.workspace-shell.dark {
-    --z-canvas:oklch(19% .022 var(--hue)); --z-paper:oklch(24.5% .026 var(--hue)); --z-soft:oklch(30% .032 var(--hue)); --z-hover:oklch(34% .034 var(--hue));
-    --z-ink:oklch(95.5% .008 var(--hue)); --z-muted:oklch(76% .022 var(--hue)); --z-line:oklch(32% .024 var(--hue)); --z-control:oklch(58% .03 var(--hue));
-    --z-accent:oklch(83% .062 var(--hue)); --z-action-hover:oklch(89% .045 var(--hue)); --z-on-accent:oklch(20% .03 var(--hue));
-    --deep-1:oklch(29% .045 var(--hue)); --deep-2:oklch(39% .065 var(--hue)); --deep-muted:oklch(83% .03 var(--hue));
-    --pop:oklch(78% .13 62);
-    --sky:oklch(31% .055 var(--hue)); --sky-2:oklch(24% .036 var(--hue));
-    --card-shadow:0 1px 0 oklch(100% 0 0 / .05) inset, 0 12px 32px oklch(10% .02 var(--hue) / .35);
-    --glass:oklch(23% .028 var(--hue) / .62); --glass-edge:oklch(100% 0 0 / .16);
-  }
-
-  /* The live site's own browns: ZAID brown, sand, and the neutrals already used on every page. */
-  :root:not([data-tone=blue]) .zaid-app.workspace-shell {
-    --z-canvas:#f3f0ee; --z-paper:#fff; --z-soft:#eee6df; --z-hover:#e7dbcf; --z-ink:#1e1a17; --z-muted:#655e56; --z-line:#e1d8cf; --z-control:#8f8173;
-    --z-accent:#534741; --z-action-hover:#403831; --z-on-accent:#fff;
-    --deep-1:#534741; --deep-2:#66594c; --deep-muted:#e4d6c7; --pop:#534741; --bar:#c7b299; --menu-on:#c7b299;
-    --sky:#e1d8cf; --sky-2:#eee6df; --glass:rgb(255 255 255 / .72);
-  }
   /* Dark: a near-black page, clearly lighter cards, and the menu in the same brown as by day. */
-  :root:not([data-tone=blue]) .zaid-app.workspace-shell.dark {
+  .zaid-app.workspace-shell.dark {
     --z-canvas:#14110f; --z-paper:#2b2723; --z-soft:#40382f; --z-hover:#51483f; --z-ink:#f4efea; --z-muted:#bdb2a7; --z-line:#48423b; --z-control:#9d8c7b;
     --z-accent:#c7b299; --z-action-hover:#dfc8b2; --z-on-accent:#1e1a17;
     --deep-1:#534741; --deep-2:#66594c; --deep-muted:#e4d6c7; --pop:#c7b299; --bar:#7d6e60;
     --sky:#1e1a17; --sky-2:#181512; --glass:rgb(52 46 41 / .8); --glass-edge:rgb(199 178 153 / .24);
     --card-shadow:0 0 0 1px rgb(199 178 153 / .13), 0 12px 32px rgb(0 0 0 / .4);
   }
-  :root:not([data-tone=blue]) .zaid-app.dark .dash-actions > .index-primary { background:#c7b299; color:#1e1a17; box-shadow:none; }
-  :root:not([data-tone=blue]) .zaid-app.dark .dash-actions > .index-primary:hover { background:#dfc8b2; box-shadow:var(--lift-shadow); }
+  :root .zaid-app.dark .dash-actions > .index-primary { background:#c7b299; color:#1e1a17; box-shadow:none; }
+  :root .zaid-app.dark .dash-actions > .index-primary:hover { background:#dfc8b2; box-shadow:var(--lift-shadow); }
 
   /* Ambient light: an eased fall-off, not a straight two-stop gradient. */
   .zaid-app.workspace-shell::before {
@@ -72,11 +52,11 @@
   .workspace-menu-group { margin:16px 12px 4px; color:var(--deep-muted); font-size:var(--size-text); font-weight:500; }
   .zaid-app.workspace-shell .workspace-sidebar nav a { min-height:44px; padding:8px 12px; border-radius:12px; font-size:var(--size-text); font-weight:500; }
   .zaid-app.workspace-shell .workspace-sidebar nav a:not([aria-current]):hover { background:oklch(100% 0 0 / .1); }
-  .zaid-app.workspace-shell .workspace-sidebar nav a[aria-current=page] { background:var(--menu-on, #fff); color:#1e1a17; box-shadow:0 4px 12px oklch(20% .05 var(--hue) / .2); }
+  .zaid-app.workspace-shell .workspace-sidebar nav a[aria-current=page] { background:var(--menu-on); color:#1e1a17; box-shadow:0 4px 12px oklch(20% .05 var(--hue) / .2); }
   .workspace-menu-count, .zaid-app .workspace-sidebar .review-count { margin-left:auto; min-width:26px; height:24px; padding:0 8px; display:inline-grid; place-items:center; border-radius:12px; background:oklch(100% 0 0 / .18); color:inherit; font-size:var(--size-note); font-weight:600; font-variant-numeric:tabular-nums; }
   a[aria-current] > .workspace-menu-count, .zaid-app .workspace-sidebar a[aria-current] .review-count { background:rgb(255 255 255 / .5); }
   .zaid-app .workspace-sidebar a:focus-visible, .zaid-app .workspace-sidebar button:focus-visible { outline:2px solid #fff; outline-offset:2px; }
-  .workspace-account-avatar { background:var(--menu-on, #fff); color:oklch(28% .05 var(--hue)); }
+  .workspace-account-avatar { background:var(--menu-on); color:oklch(28% .05 var(--hue)); }
   .workspace-account-name small { color:var(--deep-muted); }
   .zaid-app .workspace-account-identity:hover, .zaid-app .workspace-account-toggle:hover { background:oklch(100% 0 0 / .1); }
   .workspace-account { padding:12px; }
@@ -199,7 +179,7 @@
   .dash-money > p > span { color:var(--z-muted); font-size:var(--size-text); }
   .dash-bars { list-style:none; margin:0; padding:0; display:flex; align-items:flex-end; gap:6px; }
   .zaid-app .dash-bars a { display:grid; justify-items:center; gap:4px; min-width:44px; color:var(--z-muted); font-size:var(--size-note); font-weight:500; }
-  .dash-bars i { display:block; width:24px; border-radius:6px 6px 3px 3px; background:var(--bar, color-mix(in oklab, var(--deep-2) 62%, var(--z-soft))); }
+  .dash-bars i { display:block; width:24px; border-radius:6px 6px 3px 3px; background:var(--bar); }
   .dash-bars small { font-size:var(--size-note); }
   .dash-bars .is-booked i, .dash-key i { background:var(--pop); }
   .dash-bars a:hover i { filter:brightness(1.1); }
