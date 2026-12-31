@@ -94,7 +94,7 @@ export default function ProjectStages({ summary, onMoved }: { summary: ProjectSu
         const current = i === shown
         const label = current && lost && !moving ? 'Lost' : name
         return <li key={name} className={current ? lost && !moving ? 'is-lost' : 'is-current' : i < shown ? 'is-done' : undefined} aria-current={i === stage ? 'step' : undefined}>
-          <span>{i < shown && <><UiIcon name="check" /><span className="sr-only">Done: </span></>}{label}</span>
+          <span>{i < shown && <span className="sr-only">Done: </span>}{label}{i < shown && <UiIcon name="check" />}</span>
           {canMove && i !== stage && <button type="button" className="stage-pick" aria-label={`Move to ${name}`} disabled={!!dropped} onClick={() => propose(i)} />}
         </li>
       })}
