@@ -25,6 +25,9 @@ interface Props<R extends FiledReceipt> {
   placeOf: (receipt: R) => string
   /** office and admin enter and remove charges */
   canAdd: boolean
+  /** the form for a new charge is open; the page has the button while no charge is waiting */
+  adding: boolean
+  onAdding: (open: boolean) => void
   /** may file receipts */
   canUpload: boolean
   uploading: boolean
@@ -35,8 +38,7 @@ interface Props<R extends FiledReceipt> {
 const shortDay = (iso: string) => parseDay(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 
 /** Card charges with no receipt yet: the office adds them, the card holder uploads the receipt and picks the job. */
-export default function CardCharges<R extends FiledReceipt>({ charges, error, retry, preview, receipts, cards, people, placeOf, canAdd, canUpload, uploading, onFile, onUse }: Props<R>) {
-  const [adding, setAdding] = useState(false)
+export default function CardCharges<R extends FiledReceipt>({ charges, error, retry, preview, receipts, cards, people, placeOf, canAdd, adding, onAdding, canUpload, uploading, onFile, onUse }: Props<R>) {
   const [removing, setRemoving] = useState<CardCharge | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
@@ -44,7 +46,7 @@ export default function CardCharges<R extends FiledReceipt>({ charges, error, re
   // The Today notice links straight here; the page is still loading when the browser looks for the anchor.
   useEffect(() => { if (window.location.hash === '#card-charges') section.current?.scrollIntoView() }, [])
 
-  if (!canAdd && !charges.length && !error) return null
+  if (!adding && !charges.length && !error) return null
   const nameOf = (id: string | null) => { const person = people.find(p => p.id === id); return person ? profileName(person) : null }
   const total = charges.reduce((sum, c) => sum + Number(c.amount), 0)
 
@@ -56,15 +58,15 @@ export default function CardCharges<R extends FiledReceipt>({ charges, error, re
   return <section ref={section} id="card-charges" className="card-charges print:hidden" aria-labelledby="card-charges-title">
     <header>
       <div>
-        <h2 id="card-charges-title">Charges waiting for a receipt</h2>
-        {!error && <p>{charges.length ? `${charges.length} ${charges.length === 1 ? 'charge' : 'charges'}, ${fmtMoney(total)}` : 'Every charge entered so far has its receipt.'}</p>}
+        <h2 id="card-charges-title">{charges.length || error ? 'Charges waiting for a receipt' : 'Add a charge'}</h2>
+        {!error && <p>{charges.length ? `${charges.length} ${charges.length === 1 ? 'charge' : 'charges'}, ${fmtMoney(total)}` : 'A card charge that still needs its receipt.'}</p>}
       </div>
-      {canAdd && !adding && <button type="button" className="index-primary" onClick={() => setAdding(true)}>Add a charge</button>}
+      {canAdd && !adding && <button type="button" className="index-secondary" onClick={() => onAdding(true)}>Add a charge</button>}
     </header>
     {preview && <p className="card-charges-note">Preview: charges you add here stay in this browser and do not reach the live app.</p>}
     {error && <p className="card-charges-note" role="alert">Card charges could not be loaded. {error} <button type="button" className="index-secondary" onClick={retry}>Retry</button></p>}
     {problem && <p className="card-charges-note" role="alert">{problem}</p>}
-    {adding && <ChargeForm cards={cards.filter(c => c.active)} people={people} onClose={() => setAdding(false)} onAdded={retry} />}
+    {adding && <ChargeForm cards={cards.filter(c => c.active)} people={people} onClose={() => onAdding(false)} onAdded={retry} />}
 
     {charges.length > 0 && <ul>{charges.map(charge => {
       const match = canUpload ? likelyReceipt(charge, receipts) : null

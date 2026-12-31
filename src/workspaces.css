@@ -119,7 +119,6 @@
   .zaid-app .zaid-team > .overflow-hidden { border-inline:0; border-radius:0; }
   .zaid-app .zaid-team > .overflow-hidden > div { padding:20px 0; }
   .zaid-app .zaid-timeclock { max-width:850px; }
-  .zaid-app .zaid-receipts { max-width:1120px; }
   @media(max-width:639px) {
     .zaid-app .takeoff-area, .zaid-app .takeoff-area > section > .overflow-x-auto { min-width:0; max-width:100%; }
     .zaid-app .takeoff-area .estimate-items-table, .zaid-app .takeoff-area .estimate-items-table tbody { display:block; width:100%; }

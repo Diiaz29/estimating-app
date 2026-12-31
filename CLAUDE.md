@@ -35,6 +35,8 @@ them by key. When adding a pricing behavior, add a setting — don't inline a co
   zooming), and `src/lib/pdf.ts` is the only place that sets up pdf.js.
 - `src/pages/Finances.tsx` — admin-only money page read from QuickBooks. `src/lib/finances.ts` is its tested maths. It calls a
   `read-books` server function that doesn't exist yet, so outside the preview it says QuickBooks isn't connected.
+- `src/pages/Receipts.tsx` — adding receipts and the expense report. The rows are `src/components/ReceiptList.tsx`, editing one is
+  `ReceiptDetails.tsx` (each field saves by itself), and `src/lib/receiptList.ts` is the tested filtering and grouping.
 - `src/pages/*` — one file per screen; `src/pages/libraries/*` for the library screens.
 - `src/components/*` — shared UI (Layout, LibraryBits with staleness badges, ConfirmDialog, etc.).
 - `supabase/migrations/*` — ordered SQL (0001–0017). Each adds tables + RLS. Add new migrations,
