@@ -103,7 +103,17 @@
 
   @media (prefers-reduced-motion:no-preference) {
     @keyframes room-open { from { opacity:0; } }
-    .estimate-room.is-open .takeoff-area { animation:room-open 240ms var(--z-ease); }
+    @keyframes room-shut { to { opacity:0; } }
+    @keyframes room-turn { from { rotate:var(--turn); } }
+    /* Moved by src/lib/roomMotion.ts. A room folding shut keeps its contents, fading, behind its closed row. */
+    .estimate-room[data-moving] { overflow:clip; }
+    .estimate-room[data-moving=open] > .room-body { animation:room-open 300ms 60ms var(--z-ease) backwards; }
+    .estimate-room[data-moving=shut]:not(.is-open) > .room-body { display:block !important; position:absolute; top:16px; inset-inline:20px; pointer-events:none; animation:room-shut 300ms linear forwards; }
+    /* The closed row takes over the name and price at once, so they never show twice */
+    .estimate-room[data-moving=shut] > .room-body :is(.room-head-title, .room-price) { visibility:hidden; }
+    .estimate-room[data-moving=shut] > .room-toggle { position:relative; z-index:1; }
+    .estimate-room[data-moving=open] > .room-toggle > .ui-icon { --turn:-90deg; animation:room-turn 300ms var(--z-ease); }
+    .estimate-room[data-moving=shut] > .room-toggle > .ui-icon { --turn:90deg; animation:room-turn 300ms var(--z-ease); }
     .room-toggle { transition:background-color 160ms var(--z-ease); }
   }
 

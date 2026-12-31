@@ -11,8 +11,9 @@ import UiIcon from '../components/UiIcon'
 import SaveFeedback from '../components/SaveFeedback'
 import { useSaveQueue } from '../lib/useSaveQueue'
 import { checkedWrite } from '../lib/saveQueue'
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
+import { switchRoom } from '../lib/roomMotion'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { savesSettled } from '../lib/autosave'
@@ -125,19 +126,7 @@ export default function Estimate() {
     if (estimateSection === 'changes' && selectedCoId) coEditorRef.current?.scrollIntoView({ block: 'start' })
   }, [estimateSection, selectedCoId, changeOrders.length])
   const [warningTarget, setWarningTarget] = useState<WarningLocation | null>(null)
-  /** Opens or closes a room without the row that was pressed moving, then brings the opened room into view. */
-  function showRoom(id: string, next: string, event: MouseEvent<HTMLButtonElement>) {
-    const was = event.currentTarget.getBoundingClientRect().top
-    flushSync(() => setSelectedAreaId(next))
-    const room = document.getElementById(`room-${id}`)
-    const toggle = room?.querySelector<HTMLButtonElement>('.room-toggle')
-    if (!room || !toggle) return
-    toggle.focus({ preventScroll: true })
-    window.scrollBy({ top: room.getBoundingClientRect().top - was, behavior: 'instant' })
-    const { top, bottom } = room.getBoundingClientRect()
-    const down = Math.min(bottom - innerHeight + 20, top - 84)
-    if (next && down > 0) window.scrollBy({ top: down, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
-  }
+  const showRoom = (id: string, next: string) => switchRoom(id, next !== '', () => flushSync(() => setSelectedAreaId(next)))
   function jumpToWarning(target: WarningLocation) {
     if (target.changeOrderId) {
       setSelectedCoId(target.changeOrderId)
@@ -1037,14 +1026,14 @@ export default function Estimate() {
         const name = area.name || 'Unnamed room'
         return <div key={area.id} id={`room-${area.id}`} className={open ? 'estimate-room is-open' : 'estimate-room print:hidden'}>
           {open
-            ? <button type="button" className="room-toggle print:hidden" aria-expanded aria-label={`Close ${name}`} onClick={event => showRoom(area.id, '', event)}><UiIcon name="down" /></button>
-            : <button type="button" className="room-toggle" aria-expanded={false} onClick={event => showRoom(area.id, area.id, event)}>
+            ? <button type="button" className="room-toggle print:hidden" aria-expanded aria-label={`Close ${name}`} onClick={() => showRoom(area.id, '')}><UiIcon name="down" /></button>
+            : <button type="button" className="room-toggle" aria-expanded={false} onClick={() => showRoom(area.id, area.id)}>
               <UiIcon name="right" />
               <span className="room-toggle-name">{name}{roomsToCheck.has(area.id) && <span className="room-nav-flag" title="Something in this room has no price"><UiIcon name="warning" /><span className="sr-only">Missing a price</span></span>}
                 <small>{area.is_alternate ? 'Option · ' : ''}{count === 0 ? 'Empty' : `${count} ${count === 1 ? 'item' : 'items'}`}{Number(area.multiplier) > 1 && ` · ×${Number(area.multiplier)}`}</small></span>
               <span className="room-toggle-price">{fmtMoney(pricing.areaTotals.get(area.id)?.price ?? 0)}</span>
             </button>}
-          <div hidden={!open}>{renderAreaCard(area, !canEdit)}</div>
+          <div className="room-body" hidden={!open}>{renderAreaCard(area, !canEdit)}</div>
         </div>
       })}
       {canEdit && baseAreas.length > 0 && <button type="button" className="index-secondary print:hidden" onClick={() => void addArea()}>+ Add room</button>}
