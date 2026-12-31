@@ -1051,7 +1051,7 @@ function ListManager({
 
 /** On a phone the page is for adding receipts, so the rest is a short list to check they arrived. */
 function PhoneReceipts({ receipts, jobs }: { receipts: Receipt[]; jobs: Bid[] }) {
-  const latest = [...receipts].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 8)
+  const latest = [...receipts].sort(newestFirst).slice(0, 8)
   if (!latest.length) return null
   return <section className="phone-estimate" aria-labelledby="latest-receipts">
     <h2 id="latest-receipts">Latest receipts</h2>
