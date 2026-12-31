@@ -30,3 +30,4 @@ dist-ssr
 
 # Supabase CLI temp files
 supabase/.temp/
+preview/dist

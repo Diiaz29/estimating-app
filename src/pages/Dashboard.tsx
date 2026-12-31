@@ -1,8 +1,8 @@
 import Loading from '../components/Loading'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import ContractSummary from '../components/ContractSummary'
 import { FollowUpDialog, HistoryError, LastContact } from '../components/FollowUps'
+import UiIcon from '../components/UiIcon'
 import JobDateReminder from '../components/JobDateReminder'
 import NewBidForm from '../components/NewBidForm'
 import { useAuth } from '../lib/auth'
@@ -19,13 +19,16 @@ import { supabase } from '../lib/supabase'
 import { buildAgenda, buildTodos, jobsWithoutUpcomingDates, type Todo } from '../lib/todo'
 import type { Bid, Customer } from '../lib/types'
 import { useProposalFollowUps } from '../lib/useProposalFollowUps'
+import { initials, splitTodos, todayHeadline } from '../lib/todayView'
 import { useToday } from '../lib/useToday'
 import { useWonJobContracts } from '../lib/useWonJobContracts'
 import { loadWorkingEstimateTotals } from '../lib/workingEstimates'
 import '../today.css'
 
 interface GcLink { bid_id: string; won_through: boolean; customer: { company: string } | null }
-const FIRST_ROWS = 10
+const FIRST_ROWS = 6
+const TODO_ICON = { review: 'register', returned: 'pen', send: 'right', 'follow-up': 'phone', price: 'pen', order: 'cart', award: 'briefcase', receipt: 'receipt' } as const
+const dollars = (n: number) => `$${Math.round(n).toLocaleString()}`
 
 export default function Dashboard() {
   const { session, isAdmin, canEdit, canManageBids, canSchedule, isOffice, seesMoney } = useAuth()
@@ -97,8 +100,9 @@ export default function Dashboard() {
     history: feed.history, followupDays, requests: records.requests, charges: records.charges,
     unconfirmed: awardsReady ? jobs.filter(j => !awards.contracts.has(j.id)) : [],
   }).filter(t => t.kind !== 'follow-up' || !feed.error)
-  const firstRows = phone ? 5 : FIRST_ROWS
-  const visible = showAll ? todos : todos.slice(0, firstRows)
+  const firstRows = phone ? 4 : FIRST_ROWS
+  const { pricing, rest } = splitTodos(todos)
+  const visible = showAll ? rest : rest.slice(0, firstRows)
   const dueCount = todos.filter(t => t.due).length
 
   // An estimator can see where their submitted bids are; an admin has them in the list.
@@ -110,7 +114,6 @@ export default function Dashboard() {
   const summary = jobSummary(jobs, awards.contracts, awards.valueFor)
   const won = bids.filter(b => b.status === 'won').length
   const lost = bids.filter(b => b.status === 'lost').length
-  const toPrice = bids.filter(b => (b.status === 'received' || b.status === 'working') && !archivedIds.has(b.id)).length
 
   // "won through" GC first; otherwise the first one attached; +N when bidding to several
   const contractor = (bidId: string) => {
@@ -135,14 +138,47 @@ export default function Dashboard() {
   }
 
   const contactNext = contactBid && followUpSummary(contactBid, feed.history.get(contactBid.id) ?? [], followupDays).next
+  const [lead, more] = todayHeadline(agenda.find(d => d.day === day), dueCount)
+  const first = todos.find(t => t.due)
+  const firstName = first && (first.bidId ? bids.find(b => b.id === first.bidId)?.name : first.kind === 'receipt' ? 'receipts' : 'the shop order')
+  const followUp = new Map(todos.filter(t => t.kind === 'follow-up').map(t => [t.bidId, t]))
+  // Overdue follow-ups first, then the ones that have waited longest.
+  const waiting = [...sent].sort((a, b) => Number(followUp.has(b.id)) - Number(followUp.has(a.id)) || (a.sent_at ?? '').localeCompare(b.sent_at ?? ''))
+  const waitingTotal = sent.every(b => prices.has(b.id)) ? sent.reduce((sum, b) => sum + prices.get(b.id)!, 0) : null
+  const booked = new Set(agenda.flatMap(d => d.entries.map(e => e.bidId)))
+  const bars = jobs.map(job => ({ job, value: awards.valueFor(job) })).filter((b): b is { job: Bid; value: number } => !!b.value).sort((a, b) => b.value - a.value).slice(0, 4)
+  const tallest = Math.max(1, ...bars.map(b => b.value))
+
+  const todoRow = (todo: Todo) => {
+    const review = todo.kind === 'review' ? reviews.items.find(r => r.bid_id === todo.bidId) : undefined
+    const bid = bids.find(b => b.id === todo.bidId)
+    return <li key={todo.key}>
+      <span className="dash-icon" aria-hidden="true"><UiIcon name={TODO_ICON[todo.kind]} /></span>
+      <div className="dash-what">
+        <Link to={todo.to}>{todo.kind === 'price' && bid ? bid.name : todo.title}</Link>
+        <p>{detail(todo)}</p>
+        <p><span className={todo.due ? 'dash-when is-due' : 'dash-when'}>{todo.kind === 'price' && !todo.due && todo.when !== 'No due date' ? `Due ${todo.when}` : todo.when}</span></p>
+      </div>
+      <div className="dash-do">
+        <Link className="index-secondary" aria-label={`${todo.action}: ${todo.title}`} to={todo.to}>{todo.action.replace(/ (estimate|orders|proposal|bid)$/, '')}</Link>
+        {review && <button className="today-dismiss" disabled={dismissBusy} aria-label={`Dismiss ${todo.title}`} title="Hide this for your account. A new review update will appear again." onClick={() => void dismiss(review, true)}>Dismiss</button>}
+      </div>
+    </li>
+  }
+
   return (
-    <div className="today">
-      <header className="today-heading">
+    <div className="today dash">
+      <header className="dash-head">
         <div>
-          <p className="today-date">{today.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
-          <p role="status">{loading ? 'Checking what needs you…' : dueCount ? `${dueCount} ${dueCount === 1 ? 'thing needs' : 'things need'} you now.` : 'Nothing is overdue.'}</p>
+          <p className="dash-date">{today.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
+          <h2 className="dash-headline" role="status">{lead} <span>{loading ? 'Checking the rest…' : more}</span></h2>
         </div>
-        {canManageBids && <button className="index-primary" onClick={() => setShowNew(true)}>New bid</button>}
+        <div className="dash-actions">
+          {canManageBids && <button className="index-secondary" onClick={() => setShowNew(true)}>New bid</button>}
+          {first && !loading && (first.kind === 'follow-up'
+            ? <button className="index-primary" onClick={() => setContactBid(bids.find(b => b.id === first.bidId)!)}><span>Start with {firstName}</span></button>
+            : <Link className="index-primary" to={first.to}><span>Start with {firstName}</span></Link>)}
+        </div>
       </header>
 
       {feed.error && <HistoryError retry={feed.retry} />}
@@ -152,59 +188,65 @@ export default function Dashboard() {
       {dismissError && <p className="today-notice" role="alert">{dismissError}</p>}
       {dismissed && <p className="today-notice" role="status">Notification dismissed. <button className="index-secondary" disabled={dismissBusy} onClick={() => void dismiss(dismissed, false)}>Undo</button></p>}
 
-      <JobDateReminder jobs={undated} detail={id => [bids.find(b => b.id === id)?.job_number, contractor(id)].filter(Boolean).join(', ')} />
-
-      <section aria-labelledby="today-next">
-        <h2 id="today-next">Do these next</h2>
-        {!todos.length && !loading ? <p className="today-empty">Nothing needs you right now.</p> : (
-          <ul className="today-list">
-            {visible.map((todo, index) => {
-              const bid = bids.find(b => b.id === todo.bidId)
-              const review = todo.kind === 'review' ? reviews.items.find(r => r.bid_id === todo.bidId) : undefined
-              const style = index === 0 ? 'index-primary' : 'index-secondary'
-              return <li key={todo.key}>
-                <div className="today-what">
-                  <Link to={todo.to}>{todo.title}</Link>
-                  <p>{detail(todo)}</p>
-                  {todo.kind === 'follow-up' && <LastContact last={followUpSummary(bid!, feed.history.get(todo.bidId!) ?? [], followupDays).last} />}
-                </div>
-                <span className={todo.due ? 'today-when is-due' : 'today-when'}>{todo.when}</span>
-                <div className="today-action">
-                  {todo.kind === 'follow-up'
-                    ? <button className={style} aria-label={`Log follow-up for ${bid!.name}`} onClick={() => setContactBid(bid!)}>{todo.action}</button>
-                    : <Link className={style} aria-label={`${todo.action}: ${todo.title}`} to={todo.to}>{todo.action}</Link>}
-                  {review && <button className="today-dismiss" disabled={dismissBusy} aria-label={`Dismiss ${todo.title}`} title="Hide this for your account. A new review update will appear again." onClick={() => void dismiss(review, true)}>Dismiss</button>}
-                </div>
-              </li>
-            })}
-          </ul>
-        )}
-        {todos.length > firstRows && <button className="index-secondary today-more" onClick={() => setShowAll(!showAll)}>{showAll ? 'Show fewer' : `Show ${todos.length - firstRows} more`}</button>}
-      </section>
-
-      {inReview.length > 0 && <section aria-labelledby="today-review">
-        <h2 id="today-review">Waiting on review</h2>
-        <ul className="today-list">{inReview.map(r => <li key={r.bid_id}>
-          <div className="today-what"><Link to={`/bids/${r.bid_id}/estimate`}>{r.bid!.name}</Link><p><span className="code-text">{r.bid!.job_number}</span></p></div>
-          <span className="today-status">{reviewStageLabel[r.stage]}</span>
-        </li>)}</ul>
-      </section>}
-
-      <section aria-labelledby="today-week">
-        <div className="today-section-head"><h2 id="today-week">This week on the calendar</h2><Link to="/schedule">Open calendar</Link></div>
-        <ol className="today-week">{(phone ? agenda.filter(d => d.day === day || d.entries.length) : agenda).map(({ day: date, entries }) => <li key={date} className={date === day ? 'is-today' : undefined}>
-          <h3>{parseDay(date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}{date === day && <span> (today)</span>}</h3>
-          {entries.length ? <>{entries.slice(0, 5).map(e => <Link key={e.key} to={e.to}>{e.text}</Link>)}{entries.length > 5 && <Link to="/schedule">{entries.length - 5} more</Link>}</> : <p>Nothing scheduled</p>}
+      <section className="dash-week-card" aria-label="This week on the calendar">
+        <ol className="dash-week">{(phone ? agenda.filter(d => d.day === day || d.entries.length) : agenda).map(({ day: date, entries }) => <li key={date} className={date === day ? 'is-today' : undefined}>
+          <h3>{parseDay(date).toLocaleDateString(undefined, { weekday: 'short' })} <b>{parseDay(date).getDate()}</b>{date === day && <small>Today</small>}</h3>
+          {entries.slice(0, 4).map(e => <Link key={e.key} to={e.to}><strong>{e.name}</strong><span>{e.what ?? 'Shop calendar'}</span></Link>)}
+          {entries.length > 4 && <Link to="/schedule"><span>{entries.length - 4} more</span></Link>}
+          {!entries.length && <p>Nothing booked</p>}
         </li>)}</ol>
       </section>
 
-      <nav className="today-totals" aria-label="Totals">
-        <Link to="/bids">{toPrice} to price</Link>
-        <Link to="/bids?status=sent">{sent.length} waiting on customers</Link>
-        <Link to="/jobs">{jobs.length} active {jobs.length === 1 ? 'job' : 'jobs'}</Link>
-        {seesMoney && <span><ContractSummary summary={summary} loading={awards.loading} error={awards.error} /></span>}
-        {won + lost > 0 && <span>{Math.round(won / (won + lost) * 100)}% win rate ({won} won, <Link to="/bids?status=lost">{lost} lost</Link>)</span>}
-      </nav>
+      <JobDateReminder jobs={undated} detail={id => [bids.find(b => b.id === id)?.job_number, contractor(id)].filter(Boolean).join(', ')} />
+
+      <div className="dash-columns">
+        {(canEdit || canManageBids) && <section aria-labelledby="dash-pricing">
+          <div className="dash-title"><h2 id="dash-pricing">To price</h2><Link to="/bids">All bids</Link></div>
+          {pricing.length ? <ul className="dash-list">{pricing.slice(0, 6).map(todoRow)}</ul> : <p className="today-empty">{loading ? 'Checking…' : 'Nothing to price.'}</p>}
+          {inReview.length > 0 && <><div className="dash-title"><h2>Waiting on review</h2></div>
+            <ul className="dash-list">{inReview.map(r => <li key={r.bid_id}>
+              <span className="dash-icon" aria-hidden="true"><UiIcon name="clock" /></span>
+              <div className="dash-what"><Link to={`/bids/${r.bid_id}/estimate`}>{r.bid!.name}</Link><p><span className="code-text">{r.bid!.job_number}</span></p><p>{reviewStageLabel[r.stage]}</p></div>
+            </li>)}</ul></>}
+        </section>}
+
+        {(seesMoney || canManageBids) && <section aria-labelledby={seesMoney ? 'dash-money' : 'dash-waiting'}>
+          {seesMoney && <>
+            <div className="dash-title"><h2 id="dash-money">Active contracts</h2><Link to="/jobs">{jobs.length} {jobs.length === 1 ? 'job' : 'jobs'}</Link></div>
+            <div className="dash-money">
+              <p><strong>{summary.confirmedCount ? dollars(summary.confirmedValue) : '—'}</strong><span>{awards.loading ? 'Loading contracts…' : summary.estimateCount ? `plus ${dollars(summary.estimateValue)} estimated` : summary.unavailable ? `${summary.unavailable} without a value` : 'confirmed'}</span></p>
+              {bars.length > 1 && <ul className="dash-bars" aria-label="Largest active contracts">{bars.map(({ job, value }) => <li key={job.id} className={booked.has(job.id) ? 'is-booked' : undefined}>
+                <Link to={`/bids/${job.id}`} title={job.name} aria-label={`${job.name}, ${dollars(value)}${booked.has(job.id) ? ', on the calendar this week' : ''}`}>
+                  <span>${Math.round(value / 1000)}k</span><i style={{ height: `${Math.max(6, value / tallest * 72)}px` }} /><small className="code-text">{job.job_number}</small>
+                </Link></li>)}</ul>}
+              {bars.length > 1 && bars.some(b => booked.has(b.job.id)) && <p className="dash-key"><i /> On the calendar this week</p>}
+            </div>
+          </>}
+          {canManageBids && <>
+            <div className="dash-title"><h2 id="dash-waiting">Waiting on customers</h2><Link to="/bids?status=sent">{seesMoney && waitingTotal != null && sent.length ? dollars(waitingTotal) : `${sent.length} sent`}</Link></div>
+            {waiting.length ? <ul className="dash-list">{waiting.slice(0, 5).map(bid => {
+              const due = followUp.get(bid.id)
+              const who = contractor(bid.id)
+              return <li key={bid.id}>
+                <span className="dash-avatar" aria-hidden="true">{initials(who ?? bid.name)}</span>
+                <div className="dash-what"><Link to={`/bids/${bid.id}`}>{bid.name}</Link>
+                  <p>{[who, bid.sent_at && `sent ${new Date(bid.sent_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`].filter(Boolean).join(', ')}</p>
+                  {due && <p><span className="dash-when is-due">{due.when}</span></p>}
+                  <LastContact last={followUpSummary(bid, feed.history.get(bid.id) ?? [], followupDays).last} /></div>
+                <div className="dash-do">{prices.has(bid.id) && <b>{dollars(prices.get(bid.id)!)}</b>}
+                  {due && <button className="index-secondary" aria-label={`Log follow-up for ${bid.name}`} onClick={() => setContactBid(bid)}>Log follow-up</button>}</div>
+              </li>
+            })}</ul> : <p className="today-empty">No bids are waiting on an answer.</p>}
+          </>}
+        </section>}
+
+        <section aria-labelledby="dash-next">
+          <div className="dash-title"><h2 id="dash-next">Do these next</h2></div>
+          {!rest.length ? <p className="today-empty">{loading ? 'Checking…' : 'Nothing else needs you right now.'}</p> : <ul className="dash-list">{visible.map(todoRow)}</ul>}
+          {rest.length > firstRows && <button className="index-secondary today-more" onClick={() => setShowAll(!showAll)}>{showAll ? 'Show fewer' : `Show ${rest.length - firstRows} more`}</button>}
+          {won + lost > 0 && <p className="dash-rate"><strong>{Math.round(won / (won + lost) * 100)}%</strong> of answered bids won <Link to="/bids?status=lost">{lost} lost</Link></p>}
+        </section>
+      </div>
 
       {contactBid && <FollowUpDialog mode="log" bid={contactBid} next={contactNext}
         onClose={() => setContactBid(null)}

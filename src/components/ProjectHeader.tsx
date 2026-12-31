@@ -3,6 +3,8 @@ import { fmtDueDate, isOverdue } from '../lib/format'
 import { lastList } from '../lib/projectList'
 import { PROJECT_STAGES } from '../lib/projectProgress'
 import type { ProjectSummary } from '../lib/useProjectSummary'
+import { projectClock } from '../lib/todayView'
+import { heroPhotos } from '../lib/heroPhoto'
 import UiIcon from './UiIcon'
 
 /** The same heading on every page of a bid or job: what it is, how far along
@@ -16,15 +18,25 @@ export default function ProjectHeader({ summary, phone, brief = false }: { summa
   const here = target === pathname.replace(/\/$/, '')
   // Pricing is done on the computer, so the phone says what is next without a button to nowhere.
   const canDo = !phone || !target?.endsWith('/estimate')
+  // Working pages keep the heading short so the work starts near the top.
+  const compact = brief || pathname.replace(/\/$/, '') !== `/bids/${bid.id}`
+  const clock = brief ? null : projectClock(bid, summary.dates ?? [], new Date())
+  const photo = heroPhotos(bid.id)
   const stageName = lost ? 'Lost' : PROJECT_STAGES[stage]
 
-  return <header className="project-header print:hidden">
+  return <header className={`project-header print:hidden ${compact ? 'is-compact' : ''}`}>
+    <div className="project-photo" aria-hidden="true"><img className="is-day" src={photo.day} alt="" /><img className="is-night" src={photo.night} alt="" /></div>
     <div className="project-header-top">
       <div className="project-header-name">
-        <p><Link to={lastList(won ? '/jobs' : '/bids')}><UiIcon name="left" /> {won ? 'Jobs' : 'Bids'}</Link><span className="code-text">{bid.job_number}</span>{contractor && <span>{contractor}</span>}</p>
+        <p><Link className="glass-pill" to={lastList(won ? '/jobs' : '/bids')}><UiIcon name="left" /> {won ? 'Jobs' : 'Bids'}</Link>{!brief && <span className={`glass-pill project-status is-${bid.status}`}>{stageName}</span>}</p>
         <h1>{bid.name}</h1>
+        <p className="project-header-who"><span className="code-text">{bid.job_number}</span>{contractor && <span>{contractor}</span>}</p>
       </div>
-      {!brief && !won && !lost && bid.due_at && <p className={`project-header-due ${isOverdue(bid) ? 'text-highlight' : ''}`}><span>{isOverdue(bid) ? 'Overdue, was due' : 'Due'}</span> {fmtDueDate(bid.due_at)}</p>}
+      {clock && <p className={`project-clock ${clock.late ? 'is-late-clock' : ''}`}>
+        <span>{clock.label}</span>
+        <strong>{clock.parts.map(([n, unit]) => <span key={unit}>{n}{unit && <small>{unit}</small>}</span>)}</strong>
+        {!won && !lost && bid.status !== 'sent' && bid.due_at && <span>{isOverdue(bid) ? 'Was due' : 'Due'} {fmtDueDate(bid.due_at)}</span>}
+      </p>}
     </div>
     {!brief && <div className="project-header-progress">
       <ol className="project-stages" aria-label="Progress">

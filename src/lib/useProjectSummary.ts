@@ -17,6 +17,8 @@ export interface ProjectSummary {
   stage: number
   /** null when nothing is left to do; undefined when it could not be worked out */
   next: NextStep | null | undefined
+  /** ship and install dates today or later, for a won job */
+  dates?: JobDate[]
 }
 
 async function read<T>(query: PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T> {
@@ -66,7 +68,7 @@ export function useProjectSummary(id: string | undefined) {
             won ? read<JobDate[]>(supabase!.from('calendar_events').select('kind,event_date,end_date').eq('bid_id', id!).is('deleted_at', null).gte('end_date', toDay(new Date()))) : nothing([]),
             won && canEdit ? read<object | null>(supabase!.from('bid_awards').select('bid_id').eq('bid_id', id!).maybeSingle()) : nothing({}),
           ])
-          show({ ...header, next: projectNextStep({
+          show({ ...header, dates, next: projectNextStep({
             today: new Date(), userId, role: { isAdmin, canEdit, canManageBids, canSchedule }, bid, archived: !!archive,
             estimators: new Map([[id!, estimator?.estimator_id ?? null]]), reviews: review ? [review] : [],
             stages: new Map(review ? [[id!, review.stage]] : []), history, followupDays: Number(setting[0]?.value ?? 7),

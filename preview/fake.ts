@@ -1,0 +1,59 @@
+// Stands in for the database: answers from recorded made-up data, and keeps edits only until the page reloads.
+// Imported first, before anything reads the clock, the storage or the network.
+interface Saved { s: number; b: unknown; r?: string }
+type Row = Record<string, unknown>
+const NOW = Date.parse('2026-12-31T16:00:00Z')
+const START = performance.now()
+const RealDate = Date
+globalThis.Date = new Proxy(RealDate, {
+  construct: (T, args) => args.length ? Reflect.construct(T, args) : new T(NOW + performance.now() - START),
+  apply: () => new RealDate(NOW).toString(),
+  get: (T, key) => key === 'now' ? () => NOW + performance.now() - START : Reflect.get(T, key),
+})
+
+try { localStorage.setItem('preview', '1') } catch {
+  const kept = new Map<string, string>()
+  Object.defineProperty(window, 'localStorage', { value: {
+    getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, String(v)),
+    removeItem: (k: string) => void kept.delete(k), clear: () => kept.clear(), key: (i: number) => [...kept.keys()][i] ?? null, get length() { return kept.size },
+  } })
+}
+
+const user = { id: '00000000-0000-4000-8000-000000000001', email: 'sam@example.com', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' }
+const b64 = (o: object) => btoa(JSON.stringify(o)).replace(/=+$/, '')
+const exp = 4102444800
+localStorage.setItem('sb-preview-auth-token', JSON.stringify({ access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: user.id, role: 'authenticated', email: user.email, exp })}.x`, refresh_token: 'x', token_type: 'bearer', expires_in: 86400, expires_at: exp, user }))
+
+const realFetch = window.fetch.bind(window)
+const file = realFetch(new URL('./recorded.json', document.baseURI)).then(r => r.json()) as Promise<[string, Saved][]>
+const ready = file.then(list => new Map(list))
+/** Dates differ by time zone, so a near match without them is close enough. */
+const loose = (key: string) => key.replace(/\d{4}-\d\d-\d\d(T[\d:.]+(Z|%2B[\d:%A]+)?)?/g, '*')
+const answer = (body: unknown, status = 200, range?: string) => new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...(range ? { 'content-range': range } : {}) } })
+
+window.fetch = async (input, init) => {
+  const request = new Request(input, init)
+  const url = new URL(request.url)
+  if (url.hostname !== 'preview.invalid') return realFetch(input, init)
+  if (url.pathname.startsWith('/auth/')) return answer(user)
+  if (!url.pathname.startsWith('/rest/v1/')) return answer({ message: 'This is a preview, so files are not kept.' }, 400)
+  const saved = await ready
+  const path = url.pathname.slice(9)
+  const text = request.method === 'GET' || request.method === 'HEAD' ? '' : await request.text()
+  const single = request.headers.get('accept')?.includes('vnd.pgrst.object') ? '1' : ''
+  const key = [request.method, path, [...url.searchParams].map(p => p.join('=')).sort().join('&'), text, single].join('|')
+  const hit = saved.get(key) ?? [...saved].find(([k]) => loose(k) === loose(key))?.[1]
+  if (hit) return answer(hit.b, hit.s, hit.r)
+  if (request.method === 'GET' || request.method === 'HEAD') return single ? answer({ code: 'PGRST116', message: 'Not in the preview', details: '0 rows' }, 406) : answer([], 200, '*/0')
+  if (path.startsWith('rpc/')) return answer({ message: 'This is a preview, so nothing is sent or approved here.' }, 400)
+
+  const id = url.searchParams.get('id')?.replace(/^eq\./, '')
+  const sent = text ? JSON.parse(text) as Row | Row[] : {}
+  const rows = (request.method === 'DELETE' ? [] : (Array.isArray(sent) ? sent : [sent])).map(row => request.method === 'PATCH' ? { id, ...row } : { id: crypto.randomUUID(), created_at: new Date().toISOString(), ...row })
+  if (id) for (const [k, entry] of saved) {
+    if (k.split('|')[1] !== path) continue
+    if (Array.isArray(entry.b)) entry.b = request.method === 'DELETE' ? (entry.b as Row[]).filter(r => r.id !== id) : (entry.b as Row[]).map(r => r.id === id ? { ...r, ...sent } : r)
+    else if (entry.b && (entry.b as Row).id === id) { Object.assign(entry.b as Row, sent); if (request.method === 'PATCH') rows[0] = entry.b as Row & { id: string } }
+  }
+  return request.headers.get('prefer')?.includes('return=representation') ? answer(single ? rows[0] ?? null : rows) : answer(null, 204)
+}

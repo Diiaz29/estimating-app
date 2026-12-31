@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { signOut, useAuth } from '../lib/auth'
 import { LOGO_URL } from '../lib/branding'
 import { supabase } from '../lib/supabase'
 import type { Role } from '../lib/types'
+import { useMenuCounts } from '../lib/useMenuCounts'
 import UiIcon from './UiIcon'
 import SaveStatus, { SaveFailed } from './SaveStatus'
 import { profileName } from '../lib/profileName'
@@ -52,6 +53,7 @@ function WorkspaceLayout() {
   const shopPhone = phone && isShop
   const menu = isShop ? phone ? shopPhoneMenu() : shopMenu() : phone ? phoneMenu({ changeList }) : mainMenu({ isAdmin, isOffice, changeList })
   const { pathname, search } = useLocation()
+  const counts = useMenuCounts(!phone && !isShop, pathname)
   const { isJob } = useProjectNavigation()
   const place = currentPlace(menu, pathname, search, isJob)
   const detour = isShop ? shopDetour(pathname, search, phone) : null
@@ -139,17 +141,22 @@ function WorkspaceLayout() {
   const initials = [profile?.first_name?.[0], profile?.last_name?.[0]].filter(Boolean).join('').toUpperCase() || accountName[0]?.toUpperCase()
 
   return (
-    <div className={`zaid-app workspace-shell min-h-svh bg-slate-100 print:bg-white ${phone ? pageTitle ? 'phone-mode' : 'phone-mode phone-untitled' : ''} ${pageTitle ? 'workspace-title-in-header' : ''} ${dark ? 'dark' : ''} ${menuOpen ? 'workspace-menu-open' : ''} ${fullWidth ? 'workspace-plan-room' : ''} ${pathname.endsWith('/plans/room') ? 'workspace-edge-to-edge' : ''}`}>
+    <div className={`zaid-app workspace-shell min-h-svh bg-slate-100 print:bg-white ${phone ? pageTitle ? 'phone-mode' : 'phone-mode phone-untitled' : ''} ${pageTitle ? 'workspace-title-in-header' : ''} ${dark ? 'dark' : ''} ${menuOpen ? 'workspace-menu-open' : ''} ${pathname === '/' ? 'is-today' : ''} ${pathname.startsWith('/bids/') ? 'is-project' : ''} ${fullWidth ? 'workspace-plan-room' : ''} ${pathname.endsWith('/plans/room') ? 'workspace-edge-to-edge' : ''}`}>
       {menuOpen && <button className="workspace-backdrop print:hidden" tabIndex={-1} aria-label="Close workspace navigation" onClick={() => setMenuOpen(false)} />}
       <aside id="workspace-navigation" ref={drawer} role={menuOpen ? 'dialog' : undefined} aria-modal={menuOpen || undefined} onKeyDown={handleDrawerKey} className="workspace-sidebar print:hidden" aria-label="Workspace navigation">
         <button className="workspace-drawer-close" aria-label="Close workspace navigation" onClick={() => setMenuOpen(false)}>Close</button>
         <NavLink to="/" title={menu[0].label} className="workspace-brand" onClick={() => setMenuOpen(false)}>
-          {logoOk && LOGO_URL ? <img src={LOGO_URL} alt={companyName || 'Company logo'} onError={() => setLogoOk(false)} /> : <span>{companyName}</span>}
+          {logoOk && LOGO_URL ? <img src={LOGO_URL} alt={companyName || 'Company logo'} onError={() => setLogoOk(false)} /> : null}
+          <span>{companyName}</span>
         </NavLink>
         <nav ref={tabStrip} aria-label="Workspace pages">
           {menu.map(item => {
             const isActive = place?.item === item
-            return <Link key={item.label} to={item.pages[0].to} aria-current={isActive ? 'page' : undefined} className={item.label === 'Company' ? 'workspace-menu-apart' : undefined} onClick={() => setMenuOpen(false)}><UiIcon name={item.icon} /><span>{item.label}</span>{item.label === 'Today' && <ReviewNotificationBadge />}</Link>
+            const count = counts[item.label]
+            return <Fragment key={item.label}>
+              {item.group && <p className="workspace-menu-group">{item.group}</p>}
+              <Link to={item.pages[0].to} aria-current={isActive ? 'page' : undefined} onClick={() => setMenuOpen(false)}><UiIcon name={item.icon} /><span>{item.label}</span>{item.label === 'Today' && <ReviewNotificationBadge />}{count && count.n > 0 && <span className="workspace-menu-count" title={count.what} aria-label={count.what}>{count.n}</span>}</Link>
+            </Fragment>
           })}
         </nav>
         <div ref={accountArea} className="workspace-account" onKeyDown={event => {

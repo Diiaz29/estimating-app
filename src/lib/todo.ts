@@ -160,7 +160,7 @@ export function jobsWithoutUpcomingDates(jobs: Bid[], dates: ScheduledDate[], to
     || (a.last && b.last ? end(a.last).localeCompare(end(b.last)) : 0) || a.job.name.localeCompare(b.job.name))
 }
 
-export interface AgendaDay { day: string; entries: { key: string; text: string; to: string }[] }
+export interface AgendaDay { day: string; entries: { key: string; text: string; to: string; name: string; what: string | null; kind: CalendarEvent['kind']; bidId: string | null }[] }
 
 /** The next seven days on the shared calendar. Quiet days off are left out. */
 export function buildAgenda(today: Date, events: CalendarEvent[], jobs: ReadonlyMap<string, string>, holidays: Set<string>): AgendaDay[] {
@@ -171,7 +171,8 @@ export function buildAgenda(today: Date, events: CalendarEvent[], jobs: Readonly
     const working = isWorkday(date, holidays)
     const entries = events.filter(e => eventOnDay(e, day)).map(e => {
       const job = e.bid_id ? jobs.get(e.bid_id) : undefined
-      return { key: e.id, text: job ? `${job}: ${e.kind === 'custom' ? e.title : EVENT_KINDS[e.kind]}` : e.title, to: '/schedule' }
+      const what = e.kind === 'custom' ? e.title : EVENT_KINDS[e.kind]
+      return { key: e.id, text: job ? `${job}: ${what}` : e.title, to: '/schedule', name: job ?? e.title, what: job ? what : null, kind: e.kind, bidId: e.bid_id }
     })
     if (working || entries.length || i === 0) days.push({ day, entries })
   }
