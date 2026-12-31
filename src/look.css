@@ -348,7 +348,7 @@
   .zaid-app.workspace-shell.dark { --lift-shadow:0 0 0 1px rgb(199 178 153 / .2), 0 8px 18px rgb(0 0 0 / .5); }
   .zaid-app.workspace-shell.dark :is(a.glass-pill, .dash-actions > .index-secondary):hover { background:var(--z-soft); }
 
-  /* ---- motion: a soft lift on hover, a short staggered fade-in on Today. Only position and opacity move, so it stays smooth. ---- */
+  /* ---- motion: a soft lift on hover, a short staggered fade-in on Today (other pages: lib/useEntrance.ts). Only position and opacity move, so it stays smooth. ---- */
   @media (prefers-reduced-motion:no-preference) {
     .zaid-app :is(.index-primary, .index-secondary, a.glass-pill, .dash-week a):not(.light-doc *) {
       transition:translate 200ms var(--z-ease), box-shadow 200ms var(--z-ease), background-color 160ms var(--z-ease), border-color 160ms var(--z-ease), color 160ms var(--z-ease);

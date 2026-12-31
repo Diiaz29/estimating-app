@@ -12,6 +12,7 @@ import { canUseChangeList } from '../lib/changeListAccess'
 import { computerOnlyPage, currentPlace, mainMenu, phoneMenu, shopDetour, shopMenu, shopPhoneMenu } from '../lib/navigation'
 import { setFullVersion, useVersion } from '../lib/phone'
 import { matchStatusBar } from '../lib/nativeApp'
+import { useEntrance } from '../lib/useEntrance'
 import ComputerOnly from './ComputerOnly'
 import '../phone.css'
 import '../today.css'
@@ -104,6 +105,9 @@ function WorkspaceLayout() {
   // The plan viewer needs the whole screen, so its menu folds away. The calendar only needs the width beside the menu.
   const fullWidth = pathname.endsWith('/plans/room')
   const wide = fullWidth || pathname === '/schedule'
+
+  const main = useRef<HTMLElement>(null)
+  useEntrance(main, pathname)
 
   // phone tab strip: keep the active tab in view
   const tabStrip = useRef<HTMLElement>(null)
@@ -210,7 +214,7 @@ function WorkspaceLayout() {
           </div>
         </div>
       </header>
-      <main inert={menuOpen} className={`zaid-main workspace-main mx-auto px-4 py-6 ${wide ? 'max-w-none' : 'max-w-6xl'}`}>
+      <main ref={main} inert={menuOpen} className={`zaid-main workspace-main mx-auto px-4 py-6 ${wide ? 'max-w-none' : 'max-w-6xl'}`}>
         {place && place.item.pages.length > 1 && !(phone && (place.item.label === 'More' || !pageTitle)) && <nav className="workspace-section-tabs print:hidden" aria-label={`${place.item.label} pages`}>
           {place.item.pages.map(page => <Link key={page.to} to={page.to} aria-current={page === place.page ? 'page' : undefined}>{page.label}</Link>)}
         </nav>}
