@@ -750,7 +750,7 @@ export default function Receipts() {
           {quickBooks.preview && <p className="records-alert">Preview: checkmarks save in this browser only until published. They will not carry over to the live app.</p>}
           {quickBooks.error && <p className="records-alert" role="alert">{quickBooks.error} <button type="button" className="records-quiet" onClick={quickBooks.reload}>Retry</button></p>}
         </div>}
-        <section className="records print:hidden" aria-label="Receipts">
+        <section className="records open-list print:hidden" aria-label="Receipts">
           {views.length > 1 && <ListViews label="Which receipts" views={views} view={shownView} onChange={setView} />}
           <div className="records-tools">
             <ListSearch label="Find a receipt" placeholder="Find a receipt" value={query} onChange={setQuery} />
@@ -773,7 +773,7 @@ export default function Receipts() {
             </select>
             <p>{visible.length} {visible.length === 1 ? 'receipt' : 'receipts'}, <strong>{fmtMoney(sumReceipts(visible))}</strong></p>
           </div>
-          {visible.length ? <ReceiptList rows={visible} by={grouping} jobs={jobById} cards={methods.map((m) => m.id)} cardName={methodName} personName={personName}
+          {visible.length ? <ReceiptList rows={visible} by={grouping} span={month === 'all' ? 'month' : 'week'} jobs={jobById} cards={methods.map((m) => m.id)} cardName={methodName} personName={personName}
             checkbox={reconciles ? quickBooksCheckbox : undefined} onOpen={(r) => setOpenId(r.id)} onView={(r) => void viewFile(r)} />
             : <ListEmpty title={filtered || inMonth.length ? 'Nothing here' : month === 'all' ? 'No receipts yet' : `No receipts in ${monthTitle}`}
               action={filtered ? <button type="button" className="index-secondary" onClick={clearFilters}>Clear search and filters</button> : undefined}>

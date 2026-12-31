@@ -2,6 +2,7 @@ import Loading from '../components/Loading'
 import { toDay } from '../lib/schedule'
 import UiIcon from '../components/UiIcon'
 import { timeCategoryLabel } from '../lib/timeCategories'
+import Panel from '../components/Panel'
 import Modal from '../components/Modal'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -9,7 +10,6 @@ import type { FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { usePhone } from '../lib/phone'
-import { canTakePhoto } from '../lib/nativeApp'
 import TakePhotoButton from '../components/TakePhotoButton'
 import ConfirmDialog from '../components/ConfirmDialog'
 import ActionError from '../components/ActionError'
@@ -154,152 +154,63 @@ export default function Field() {
       </h1>
       {problem && <ActionError {...problem} onDismiss={() => setProblem(null)} />}
 
-      {/* ---------- Photos ---------- */}
-      <section>
-        <div className="mb-2 flex items-center">
-          <h2 className="font-mono text-[11px] uppercase tracking-widest text-slate-500">Job photos</h2>
-          <TakePhotoButton onPhoto={file => void uploadPhotos([file])} onError={detail => setProblem({ title: 'The photo was not taken.', detail })} disabled={uploading} className="index-secondary ml-auto mr-2" />
-          <label className={`${canTakePhoto ? '' : 'ml-auto'} cursor-pointer rounded-md px-3 py-1.5 text-sm font-semibold text-white ${uploading ? 'bg-slate-400' : 'bg-slate-900 hover:bg-slate-700'}`}>
-            {uploading ? 'Uploading…' : '+ Add photos'}
-            <input
-              type="file"
-              accept="image/*"
-              multiple
-              className="file-upload-input"
-              disabled={uploading}
-              onChange={(e) => {
-                if (e.target.files?.length) void uploadPhotos([...e.target.files])
-                e.target.value = ''
-              }}
-            />
+      <div
+        onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
+        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false) }}
+        onDrop={(e) => {
+          e.preventDefault()
+          setDragging(false)
+          void uploadPhotos([...e.dataTransfer.files].filter((f) => f.type.startsWith('image/')))
+        }}
+      >
+        <Panel title="Job photos" note={photos.length || undefined} className={dragging ? 'is-dropping' : ''} action={<div className="panel-buttons">
+          <TakePhotoButton onPhoto={file => void uploadPhotos([file])} onError={detail => setProblem({ title: 'The photo was not taken.', detail })} disabled={uploading} className="index-secondary" />
+          <label className="index-primary file-button" aria-disabled={uploading}>{uploading ? 'Uploading…' : '+ Add photos'}
+            <input type="file" accept="image/*" multiple className="file-upload-input" disabled={uploading} onChange={(e) => {
+              if (e.target.files?.length) void uploadPhotos([...e.target.files])
+              e.target.value = ''
+            }} />
           </label>
-        </div>
-        <div
-          onDragOver={(e) => {
-            e.preventDefault()
-            setDragging(true)
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(e) => {
-            e.preventDefault()
-            setDragging(false)
-            const images = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/'))
-            void uploadPhotos(images)
-          }}
-          className={`rounded-lg transition-colors ${dragging ? 'bg-emerald-50 outline-dashed outline-2 outline-emerald-600' : ''}`}
-        >
-        {photos.length === 0 ? (
-          <p className={`rounded-lg border-2 border-dashed bg-white p-5 text-center text-sm ${dragging ? 'border-emerald-600 font-semibold text-emerald-700' : 'border-slate-300 text-slate-500'}`}>
-            {dragging ? 'Drop the photos to upload' : phone ? 'No photos yet.' : 'No photos yet — drag pictures here, or installers add them right from their phone.'}
-          </p>
-        ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {photos.map((p) => (
-              <div key={p.id} className="overflow-hidden rounded-lg border-2 border-slate-800 bg-white">
-                {photoUrls.get(p.id) && (
-                  <a href={photoUrls.get(p.id)} target="_blank" rel="noreferrer">
-                    <img src={photoUrls.get(p.id)} alt={p.note ?? ''} className="aspect-square w-full object-cover" />
-                  </a>
-                )}
-                <div className="p-1.5">
-                  <PhotoCaption photo={p} />
-                  <div className="flex items-center gap-1 px-1 text-[10px] text-slate-400">
-                    <span className="truncate">{p.uploaded_by?.split('@')[0]}</span>
-                    <span className="ml-auto">{fmtDay(toDay(new Date(p.created_at)))}</span>
-                    <button
-                      onClick={() => setRemovingPhoto(p)}
-                      title="Delete photo"
-                      className="ml-1 px-1 text-xl leading-none text-slate-400 hover:text-red-600"
-                    >
-                      ×
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-        </div>
-      </section>
+        </div>}>
+          {photos.length === 0 ? <p className="panel-text">{phone ? 'No photos yet.' : 'No photos yet. Drop pictures anywhere on this card, or installers can add them from their phones.'}</p> : <div className="field-photos">
+            {photos.map((p) => <figure key={p.id}>
+              {photoUrls.get(p.id) && <a href={photoUrls.get(p.id)} target="_blank" rel="noreferrer"><img src={photoUrls.get(p.id)} alt={p.note ?? ''} /></a>}
+              <figcaption>
+                <PhotoCaption photo={p} />
+                <span>{fmtDay(toDay(new Date(p.created_at)))}{p.uploaded_by && `, ${p.uploaded_by.split('@')[0]}`}</span>
+                <button type="button" onClick={() => setRemovingPhoto(p)} title="Delete photo" aria-label="Delete photo" className="panel-remove">×</button>
+              </figcaption>
+            </figure>)}
+          </div>}
+        </Panel>
+      </div>
 
-      {!photosOnly && <>
-      {/* ---------- Time ---------- */}
-      <section>
-        <div className="mb-2 flex items-baseline">
-          <h2 className="font-mono text-[11px] uppercase tracking-widest text-slate-500">Time on this job</h2>
-          <span className="ml-auto text-sm font-semibold tabular-nums">{totalHours.toFixed(1)} hrs total</span>
-        </div>
-        {times.length === 0 && <p className="rounded-lg border-2 border-dashed border-slate-300 bg-white p-5 text-center text-sm text-slate-500">No hours yet. Hours logged for this job on the <Link to="/time" className="underline">Time page</Link> show up here.</p>}
-        {times.length > 0 && (
-          <div className="mt-2 overflow-hidden rounded-lg border-2 border-slate-800 bg-white">
-            {times.map((t, i) => (
-              <div key={t.id} className={`flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2 text-sm ${i > 0 ? 'border-t border-slate-100' : ''}`}>
-                <span className="w-24 font-mono text-xs text-slate-500">{fmtDay(t.work_date)}</span>
-                <span className="font-medium">{t.worker}</span>
-                <span className="rounded border border-slate-200 px-1 font-mono text-xs uppercase text-slate-400">
-                  {timeCategoryLabel(t.kind)}{t.night ? ' night' : ''}
-                </span>
-                {t.note && <span className="min-w-0 flex-1 truncate text-xs text-slate-500">{t.note}</span>}
-                <span className="ml-auto flex items-center gap-x-3">
-                  <span className="font-semibold tabular-nums">{Number(t.hours).toFixed(1)} hrs</span>
-                  {isAdmin && <button
-                    onClick={() => setRemovingTime(t)}
-                    aria-label={`Delete ${t.worker}'s time on ${fmtDay(t.work_date)}`}
-                    className="text-slate-300 hover:text-red-600"
-                  >
-                    ×
-                  </button>}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+      {!photosOnly && <div className="split is-even">
+        <Panel title="Time on this job" note={times.length > 0 ? `${totalHours.toFixed(1)} hrs` : undefined}>
+          {times.length === 0 ? <p className="panel-text">No hours yet. Hours logged for this job on the <Link to="/time" className="underline">Time page</Link> show up here.</p> : <div className="panel-rows">
+            {times.map(t => <div key={t.id} className="panel-row">
+              <div className="is-main"><strong>{t.worker}</strong>
+                <small>{fmtDay(t.work_date)}, {timeCategoryLabel(t.kind).toLowerCase()}{t.night ? ' (night)' : ''}{t.note && `. ${t.note}`}</small></div>
+              <span className="tabular-nums">{Number(t.hours).toFixed(1)} hrs</span>
+              {isAdmin && <button type="button" onClick={() => setRemovingTime(t)} title="Delete" aria-label={`Delete ${t.worker}'s time on ${fmtDay(t.work_date)}`} className="panel-remove">×</button>}
+            </div>)}
+          </div>}
+        </Panel>
 
-      {/* ---------- Reports: paperwork, so not on a phone ---------- */}
-      <section hidden={phone}>
-        <div className="mb-2 flex items-center">
-          <h2 className="font-mono text-[11px] uppercase tracking-widest text-slate-500">Client reports</h2>
-          {canSchedule && (
-            <button
-              onClick={() => setEditing('new')}
-              className="ml-auto rounded-md bg-slate-900 px-3 py-1.5 text-sm font-semibold text-white hover:bg-slate-700"
-            >
-              + New report
-            </button>
-          )}
-        </div>
-        {reports.length === 0 ? (
-          <p className="rounded-lg border-2 border-dashed border-slate-300 bg-white p-5 text-center text-sm text-slate-500">
-            {canSchedule
-              ? 'No reports yet — fill one out and the app builds a printable report from your write-up and the photos you pick.'
-              : 'No reports yet.'}
-          </p>
-        ) : (
-          <div className="overflow-hidden rounded-lg border-2 border-slate-800 bg-white">
-            {reports.map((r, i) => (
-              <div key={r.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm ${i > 0 ? 'border-t border-slate-100' : ''}`}>
-                <span className="font-mono text-xs text-slate-500">{fmtDay(r.report_date)}</span>
-                <span className="min-w-0 flex-1 truncate">{r.work_performed || '—'}</span>
-                <span className="text-xs text-slate-400">{r.photo_ids.length} photo{r.photo_ids.length === 1 ? '' : 's'}</span>
-                <Link
-                  to={`/bids/${bid.id}/field/report/${r.id}`}
-                  className="rounded-md border-2 border-slate-900 px-2.5 py-0.5 text-xs font-semibold text-slate-900 hover:bg-slate-900 hover:text-white"
-                >
-                  View / print <UiIcon name="right" />
-                </Link>
-                {canSchedule && (
-                  <>
-                    <button onClick={() => setEditing(r)} className="text-xs text-slate-400 hover:text-slate-900">edit</button>
-                    <button onClick={() => setRemovingReport(r)} className="text-xs text-slate-300 hover:text-red-600">remove</button>
-                  </>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-      </>}
+        {/* Reports are paperwork, so not on a phone */}
+        {!phone && <Panel title="Client reports" note={reports.length || undefined} action={canSchedule && <button type="button" onClick={() => setEditing('new')} className="index-secondary">+ New report</button>}>
+          {reports.length === 0 ? <p className="panel-text">{canSchedule ? 'No reports yet. Write up the visit, pick photos, and the app makes a report you can print.' : 'No reports yet.'}</p> : <div className="panel-rows">
+            {reports.map(r => <div key={r.id} className="panel-row">
+              <div className="is-main"><Link to={`/bids/${bid.id}/field/report/${r.id}`} className="records-quiet file-name">{fmtDay(r.report_date)}</Link>
+                <small>{r.work_performed || 'Nothing written yet'}</small><small>{r.photo_ids.length} photo{r.photo_ids.length === 1 ? '' : 's'}</small></div>
+              {canSchedule && <>
+                <button type="button" className="records-pen" title="Edit" aria-label={`Edit the ${fmtDay(r.report_date)} report`} onClick={() => setEditing(r)}><UiIcon name="pen" /></button>
+                <button type="button" className="panel-remove" title="Remove" aria-label={`Remove the ${fmtDay(r.report_date)} report`} onClick={() => setRemovingReport(r)}>×</button>
+              </>}
+            </div>)}
+          </div>}
+        </Panel>}
+      </div>}
 
       {editing && (
         <ReportForm

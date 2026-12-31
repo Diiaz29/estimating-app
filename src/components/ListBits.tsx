@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import '../records.css'
+import '../open-list.css'
 
 /** The search box used above every list. */
 export function ListSearch({ label, placeholder, value, onChange }: { label: string; placeholder: string; value: string; onChange: (value: string) => void }) {
@@ -14,6 +15,14 @@ export function ListViews<T extends string>({ label, views, view, onChange }: { 
   return <nav className="index-tabs" aria-label={label}>
     {views.map(({ key, label, count }) => <button key={key} type="button" aria-pressed={view === key} onClick={() => onChange(key)}>{label}{count !== undefined && <span>{count}</span>}</button>)}
   </nav>
+}
+
+/** One card of rows inside a table marked `open-list`, under a heading of its own when the list has several. */
+export function ListGroup({ title, note, columns, children }: { title?: ReactNode; note?: ReactNode; columns: number; children: ReactNode }) {
+  return <>
+    {title && <tbody className="list-title"><tr><th colSpan={columns} scope="colgroup">{title}{note != null && <span>{note}</span>}</th></tr></tbody>}
+    <tbody className="list-card">{children}</tbody>
+  </>
 }
 
 export function ListEmpty({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {

@@ -3,9 +3,8 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
-import { usePhone } from '../lib/phone'
-import { fmtDueDate } from '../lib/format'
 import ConfirmDialog from './ConfirmDialog'
+import FileRows from './FileRows'
 import { deleteStoredFile, uploadStoredFiles } from '../lib/storedFiles'
 import PlanDownloadButton from './PlanDownloadButton'
 
@@ -20,11 +19,9 @@ interface Plan {
 
 export default function PlansSection({ bidId, kind = 'plan' }: { bidId: string; kind?: 'plan' | 'document' }) {
   const { canEdit, session } = useAuth()
-  const phone = usePhone()
   const navigate = useNavigate()
   const [plans, setPlans] = useState<Plan[]>([])
   const [uploading, setUploading] = useState(false)
-  const [dragging, setDragging] = useState(false)
   const [removing, setRemoving] = useState<Plan | null>(null)
   const [error, setError] = useState<string | null>(null)
   const isDocs = kind === 'document'
@@ -72,85 +69,11 @@ export default function PlansSection({ bidId, kind = 'plan' }: { bidId: string; 
   }
 
   return (
-    <section className={isDocs ? 'award-documents' : undefined}>
-      <div className="mb-2 flex items-center">
-        <h2 className="font-mono text-[11px] uppercase tracking-widest text-slate-500">
-          {isDocs ? 'Signed paperwork' : 'Plans & documents'}
-        </h2>
-        {!isDocs && plans.length > 0 && (
-          <Link
-            to={`/bids/${bidId}/plans/room`}
-            className="ml-auto rounded-md border-2 border-slate-900 px-3 py-1 text-xs font-semibold text-slate-900 hover:bg-slate-900 hover:text-white"
-          >
-            Open plan room <UiIcon name="right" />
-          </Link>
-        )}
-      </div>
-      <div
-        onDragOver={(e) => {
-          if (!canEdit) return
-          e.preventDefault()
-          setDragging(true)
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(e) => {
-          if (!canEdit) return
-          e.preventDefault()
-          setDragging(false)
-          void uploadFiles([...e.dataTransfer.files])
-        }}
-        className={`rounded-lg border-2 bg-white p-4 transition-colors ${
-          dragging ? 'border-dashed border-emerald-600 bg-emerald-50' : 'border-slate-800'
-        }`}
-      >
-        {canEdit && (
-          <div className="mb-3 flex items-center gap-3">
-            <p hidden={phone} className={`flex-1 rounded-md border border-dashed px-3 py-2 text-center text-xs ${dragging ? 'border-emerald-500 font-semibold text-emerald-700' : 'border-slate-300 text-slate-400'}`}>
-              {dragging ? 'Drop to upload' : isDocs ? 'Drag the signed proposal or contract here' : 'Drag drawings or PDFs here'}
-            </p>
-            <label className={`cursor-pointer rounded-md px-3 py-2 text-sm font-semibold text-white ${uploading ? 'bg-slate-400' : 'bg-slate-900 hover:bg-slate-700'}`}>
-              {uploading ? 'Uploading…' : '+ Upload'}
-              <input
-                type="file"
-                multiple
-                className="file-upload-input"
-                disabled={uploading}
-                onChange={(e) => {
-                  if (e.target.files?.length) void uploadFiles([...e.target.files])
-                  e.target.value = ''
-                }}
-              />
-            </label>
-          </div>
-        )}
-
-        {error && <p role="alert" className="mb-2 text-sm text-red-600">{error}</p>}
-
-        {plans.length === 0 ? (
-          <p className="text-sm text-slate-400">{isDocs ? 'No signed proposal or contract yet.' : 'No plans yet.'}</p>
-        ) : (
-          <div className="divide-y divide-slate-100">
-            {plans.map((p) => (
-              <div key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 py-2 text-sm">
-                <button
-                  onClick={() => view(p)}
-                  className="min-w-0 flex-1 truncate text-left font-medium underline decoration-dotted underline-offset-4 hover:text-blue-700"
-                  title={isDocs ? 'Open the file' : 'Open in the plan room'}
-                >
-                  {p.file_path.split('/').pop()?.replace(/^\d+_/, '')}
-                </button>
-                <span className="text-xs text-slate-400">{fmtDueDate(p.created_at)}</span>
-                {p.uploaded_by && <span className="text-xs text-slate-400">{p.uploaded_by}</span>}
-                <PlanDownloadButton filePath={p.file_path} />
-                {canEdit && (
-                  <button onClick={() => setRemoving(p)} className="text-slate-300 hover:text-red-600">×</button>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
+    <FileRows className={isDocs ? 'award-documents' : ''} title={isDocs ? 'Signed paperwork' : 'Plans and documents'} files={plans} canEdit={canEdit} uploading={uploading} error={error}
+      empty={isDocs ? 'No signed proposal or contract yet.' : 'No plans yet.'} openTitle={isDocs ? 'Open the file' : 'Open in the plan room'}
+      link={!isDocs && plans.length > 0 && <Link to={`/bids/${bidId}/plans/room`} className="index-primary">Open plan room <UiIcon name="right" /></Link>}
+      extra={p => <PlanDownloadButton filePath={p.file_path} />}
+      onUpload={files => void uploadFiles(files)} onOpen={p => void view(p)} onRemove={setRemoving}>
       {removing && (
         <ConfirmDialog
           title="Delete plan"
@@ -160,6 +83,6 @@ export default function PlansSection({ bidId, kind = 'plan' }: { bidId: string; 
         />
       )}
 
-    </section>
+    </FileRows>
   )
 }

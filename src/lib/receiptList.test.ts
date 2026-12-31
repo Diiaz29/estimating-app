@@ -32,11 +32,15 @@ describe('receipt list', () => {
     expect(matchesReceipt(r, '1240.50', [])).toBe(true)
     expect(matchesReceipt(r, '$1,240', [])).toBe(true)
   })
+  it('groups by week or month in the order given', () => {
+    const rows = ['2027-01-01', '2026-12-28', '2026-12-26', null].map((receipt_date, i) => receipt({ id: String(i), receipt_date }))
+    expect(groupReceipts(rows, 'date', [], 'week').map(g => [g.key, g.rows.length])).toEqual([['2026-12-27', 2], ['2026-12-20', 1], ['none', 1]])
+    expect(groupReceipts(rows, 'date', [], 'month').map(g => g.key)).toEqual(['2027-01-01', '2026-12-01', 'none'])
+  })
   it('groups with totals, leaving the ones without a job or card last', () => {
     const rows = [receipt({ id: 'o', bid_id: null, is_overhead: true, amount: 5 }), receipt({ id: 'b', bid_id: 'job2' }), receipt({ id: 'c' }), receipt({ id: 'd', amount: null, payment_method_id: null })]
     expect(groupReceipts(rows, 'job', ['job1', 'job2']).map(g => [g.key, g.rows.length, g.total])).toEqual([['job1', 2, 100], ['job2', 1, 100], ['overhead', 1, 5]])
     expect(groupReceipts(rows, 'card', ['amex']).map(g => g.key)).toEqual(['amex', 'none'])
-    expect(groupReceipts(rows, 'date', [])).toHaveLength(1)
     expect(groupReceipts([], 'date', [])).toEqual([])
   })
 })

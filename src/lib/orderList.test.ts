@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MaterialRequest } from './materialRequests'
-import { daysAgo, daysLate, sortOrders, stockNeed } from './orderList'
+import { daysAgo, daysLate, groupOrders, sortOrders, stockNeed } from './orderList'
 
 const row = (fields: Partial<MaterialRequest>): MaterialRequest => ({
   id: '1', bid_id: null, title: 'Glue', quantity: 1, unit: 'gal', notes: '', status: 'requested', expected_on: null,
@@ -13,6 +13,12 @@ describe('material order list', () => {
     expect(daysLate(row({ status: 'ordered', expected_on: '2026-12-25' }), '2026-12-25')).toBe(0)
     expect(daysLate(row({ status: 'delivered', expected_on: '2026-12-23' }), '2026-12-25')).toBe(0)
     expect(daysLate(row({ status: 'ordered' }), '2026-12-25')).toBe(0)
+  })
+
+  it('splits orders for jobs from the shop', () => {
+    const rows = [row({ id: '1' }), row({ id: '2', bid_id: 'b' }), row({ id: '3', bid_id: 'a' })]
+    expect(groupOrders(rows).map(g => [g.title, g.rows.map(r => r.id).join('')])).toEqual([['For jobs', '23'], ['For the shop', '1']])
+    expect(groupOrders(rows.slice(0, 1))).toHaveLength(1)
   })
 
   it('counts days across a clock change', () => {

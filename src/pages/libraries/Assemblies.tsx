@@ -2,7 +2,7 @@ import Loading from '../../components/Loading'
 import { assemblyCategory, assemblyProductNumber, formatAssemblyNumber, matchesAssembly } from '../../lib/assemblySearch'
 import { nextAssemblyNumber, previewAssemblyNumberSeries, type AssemblyNumberSeries } from '../../lib/assemblyNumberSeries'
 import ConfirmDialog from '../../components/ConfirmDialog'
-import { ListEmpty, ListSearch, ListViews } from '../../components/ListBits'
+import { ListEmpty, ListGroup, ListSearch, ListViews } from '../../components/ListBits'
 import Modal from '../../components/Modal'
 import UiIcon from '../../components/UiIcon'
 import { useEffect, useMemo, useState } from 'react'
@@ -242,7 +242,7 @@ export default function Assemblies() {
       {savedNumber && <p role="status" className="records-alert">
         {numberingPreview ? 'Preview assembly added as' : 'Assembly added as'} <span className="code-text">{formatAssemblyNumber(savedNumber)}</span>.
       </p>}
-      <section className="records assembly-list" aria-label="Assemblies">
+      <section className="records open-list assembly-list" aria-label="Assemblies">
         <ListViews label="Which assemblies to show" view={view} onChange={setView} views={[{ key: 'all', label: 'All', count: total }, { key: 'width', label: 'Check width', count: unconfirmed }]} />
         <div className="records-tools">
           <ListSearch label="Search assemblies" placeholder="Name or product number" value={query} onChange={setQuery} />
@@ -261,8 +261,8 @@ export default function Assemblies() {
             <th scope="col">Assembly</th><th scope="col">Priced per</th><th scope="col" className="is-number">Build min</th><th scope="col" className="is-number">Install min</th><th scope="col">Usual width</th>
             {canEdit && <th scope="col"><span className="sr-only">Actions</span></th>}
           </tr></thead>
-          {visibleGroups.map(({ category, prefix, items }) => <tbody key={category}>
-            <tr className="records-group"><th colSpan={canEdit ? 6 : 5} scope="rowgroup">{sentenceCase(category)}<span>{prefix && <><span className="code-text">{prefix.padStart(3, '0')}</span>, </>}{items.length}</span></th></tr>
+          {visibleGroups.map(({ category, prefix, items }) => <ListGroup key={category} columns={canEdit ? 6 : 5} title={sentenceCase(category)}
+            note={<>{prefix && <><span className="code-text">{prefix.padStart(3, '0')}</span>, </>}{items.length}</>}>
             {items.map(a => {
               const productNumber = assemblyProductNumber(a)
               const previewRow = previewAssemblies.find(row => row.id === a.id)
@@ -282,7 +282,7 @@ export default function Assemblies() {
                 </td>}
               </tr>
             })}
-          </tbody>)}
+          </ListGroup>)}
         </table>}
         <details className="records-more"><summary>How this works</summary>
           <p>Build and install minutes are the total labor for one unit, not per person. They save as you leave the box, and new estimates use them right away.</p>

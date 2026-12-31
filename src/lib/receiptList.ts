@@ -1,4 +1,5 @@
 import { fmtMoney } from './format'
+import { parseDay, toDay } from './schedule'
 
 export type ReceiptCategory = 'materials' | 'delivery' | 'travel' | 'subs' | 'other'
 export interface Receipt {
@@ -58,10 +59,27 @@ export function matchesReceipt(r: Receipt, query: string, extra: (string | null 
   return query.toLowerCase().split(/\s+/).filter(Boolean).every(word => text.includes(word))
 }
 
+/** The Sunday a day's week starts on, or the first of its month. */
+export function periodStart(day: string, span: 'week' | 'month') {
+  if (span === 'month') return `${day.slice(0, 7)}-01`
+  const date = parseDay(day)
+  date.setDate(date.getDate() - date.getDay())
+  return toDay(date)
+}
+/** Keeps the order given. Receipts without a date share the group "none". */
+function groupByTime(rows: Receipt[], span: 'week' | 'month'): ReceiptGroup[] {
+  const groups = new Map<string, Receipt[]>()
+  for (const r of rows) {
+    const key = r.receipt_date ? periodStart(r.receipt_date, span) : 'none'
+    groups.set(key, [...groups.get(key) ?? [], r])
+  }
+  return [...groups].map(([key, list]) => ({ key, rows: list, total: sumReceipts(list) }))
+}
+
 export interface ReceiptGroup { key: string; rows: Receipt[]; total: number }
 /** One group per job or card. Receipts without one ("overhead", "none") come last, the rest in the order given. */
-export function groupReceipts(rows: Receipt[], by: ReceiptGrouping, order: string[]): ReceiptGroup[] {
-  if (by === 'date') return rows.length ? [{ key: '', rows, total: sumReceipts(rows) }] : []
+export function groupReceipts(rows: Receipt[], by: ReceiptGrouping, order: string[], span: 'week' | 'month' = 'month'): ReceiptGroup[] {
+  if (by === 'date') return groupByTime(rows, span)
   const groups = new Map<string, Receipt[]>()
   for (const r of rows) {
     const key = by === 'card' ? r.payment_method_id ?? 'none' : r.is_overhead ? 'overhead' : r.bid_id ?? 'none'

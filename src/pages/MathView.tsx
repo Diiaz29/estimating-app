@@ -1,4 +1,5 @@
 import Loading from '../components/Loading'
+import Panel from '../components/Panel'
 import ProductionScopeNotice from '../components/ProductionScopeNotice'
 import { useProductionScope } from '../lib/useProductionScope'
 import UiIcon from '../components/UiIcon'
@@ -32,6 +33,8 @@ export default function MathView() {
   const [overrides, setOverrides] = useState<BidMaterialOverride[]>([])
   const [settings, setSettings] = useState<Setting[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [ready, setReady] = useState(false)
+  const [open, setOpen] = useState<Set<string>>(new Set())
 
   useEffect(() => {
     ;(async () => {
@@ -65,6 +68,7 @@ export default function MathView() {
       setBidFinishes((bfRes.data ?? []) as BidFinish[])
       setOverrides((ovrRes.data ?? []) as BidMaterialOverride[])
       setSettings((setRes.data ?? []) as Setting[])
+      setReady(true)
     })().catch(e => setError(e instanceof Error ? e.message : String(e)))
   }, [id])
 
@@ -101,38 +105,33 @@ export default function MathView() {
 
   if (error)
     return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
-  if (!bid || !pricing) return <Loading />
+  if (!ready || !bid || !pricing) return <Loading />
   const crew = crewHeads(bid)
 
+  const allOpen = lines.length > 0 && lines.every(line => open.has(line.id))
   const s = ctx.settings
   const n = (x: number, d = 2) => Number(x.toFixed(d)).toLocaleString()
 
   return (
-    <div className="zaid-page zaid-mathview max-w-4xl space-y-6 pb-16">
-      <div className="flex flex-wrap items-center gap-3">
-        <Link to={`/bids/${bid.id}/estimate`} className="text-sm text-slate-500 hover:text-slate-900">
-          <UiIcon name="left" /> Back to estimate
-        </Link>
-        <span className="rounded-full border border-blue-400 bg-blue-50 px-3 py-1 font-mono text-[11px] uppercase tracking-wider text-blue-800">
-          The math — check page
-        </span>
+    <div className="zaid-page zaid-mathview space-y-5 pb-16">
+      <div>
+        <Link to={`/bids/${bid.id}/estimate`} className="page-back print:hidden"><UiIcon name="left" /> Estimate</Link>
+        <h1 className="print-title text-xl font-semibold tracking-tight">
+          <span className="mr-2 code-text text-sm text-slate-500">{bid.job_number}</span>
+          {bid.name}
+        </h1>
       </div>
-      <h1 className="print-title text-xl font-semibold tracking-tight">
-        <span className="mr-2 code-text text-sm text-slate-500">{bid.job_number}</span>
-        {bid.name}
-      </h1>
-      <p className="text-sm text-slate-500">
-        Every number below comes from the same engine that prices the estimate. If a step here
-        looks wrong, the estimate is wrong the same way.
-      </p>
+      <div className="math-intro">
+        <div><h2>The math</h2><p className="panel-text">How every number on the estimate is worked out. Open an item to see its steps.</p></div>
+        <button type="button" className="index-secondary print:hidden" onClick={() => setOpen(allOpen ? new Set() : new Set(lines.map(line => line.id)))}>{allOpen ? 'Close all' : 'Open all'}</button>
+      </div>
 
+      <div className="split"><div className="split-main">
       {/* Per line */}
       {areas.map((area) => (
-        <section key={area.id} className="space-y-4">
-          <h2 className="font-mono text-[11px] uppercase tracking-widest text-slate-500">
-            {area.name} {area.is_alternate && '(ALTERNATE — not in base bid)'}{' '}
-            {Number(area.multiplier) > 1 && `— everything ×${Number(area.multiplier)} (typ)`}
-          </h2>
+        <Panel key={area.id} title={area.name} note={[area.is_alternate && 'Option, not in the base bid', Number(area.multiplier) > 1 && `everything × ${Number(area.multiplier)}`].filter(Boolean).join(', ') || undefined}
+          action={<strong className="math-total">{fmtMoney((linesByArea.get(area.id) ?? []).reduce((sum, line) => sum + priceLine(line, area, ctx).linePrice, 0))}</strong>}>
+          {!linesByArea.get(area.id)?.length && <p className="panel-text">Nothing in this room yet.</p>}
           {(linesByArea.get(area.id) ?? []).map((line) => {
             const p = priceLine(line, area, ctx)
             const assembly = line.assembly_id ? ctx.assemblies.get(line.assembly_id) : undefined
@@ -142,17 +141,16 @@ export default function MathView() {
               : assembly?.pricing_unit === 'SF' ? 'sq ft'
               : mult === 1 ? 'box' : 'boxes'
             return (
-              <div key={line.id} className="rounded-lg border-2 border-slate-800 bg-white">
-                <div className="flex flex-wrap items-center gap-2 border-b-2 border-slate-800 px-4 py-2">
-                  <span className="text-sm font-semibold">
-                    {line.kind === 'assembly' ? assembly?.name : line.name}
-                  </span>
-                  <span className="font-mono text-[10px] uppercase text-slate-400">
-                    {line.kind === 'assembly' ? assembly?.category : line.kind}
-                  </span>
-                  <span className="ml-auto text-sm font-semibold tabular-nums">{fmtMoney(p.linePrice)}</span>
-                </div>
-                <div className="space-y-3 p-4 text-sm">
+              <details key={line.id} className="math-line" open={open.has(line.id)}>
+                <summary onClick={event => {
+                  event.preventDefault()
+                  setOpen(before => { const next = new Set(before); if (!next.delete(line.id)) next.add(line.id); return next })
+                }}>
+                  <strong>{line.kind === 'assembly' ? assembly?.name : line.name}</strong>
+                  <span className="is-quiet">{n(mult, 3)} {line.kind === 'assembly' ? unitWord : line.kind === 'sub' ? 'from a sub' : 'one-off'}</span>
+                  <span className="tabular-nums">{fmtMoney(p.linePrice)}</span>
+                </summary>
+                <div className="math-steps">
                   {/* quantity */}
                   <MathStep label="How many">
                     {line.entry_mode === 'feet' && assembly?.typical_width_in ? (
@@ -181,7 +179,7 @@ export default function MathView() {
                     <>
                       {/* materials */}
                       <MathStep label={`Materials in one ${unitWord}`}>
-                        <table className="mt-1 w-full text-xs">
+                        <table>
                           <tbody>
                             {p.bomDetail.map((r, i) => (
                               <tr key={i} className="border-t border-slate-100 first:border-t-0">
@@ -246,20 +244,19 @@ export default function MathView() {
                     </MathStep>
                   )}
                 </div>
-              </div>
+              </details>
             )
           })}
-        </section>
+        </Panel>
       ))}
 
       {/* Adders */}
-      <section className="space-y-3">
-        <h2 className="font-mono text-[11px] uppercase tracking-widest text-slate-500">Added costs</h2>
-        <div className="rounded-lg border-2 border-slate-800 bg-white p-4 text-sm space-y-3">
+      <Panel title="Added costs" action={<strong className="math-total">{fmtMoney(pricing.addersTotal)}</strong>}>
+        <div className="math-steps">
           <MathStep label="Job facts the added costs use" muted>
             {n(pricing.baseAdderFacts.installHours)} install hrs · {n(pricing.baseAdderFacts.lfTotal)} LF · {n(Number(bid.distance_miles ?? 0))} miles ·{' '}
             {crew.install} install heads. "Cabinet work" below means assembly
-            lines only — one-offs and subs don't get the percentage added costs.
+            lines only, so one-offs and subs don't get the percentage added costs.
           </MathStep>
           {pricing.baseAdders.map((a) => (
             <MathStep key={a.key} label={a.label + (a.enabled ? '' : ' (OFF)')}>
@@ -270,13 +267,14 @@ export default function MathView() {
             <MathStep label="Approved change order added costs">Saved CO charges = <b>{fmtMoney(pricing.approvedChangeOrderAddersTotal)}</b></MathStep>
           )}
         </div>
-      </section>
+      </Panel>
+      </div>
 
+      <div className="split-side is-kept">
       {bid.status === 'won' && (scopeLoading ? <p>Loading production scope…</p> : scopeError ? <p role="alert">{scopeError}</p> : scope && <ProductionScopeNotice scope={scope} bidId={bid.id} awarded />)}
       {/* Totals */}
-      <section className="space-y-3">
-        <h2 className="font-mono text-[11px] uppercase tracking-widest text-slate-500">Totals</h2>
-        <div className="rounded-lg border-2 border-slate-800 bg-white p-4 text-sm space-y-2">
+      <Panel title="Totals">
+        <div className="math-steps">
           <MathStep label="Base bid">all line totals added up = <b>{fmtMoney(pricing.cabinetTotal)}</b></MathStep>
           <MathStep label="Working estimate total">
             {fmtMoney(pricing.cabinetTotal)} + {fmtMoney(pricing.addersTotal)} added costs
@@ -297,15 +295,16 @@ export default function MathView() {
           {bid.status === 'won' && productionPricing && <MathStep label="Included production scope">{productionPricing.costBreakdown.shopHours.toFixed(1)} shop hrs · {productionPricing.installHours.toFixed(1)} install hrs · <b>{fmtMoney(productionPricing.trueCost)}</b> estimated cost</MathStep>}
           {bid.status === 'won' && seesMoney && !revenueLoading && <MathStep label="Projected job profit from contract revenue"><b>{fmtMoney(productionPricing && !scope?.issues.length ? revenueProfit(revenue?.amount ?? null, productionPricing.trueCost).profit : null)}</b> · contract revenue less included production costs</MathStep>}
         </div>
-      </section>
+      </Panel>
+      </div></div>
     </div>
   )
 }
 
 function MathStep({ label, children, muted }: { label: string; children: React.ReactNode; muted?: boolean }) {
   return (
-    <div className={muted ? 'text-slate-400' : ''}>
-      <div className="font-mono text-[10px] uppercase tracking-widest text-slate-400">{label}</div>
+    <div className={muted ? 'is-quiet' : undefined}>
+      <h3>{label}</h3>
       <div className="tabular-nums">{children}</div>
     </div>
   )

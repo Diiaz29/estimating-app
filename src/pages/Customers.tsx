@@ -1,12 +1,16 @@
 import Loading from '../components/Loading'
 import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import type { FormEvent, MouseEvent } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { savesSettled } from '../lib/autosave'
 import { useAuth } from '../lib/auth'
 import type { Customer, CustomerType } from '../lib/types'
-import UiIcon from '../components/UiIcon'
+import { ListEmpty, ListGroup, ListSearch, ListViews } from '../components/ListBits'
+
+type View = CustomerType | 'all'
+const GROUP_LABEL: Record<CustomerType, string> = { GC: 'General contractors', direct: 'Direct clients', architect: 'Architects' }
+const TYPES = Object.keys(GROUP_LABEL) as CustomerType[]
 
 const TYPE_LABEL: Record<CustomerType, string> = {
   GC: 'General contractor',
@@ -20,13 +24,15 @@ export default function Customers() {
   const [error, setError] = useState<string | null>(null)
   const [showNew, setShowNew] = useState(false)
   const [search, setSearch] = useState('')
-  const [typeFilter, setTypeFilter] = useState<CustomerType | null>(null)
-  const [sort, setSort] = useState<{ key: 'company' | 'type'; descending: boolean }>({ key: 'company', descending: false })
-  const visible = (customers ?? []).filter(c => (!typeFilter || c.type === typeFilter) &&
-    c.company.toLowerCase().includes(search.trim().toLowerCase()))
-    .sort((a, b) => (a[sort.key] ?? '').localeCompare(b[sort.key] ?? '', undefined, { numeric: true }) * (sort.descending ? -1 : 1))
-  function sortBy(key: typeof sort.key) {
-    setSort(current => ({ key, descending: current.key === key ? !current.descending : false }))
+  const [view, setView] = useState<View>('all')
+  const navigate = useNavigate()
+  const all = customers ?? []
+  const visible = all.filter(c => (view === 'all' || c.type === view) && `${c.company} ${c.email ?? ''} ${c.phone ?? ''}`.toLowerCase().includes(search.trim().toLowerCase()))
+    .sort((a, b) => a.company.localeCompare(b.company, undefined, { numeric: true }))
+  const clear = () => { setSearch(''); setView('all') }
+  function openRow(event: MouseEvent<HTMLTableRowElement>, id: string) {
+    if ((event.target as HTMLElement).closest('a,button') || window.getSelection()?.toString()) return
+    navigate(`/contractors/${id}`)
   }
 
   async function load() {
@@ -57,36 +63,27 @@ export default function Customers() {
         )}
       </div>
 
-      <div className="project-workspace construction-register construction-contact-register"><div className="project-index-column">
-        <div className="project-index-tools">
-          <nav className="index-tabs" aria-label="Contact types">
-            {([null, 'GC', 'direct', 'architect'] as const).map(type => <button key={type ?? 'all'} aria-pressed={typeFilter === type} onClick={() => setTypeFilter(type)}>{type ? TYPE_LABEL[type] : 'All contacts'}<span>{(customers ?? []).filter(c => !type || c.type === type).length}</span></button>)}
-          </nav>
-          <div className="construction-register-filters">
-            <label className="construction-register-filter"><span>Search</span><span className="index-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4.5 4.5" /></svg><input type="search" aria-label="Search contractors and clients" placeholder="Find a company" value={search} onChange={e => setSearch(e.target.value)} /></span></label>
-            {(search || typeFilter) && <button className="index-secondary construction-clear-filters" onClick={() => { setSearch(''); setTypeFilter(null) }}>Clear filters</button>}
-          </div>
+      {!customers ? <Loading /> : <section className="records open-list contact-list" aria-label="Contractors and clients">
+        <ListViews label="Which contacts to show" view={view} onChange={setView}
+          views={[{ key: 'all', label: 'All', count: all.length }, ...TYPES.map(key => ({ key, label: GROUP_LABEL[key], count: all.filter(c => c.type === key).length }))]} />
+        <div className="records-tools">
+          <ListSearch label="Search contractors and clients" placeholder="Company, email or phone" value={search} onChange={setSearch} />
+          {search && <button type="button" className="index-secondary" onClick={() => setSearch('')}>Clear</button>}
         </div>
-        <div className="construction-register-caption"><span>{visible.length} {visible.length === 1 ? 'contact' : 'contacts'}</span></div>
-      {!customers ? (
-        <Loading />
-      ) : customers.length === 0 ? (
-        <p className="rounded-lg border-2 border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
-          No contractors yet. Add the GCs you bid to most.
-        </p>
-      ) : (
-        <div className="construction-table-scroll"><table className="responsive-record-table construction-register-table construction-contact-table">
-          <thead><tr>{(['company', 'type'] as const).map(key => <th key={key} scope="col" aria-sort={sort.key === key ? sort.descending ? 'descending' : 'ascending' : 'none'}><button onClick={() => sortBy(key)}>{key === 'company' ? 'Company' : 'Type'} <UiIcon name={sort.key === key ? sort.descending ? 'down' : 'up' : 'sort'} /></button></th>)}<th scope="col">Phone</th><th scope="col">Email</th><th scope="col">Notes</th><th scope="col">Actions</th></tr></thead>
-          <tbody>{visible.map(c => <tr key={c.id}>
-            <td data-label="Contractor"><Link to={`/contractors/${c.id}`} className="construction-contact-company">{c.company}</Link></td>
-            <td data-label="Type">{TYPE_LABEL[c.type]}</td><td data-label="Phone">{c.phone || '—'}</td><td data-label="Email">{c.email || '—'}</td><td data-label="Notes">{c.notes || '—'}</td>
-            <td data-label="Actions"><Link className="index-secondary" to={`/contractors/${c.id}`}>Details</Link></td>
-          </tr>)}</tbody>
-        </table></div>
-      )}
-
-      {customers && customers.length > 0 && visible.length === 0 && <div className="index-empty"><h2>No matching contacts</h2><p>Try another company name or contact type.</p><button className="index-secondary" onClick={() => { setSearch(''); setTypeFilter(null) }}>Clear filters</button></div>}
-      </div></div>
+        {!visible.length ? <ListEmpty title={all.length ? 'No contacts match' : 'No contractors yet'} action={all.length ? <button type="button" className="index-secondary" onClick={clear}>Show everyone</button> : undefined}>
+          {all.length ? 'Try another name, or look under All.' : 'Add the general contractors you bid to most.'}
+        </ListEmpty> : <table>
+          <thead><tr><th scope="col">Company</th><th scope="col">Phone</th><th scope="col">Email</th><th scope="col" className="is-extra">Notes</th></tr></thead>
+          {TYPES.map(type => [type, visible.filter(c => c.type === type)] as const).filter(([, list]) => list.length).map(([type, list]) => <ListGroup key={type} columns={4} title={GROUP_LABEL[type]} note={list.length}>
+            {list.map(c => <tr key={c.id} className="is-link" onClick={event => openRow(event, c.id)}>
+              <td className="is-name"><Link to={`/contractors/${c.id}`}>{c.company}</Link></td>
+              <td data-label="Phone">{c.phone ? <a href={`tel:${c.phone}`}>{c.phone}</a> : <span className="is-muted">No phone yet</span>}</td>
+              <td data-label="Email">{c.email ? <a href={`mailto:${c.email}`}>{c.email}</a> : <span className="is-muted">No email yet</span>}</td>
+              <td data-label="Notes" className="is-extra is-muted">{c.notes && <span className="records-note">{c.notes}</span>}</td>
+            </tr>)}
+          </ListGroup>)}
+        </table>}
+      </section>}
 
       {showNew && (
         <NewCustomerForm

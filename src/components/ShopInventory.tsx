@@ -9,7 +9,7 @@ import { daysAgo, stockNeed } from '../lib/orderList'
 import { sentenceCase } from '../lib/libraryPrices'
 import { toDay } from '../lib/schedule'
 import { useAutosave } from '../lib/useAutosave'
-import { ListEmpty, ListSearch, ListViews } from './ListBits'
+import { ListEmpty, ListGroup, ListSearch, ListViews } from './ListBits'
 import Loading from './Loading'
 import LoadError from './LoadError'
 import Modal from './Modal'
@@ -42,6 +42,8 @@ export default function ShopInventory() {
   const [kept, setKept] = useState(NO_IDS)
   const keep = (id: string) => setKept(current => new Set(current).add(id))
 
+  const [firstLow, setFirstLow] = useState(NO_IDS)
+
   const load = useCallback(async () => {
     setError('')
     try {
@@ -52,6 +54,7 @@ export default function ShopInventory() {
       ])
       if (profiles.error) throw new Error(profiles.error.message)
       if (jobResult.error) throw new Error(jobResult.error.message)
+      setFirstLow(new Set(inventory.rows.filter(row => stockNeed(row, []).short > 0).map(row => row.id)))
       setRows(inventory.rows); setOrders(requests.rows); setJobs(jobResult.data)
       setPreview({ stock: inventory.preview, orders: requests.preview })
       setPeople(Object.fromEntries(profiles.data.map(p => [p.id, [p.first_name, p.last_name].filter(Boolean).join(' ') || p.email])))
@@ -65,6 +68,8 @@ export default function ShopInventory() {
   const due = rows.filter(row => needsWeeklyCheck(row.checked_at))
   const inView = view === 'all' ? rows : view === 'low' ? rows.filter(row => low.includes(row) || kept.has(row.id)) : rows.filter(row => due.includes(row) || kept.has(row.id))
   const shown = inView.filter(row => `${row.title} ${row.notes}`.toLowerCase().includes(search.trim().toLowerCase())).sort((a, b) => a.title.localeCompare(b.title))
+  // Judged when the page opened, so an item that was just counted doesn't jump to the other card.
+  const groups = [{ title: 'Running low', rows: shown.filter(row => firstLow.has(row.id)) }, { title: 'Enough on the shelf', rows: shown.filter(row => !firstLow.has(row.id)) }].filter(group => group.rows.length)
   const put = (row: StockItem) => { keep(row.id); setRows(current => current!.map(old => old.id === row.id ? row : old)) }
   const add = canSchedule && <button type="button" className={rows.length ? 'index-secondary' : 'index-primary'} onClick={() => setEditing('new')}>Add stock item</button>
 
@@ -78,7 +83,7 @@ export default function ShopInventory() {
     </div>
     {preview.stock && <p className="records-alert" role="status">Local preview. Counts are saved only in this browser.</p>}
     <p className="sr-only" role="status">{notice}</p>
-    <section className="records" aria-label="Shop inventory">
+    <section className="records open-list" aria-label="Shop inventory">
       {!rows.length ? <ListEmpty title="Start with what you run out of" action={add || undefined}>
         {canSchedule ? 'Add the supplies the shop always keeps, such as screws, glue and hinges, with the least you want on the shelf. Count them once a week and this page says what to order.' : 'Supplies the shop keeps on the shelf will be listed here.'}
       </ListEmpty> : <>
@@ -92,7 +97,7 @@ export default function ShopInventory() {
           {search ? 'Check the spelling, or look under All stock.' : view === 'low' ? 'Everything is at or above the least you want on the shelf.' : 'Items come back here a week after their last count.'}
         </ListEmpty> : <table>
           <thead><tr><th scope="col">Item</th><th scope="col">On the shelf</th><th scope="col">Keep at least</th><th scope="col">To order</th><th scope="col">Last counted</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
-          <tbody>{shown.map(row => {
+          {groups.map(group => <ListGroup key={group.title ?? ''} columns={6} title={group.title} note={group.rows.length}>{group.rows.map(row => {
             const need = stockNeed(row, orders)
             const countDue = needsWeeklyCheck(row.checked_at)
             return <tr key={row.id}>
@@ -111,7 +116,7 @@ export default function ShopInventory() {
                 {canSchedule && <button type="button" className="records-pen" title="Edit item" aria-label={`Edit ${row.title}`} onClick={() => setEditing(row)}><UiIcon name="pen" /></button>}
               </div></td>
             </tr>
-          })}</tbody>
+          })}</ListGroup>)}
         </table>}
         <details className="records-more"><summary>How this works</summary>
           <p>Type a new number when you count the shelf and it saves by itself. If nothing changed, press “Still right”. Every item asks for a count again after 7 days.</p>

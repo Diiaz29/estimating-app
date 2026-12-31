@@ -3,11 +3,12 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { useAuth } from '../lib/auth'
 import { usePhone } from '../lib/phone'
 import { fmtDueDate, fmtFollowUp, fmtMoney, isOverdue } from '../lib/format'
-import { SORT_LABELS, contractorLabel, matchesSearch, parseSort, rememberList, sortParam, sortProjects, type SortKey } from '../lib/projectList'
+import { SORT_LABELS, contractorLabel, matchesSearch, parseSort, rememberList, sortParam, sortProjects, type ProjectGroup, type SortKey } from '../lib/projectList'
 import type { NextStep } from '../lib/projectProgress'
 import type { Bid } from '../lib/types'
 import type { useNextSteps } from '../lib/useNextSteps'
 import { LastContact } from './FollowUps'
+import { ListGroup } from './ListBits'
 import StatusBadge from './StatusBadge'
 import UiIcon from './UiIcon'
 import '../project-list.css'
@@ -19,7 +20,7 @@ const NONE: string[] = []
 
 /** The Bids and Jobs lists: find a project, see what it needs next, open it.
  * Filters live in the page address, so Back returns to the same list. */
-export default function ProjectList({ kind, title, intro, action, tabs, bids, contractors, next, value, empty, rowAction }: {
+export default function ProjectList({ kind, title, intro, action, tabs, bids, contractors, next, value, empty, rowAction, groups }: {
   kind: 'bid' | 'job'
   title: string
   intro: ReactNode
@@ -32,6 +33,8 @@ export default function ProjectList({ kind, title, intro, action, tabs, bids, co
   value: { label: string; loading: boolean; of: (bid: Bid) => number | null; note?: (bid: Bid) => ReactNode }
   empty: { title: string; text: string }
   rowAction?: (bid: Bid) => ReactNode
+  /** splits the list into cards while it is in its usual order */
+  groups?: (bids: Bid[]) => ProjectGroup[]
 }) {
   const { seesMoney } = useAuth()
   const phone = usePhone()
@@ -63,6 +66,9 @@ export default function ProjectList({ kind, title, intro, action, tabs, bids, co
   const found = bids.filter(b => matchesSearch(b, namesFor(b.id), query) && (!contractor || (contractor === NO_CONTRACTOR ? !namesFor(b.id).length : namesFor(b.id).includes(contractor))))
   const shown = sort ? sortProjects(found, sort, labelFor, value.of) : found
   const choices = [...new Set([...bids.flatMap(b => namesFor(b.id)), ...(contractor && contractor !== NO_CONTRACTOR ? [contractor] : [])])].sort((a, b) => a.localeCompare(b))
+  const cards: ProjectGroup[] = sort || !groups ? [{ bids: shown }] : groups(shown)
+  const columns = 5 + (kind === 'bid' ? 2 : 0) + (seesMoney ? 1 : 0) - (rowAction ? 0 : 1)
+  const total = (list: Bid[]) => seesMoney && !value.loading ? list.reduce((sum, b) => sum + (value.of(b) ?? 0), 0) : 0
   const noun = (count: number) => `${count} ${kind}${count === 1 ? '' : 's'}`
 
   function openRow(event: MouseEvent<HTMLTableRowElement>, id: string) {
@@ -81,7 +87,7 @@ export default function ProjectList({ kind, title, intro, action, tabs, bids, co
       <div><h1>{title}</h1><div className="project-list-intro">{intro}</div></div>
       {action}
     </div>
-    <div className="project-list-card">
+    <div className="project-list-card open-list">
       <nav className="index-tabs" aria-label={`Which ${kind}s to show`}>
         {tabs.map(tab => <button key={tab.label} type="button" aria-pressed={tab.active} disabled={tab.disabled}
           onClick={() => change({ status: tab.params.status, view: tab.params.view }, false)}>{tab.label}<span>{tab.count ?? '—'}</span></button>)}
@@ -100,7 +106,7 @@ export default function ProjectList({ kind, title, intro, action, tabs, bids, co
           {keys.flatMap(key => [false, true].map(descending => <option key={`${key}${descending}`} value={sortParam({ key, descending })}>{SORT_LABELS[key]}, {key === 'due' ? descending ? 'latest first' : 'soonest first' : key === 'value' ? descending ? 'highest first' : 'lowest first' : descending ? 'last to first' : 'first to last'}</option>))}
         </select>}
         {filtered && <button type="button" className="index-secondary" onClick={clear}>Clear</button>}
-        <p role="status">{filtered ? `${found.length} of ${noun(bids.length)}` : noun(bids.length)}</p>
+        <p role="status" className={filtered ? undefined : 'sr-only'}>{filtered ? `${found.length} of ${noun(bids.length)}` : noun(bids.length)}</p>
       </div>
       {next.failed && <p className="project-list-alert" role="alert">The next steps could not load. <button type="button" className="index-secondary" onClick={next.retry}>Try again</button></p>}
       {shown.length > 0 ? <table>
@@ -111,10 +117,10 @@ export default function ProjectList({ kind, title, intro, action, tabs, bids, co
           {seesMoney && heading('value', value.label, 'is-money')}
           {rowAction && <th scope="col"><span className="sr-only">Actions</span></th>}
         </tr></thead>
-        <tbody>{shown.map(b => {
+        {cards.map(card => <ListGroup key={card.title ?? ''} columns={columns} title={card.title} note={<>{noun(card.bids.length)}{total(card.bids) > 0 && `, ${fmtMoney(total(card.bids))}`}</>}>{card.bids.map(b => {
           const step = next.steps.get(b.id)
           const last = next.lastContact.get(b.id)
-          return <tr key={b.id} onClick={event => openRow(event, b.id)}>
+          return <tr key={b.id} className="is-link" onClick={event => openRow(event, b.id)}>
             <td className="is-number"><span className="code-text">{b.job_number}</span></td>
             <td className="is-name"><Link to={`/bids/${b.id}`}>{b.name}</Link></td>
             <td className="is-contractor">{labelFor(b.id) ?? <span className="is-muted">No contractor yet</span>}</td>
@@ -123,7 +129,7 @@ export default function ProjectList({ kind, title, intro, action, tabs, bids, co
             {seesMoney && <td className="is-money">{value.of(b) == null ? value.loading ? <i className="project-list-wait" aria-label="Loading" /> : '—' : fmtMoney(value.of(b))}{value.note?.(b)}</td>}
             {rowAction && <td className="is-action">{rowAction(b)}</td>}
           </tr>
-        })}</tbody>
+        })}</ListGroup>)}
       </table> : <div className="project-list-empty">
         <h2>{filtered ? `No ${kind}s match` : empty.title}</h2>
         <p>{filtered ? 'Check the spelling, or look under another tab above.' : empty.text}</p>

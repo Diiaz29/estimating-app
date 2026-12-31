@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { fmtCost } from '../lib/format'
 import { checkedAgo, priceState, sentenceCase, unitWords, type Priced } from '../lib/libraryPrices'
-import { ListEmpty, ListSearch, ListViews } from './ListBits'
+import { ListEmpty, ListGroup, ListSearch, ListViews } from './ListBits'
 import UiIcon from './UiIcon'
 import '../libraries.css'
 
@@ -58,7 +58,7 @@ export default function PriceList<T extends PriceItem>({ kind, items, staleDays,
       </p>
       {canEdit && <div><button type="button" className="index-primary" onClick={onAdd}>{addLabel}</button></div>}
     </div>
-    <section className="records price-list" aria-label={kind}>
+    <section className="records open-list price-list" aria-label={kind}>
       <ListViews label="Which prices to show" view={chosenView} onChange={next => { setKept(NO_IDS); setView(next) }}
         views={[{ key: 'all', label: 'All', count: items.length }, { key: 'old', label: 'Check price', count: old }, { key: 'missing', label: 'No price', count: missing }]} />
       <div className="records-tools">
@@ -72,8 +72,7 @@ export default function PriceList<T extends PriceItem>({ kind, items, staleDays,
         {narrowed ? 'Check the spelling, or look under All.' : chosenView === 'old' ? `A price comes back here ${staleDays} days after it was last set or confirmed.` : chosenView === 'missing' ? 'Items without a price can’t be priced into a bid, so they would show up here.' : 'Add the first one to use it in a bid.'}
       </ListEmpty> : <table>
         <thead><tr><th scope="col">Name</th><th scope="col" className="is-number">Price</th><th scope="col">{extra.label}</th><th scope="col">Last checked</th>{canEdit && <th scope="col"><span className="sr-only">Actions</span></th>}</tr></thead>
-        {groups.filter(name => shown.some(item => groupOf(item) === name)).map(name => <tbody key={name}>
-          <tr className="records-group"><th colSpan={columns} scope="rowgroup">{sentenceCase(name)}<span>{shown.filter(item => groupOf(item) === name).length}</span></th></tr>
+        {groups.filter(name => shown.some(item => groupOf(item) === name)).map(name => <ListGroup key={name} columns={columns} title={sentenceCase(name)} note={shown.filter(item => groupOf(item) === name).length}>
           {shown.filter(item => groupOf(item) === name).map(item => {
             const state = stateOf(item)
             const more = detail(item)
@@ -86,7 +85,7 @@ export default function PriceList<T extends PriceItem>({ kind, items, staleDays,
               {canEdit && <td className="is-action"><button type="button" className="records-pen" title={`Edit ${kind.toLowerCase()}`} aria-label={`Edit ${item.name}`} onClick={() => onEdit(item)}><UiIcon name="pen" /></button></td>}
             </tr>
           })}
-        </tbody>)}
+        </ListGroup>)}
       </table>}
     </section>
   </>

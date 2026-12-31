@@ -1,5 +1,6 @@
 import Loading from '../../components/Loading'
 import { assemblyCategory, assemblyProductNumber } from '../../lib/assemblySearch'
+import Panel from '../../components/Panel'
 import UiIcon from '../../components/UiIcon'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -132,6 +133,7 @@ export default function AssemblyDetail() {
     <div className="assembly" onBlur={() => saver.leave()}>
       <Link to="/libraries/assemblies" className="assembly-back"><UiIcon name="left" /> All assemblies</Link>
 
+      <div className="split"><div className="split-main">
       <section className="assembly-card" aria-label="Assembly details">
         <div className="is-half"><Field label="Name" error={invalid.name}>
           <input value={assembly.name} onChange={event => patch({ name: event.target.value })} disabled={!canEdit} className="input assembly-name" aria-invalid={!!invalid.name} />
@@ -148,15 +150,6 @@ export default function AssemblyDetail() {
         {number('build_minutes', `Build minutes per ${unitWord}`)}
         {number('install_minutes', `Install minutes per ${unitWord}`)}
         {(isEA || isSF) && number('typical_width_in', isSF ? 'Countertop depth, inches' : 'Usual width, inches', { width_confirmed: false })}
-        {(isEA || isSF) && !assembly.width_confirmed && <div className="is-whole assembly-width">
-          <p>{isSF ? 'Nobody has checked this depth yet.' : 'Nobody has checked this width yet.'} Look it over with the materials below, then confirm it.</p>
-          {canEdit && <button type="button" className="index-secondary" onClick={() => choose({ width_confirmed: true })}>{isSF ? 'Depth is right' : 'Width is right'}</button>}
-        </div>}
-        <p className="is-whole assembly-help">
-          {isEA ? <>The usual width turns feet into boxes: a 12 ft run of {width} in cabinets is {Math.round(12 / (width / 12) * 10) / 10} boxes. Things counted one by one, like end panels, ignore it.</>
-            : isSF ? <>The depth turns feet into square feet: a 12 ft run {width} in deep is {Math.round(width * 10) / 10} sq ft.</>
-              : <>Labor and materials are for one foot.</>} {canEdit && 'If you change how it’s priced, check the minutes and quantities again.'}
-        </p>
       </section>
 
       <section className="records" aria-labelledby="assembly-materials">
@@ -169,8 +162,28 @@ export default function AssemblyDetail() {
           <thead><tr><th scope="col">Material or finish</th><th scope="col" className="is-number">Quantity</th><th scope="col" className="is-number">Waste %</th><th scope="col" className="is-number">Price</th><th scope="col" className="is-number">Cost</th>{canEdit && <th scope="col"><span className="sr-only">Actions</span></th>}</tr></thead>
           <tbody>{bom.map(row => <BomRow key={row.id} row={row} materials={materials} canEdit={canEdit} onSave={fields => void saveBomRow(row, fields)} onRemove={() => void removeBomRow(row)} />)}</tbody>
         </table>}
-        {bom.length > 0 && <div className="assembly-total"><span>Material cost per {unitWord}{hasSlots && <>, plus the finishes each job picks</>}</span><strong>{fmtCost(knownCost)}</strong></div>}
       </section>
+
+      </div>
+      <div className="split-side is-kept">
+        <Panel title={`One ${unitWord}`}>
+          <dl className="panel-figures">
+            <div><dt>Building</dt><dd>{Number(assembly.build_minutes)} min</dd></div>
+            <div><dt>Installing</dt><dd>{Number(assembly.install_minutes)} min</dd></div>
+            <div className="is-total"><dt>Materials</dt><dd>{fmtCost(knownCost)}</dd></div>
+          </dl>
+          {hasSlots && <p className="panel-text panel-foot">Plus the finishes each job picks.</p>}
+        </Panel>
+        {(isEA || isSF) && <Panel title={isSF ? 'Countertop depth' : 'Usual width'}>
+          <p className="panel-text">{isEA ? <>Turns feet into boxes. A 12 ft run of {width} in cabinets is {Math.round(12 / (width / 12) * 10) / 10} boxes. Things counted one by one, like end panels, ignore it.</>
+            : <>Turns feet into square feet. A 12 ft run {width} in deep is {Math.round(width * 10) / 10} sq ft.</>}</p>
+          {!assembly.width_confirmed && <div className="assembly-width panel-foot">
+            <p>Nobody has checked this {isSF ? 'depth' : 'width'} yet.</p>
+            {canEdit && <button type="button" className="index-secondary" onClick={() => choose({ width_confirmed: true })}>{isSF ? 'Depth is right' : 'Width is right'}</button>}
+          </div>}
+        </Panel>}
+        {canEdit && <p className="panel-text">If you change how it’s priced, check the minutes and quantities again.</p>}
+      </div></div>
 
       {canEdit && <div>
         {removeError && <p role="alert" className="mb-3 text-sm text-red-700">{removeError}</p>}

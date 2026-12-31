@@ -1,15 +1,18 @@
-import { Fragment, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { fmtMoney } from '../lib/format'
-import { categoryName, groupReceipts, receiptName, type Receipt, type ReceiptGrouping } from '../lib/receiptList'
-import { parseDay } from '../lib/schedule'
+import { categoryName, groupReceipts, periodStart, receiptName, type Receipt, type ReceiptGrouping } from '../lib/receiptList'
+import { parseDay, toDay } from '../lib/schedule'
+import { ListGroup } from './ListBits'
 
 export interface ReceiptJob { id: string; job_number: string | null; name: string }
 
 /** Receipts as plain rows. Pressing a name opens it, so nothing on the list itself needs a box around it. */
-export default function ReceiptList({ rows, by, jobs, cards, cardName, personName, checkbox, onOpen, onView }: {
+export default function ReceiptList({ rows, by, span, jobs, cards, cardName, personName, checkbox, onOpen, onView }: {
   rows: Receipt[]
   by: ReceiptGrouping
+  /** how the newest-first list is split: weeks inside one month, months across all of them */
+  span: 'week' | 'month'
   jobs: Map<string, ReceiptJob>
   /** card ids in the order the shop keeps them */
   cards: string[]
@@ -22,8 +25,16 @@ export default function ReceiptList({ rows, by, jobs, cards, cardName, personNam
   onView: (r: Receipt) => void
 }) {
   const jobOrder = [...jobs.values()].sort((a, b) => (a.job_number ?? '').localeCompare(b.job_number ?? '')).map(j => j.id)
-  const groups = groupReceipts(rows, by, by === 'card' ? cards : jobOrder)
+  const groups = groupReceipts(rows, by, by === 'card' ? cards : jobOrder, span)
+  const today = toDay(new Date())
+  const lastWeek = parseDay(periodStart(today, 'week'))
+  lastWeek.setDate(lastWeek.getDate() - 7)
   const title = (key: string) => {
+    if (by === 'date') {
+      if (key === 'none') return 'No date'
+      if (span === 'month') return parseDay(key).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+      return key === periodStart(today, 'week') ? 'This week' : key === toDay(lastWeek) ? 'Last week' : `Week of ${parseDay(key).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}`
+    }
     if (by === 'card') return cardName(key) ?? 'No card'
     const job = jobs.get(key)
     return job ? <Link to={`/bids/${key}/actuals`}>{job.name}</Link> : 'Overhead'
@@ -34,8 +45,7 @@ export default function ReceiptList({ rows, by, jobs, cards, cardName, personNam
 
   return <table className="receipts-table">
     <thead><tr><th>Date</th><th>Receipt</th><th className="is-extra">Category</th><th>Paid with</th><th className="is-number">Amount</th>{checkbox && <th className="is-check">In QuickBooks</th>}<th><span className="sr-only">File</span></th></tr></thead>
-    <tbody>{groups.map(group => <Fragment key={group.key}>
-      {by !== 'date' && <tr className="records-group"><th colSpan={7} scope="rowgroup">{title(group.key)}<span>{fmtMoney(group.total)}</span></th></tr>}
+    {groups.map(group => <ListGroup key={group.key} columns={checkbox ? 7 : 6} title={title(group.key)} note={fmtMoney(group.total)}>
       {group.rows.map(r => {
         const name = receiptName(r), person = personName(r)
         return <tr key={r.id}>
@@ -48,6 +58,6 @@ export default function ReceiptList({ rows, by, jobs, cards, cardName, personNam
           <td className="is-action"><button type="button" className="records-quiet" aria-label={`View the file: ${name}`} onClick={() => onView(r)}>View</button></td>
         </tr>
       })}
-    </Fragment>)}</tbody>
+    </ListGroup>)}
   </table>
 }

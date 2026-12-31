@@ -198,9 +198,6 @@
   .zaid-app .zaid-job-index .overflow-hidden > div > a:first-child { flex-basis: 70%; }
   .zaid-app .zaid-job-index .overflow-hidden > div > span:nth-child(2) { order: 3; flex-basis: 100%; margin-top: 6px; }
   .zaid-app .zaid-job-index .overflow-hidden > div > span:last-child { order: 2; margin-left: auto; }
-  .zaid-app .zaid-customers > .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; }
-  .zaid-app .zaid-customers > .grid > a { padding: 26px 0; border-width: 0 0 1px; border-radius: 0; }
-  .zaid-app .zaid-customers > .grid > a .font-semibold { font-size: var(--size-section); }
   .zaid-app :is(.zaid-timeclock, .zaid-receipts, .zaid-actuals) > form { background: var(--z-paper); border: 0; padding: 26px; }
   .zaid-app :is(.zaid-timeclock, .zaid-receipts, .zaid-team) > div:first-child > p { max-width: 75ch; }
   .zaid-app :is(.zaid-receipts, .zaid-field) > .border-2 { padding: 26px; background: var(--z-paper); }
@@ -270,7 +267,6 @@
     .zaid-app .zaid-estimate > .flex:first-child > a:last-child { grid-column: 2; grid-row: 1; justify-self: end; }
     .zaid-app .zaid-estimate > .flex:first-child > h1 { grid-column: 1 / -1; grid-row: 2; font-size: var(--size-title); }
     .zaid-app .zaid-page > .flex:first-child { flex-wrap: wrap; }
-    .zaid-app .zaid-customers > .grid { grid-template-columns: 1fr; }
     .zaid-app :is(.zaid-timeclock, .zaid-receipts, .zaid-actuals) > form { padding: 20px; }
     .zaid-app :is(.zaid-receipts, .zaid-field) > .border-2 { padding: 20px; }
     .zaid-app .fixed.inset-0 { padding: 12px; }

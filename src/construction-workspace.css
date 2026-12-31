@@ -141,15 +141,6 @@
   .zaid-app .construction-register-table td { padding:12px; border-bottom:1px solid var(--z-line); vertical-align:middle; }
   .construction-register-table th:first-child,.construction-register-table td:first-child { padding-left:20px; width:120px; }
   .construction-register-table th:nth-child(2),.construction-register-table td:nth-child(2) { width:32%; }
-  .zaid-app .construction-contact-table { table-layout:fixed; min-width:0; }
-  .zaid-app .construction-contact-table th:first-child { width:24%; }
-  .zaid-app .construction-contact-table th:nth-child(2) { width:160px; }
-  .zaid-app .construction-contact-table th:nth-child(3) { width:160px; }
-  .zaid-app .construction-contact-table th:nth-child(4) { width:23%; }
-  .zaid-app .construction-contact-table th:last-child { width:108px; }
-  .zaid-app .construction-contact-table td { overflow-wrap:anywhere; }
-  .zaid-app .construction-contact-table td:first-child { width:auto; }
-  .zaid-app .construction-contact-table td:nth-child(2) { width:auto; }
   .construction-contact-company { font-weight:600; }
   .construction-register-table th[aria-sort=ascending], .construction-register-table th[aria-sort=descending] { color:var(--z-accent); }
   .construction-money { font-variant-numeric:tabular-nums; white-space:nowrap; }
@@ -166,11 +157,10 @@
   .zaid-app .takeoff-area table td { padding-top:12px; padding-bottom:12px; }
   .zaid-app .takeoff-area h2 { font-size:var(--size-section); }
   .zaid-app .zaid-page :is(table,.overflow-hidden.rounded-lg):not(.light-doc,.light-doc *) { background:var(--z-paper); }
-  .zaid-app .zaid-page :is(input,select,textarea):not(.light-doc *) { background:var(--z-paper); border-radius:4px; }
+  .zaid-app .zaid-page :is(input,select,textarea):not(.light-doc *) { background-color:var(--z-paper); border-radius:4px; }
   .zaid-app .zaid-page> :is(section.border,div.border):not(.light-doc,.light-doc *) { background:var(--z-paper); border-radius:6px; }
   .zaid-app .zaid-page :is(table th):not(.light-doc *) { background:var(--z-canvas); }
   .zaid-app :is(.zaid-jobs,.zaid-customers,.zaid-team,.zaid-plans,.zaid-field)>.overflow-hidden:not(.light-doc) { border-radius:6px; background:var(--z-paper); }
-  .zaid-app .construction-settings-text-panel { padding:22px; border-radius:6px; }
   .zaid-app .construction-profile-name-panel { padding:20px; background:var(--z-paper); border:0; border-radius:6px; }
   .zaid-app .zaid-team > .overflow-hidden:has(.team-member-row) { border:0; border-radius:6px; }
   .zaid-app .zaid-team > .overflow-hidden > .team-member-row { padding:12px 20px; grid-template-columns:minmax(220px,.8fr) minmax(350px,1.3fr) auto 148px 60px; }
@@ -198,8 +188,6 @@
     .zaid-app .construction-card-row { grid-template-columns:minmax(0,1fr) 112px; }
     .construction-card-row > input { grid-column:1 / -1; }
   }
-  .zaid-app .zaid-settings > .flex:last-child > .max-w-2xl > .construction-settings-overhead { background:transparent; border:0; }
-  .zaid-app .construction-settings-overhead section > .rounded-lg { border:0; border-radius:6px; background:var(--z-paper); }
   /* Repeated category tables share a schema instead of sizing to each category's contents. */
   .zaid-app .zaid-ordersheet table:not(.light-doc *) { table-layout:fixed; min-width:0; }
   .zaid-app .zaid-ordersheet th:first-child { width:40px; }

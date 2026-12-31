@@ -32,6 +32,11 @@ export function sortOrders<T extends MaterialRequest>(rows: T[], status: OrderSt
   return by(row => row.created_at, true)
 }
 
+/** Orders for jobs, then the shop's own stock, leaving out whichever is empty. */
+export function groupOrders<T extends Pick<MaterialRequest, 'bid_id'>>(rows: T[]): { title: string; rows: T[] }[] {
+  return [{ title: 'For jobs', rows: rows.filter(row => row.bid_id) }, { title: 'For the shop', rows: rows.filter(row => !row.bid_id) }].filter(group => group.rows.length)
+}
+
 const tidy = (text: string) => text.trim().toLowerCase().replace(/\s+/g, ' ')
 
 /** What a stock item is short of, and how much of that is already on its way to the shop. */

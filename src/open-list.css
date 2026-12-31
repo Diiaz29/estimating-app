@@ -1,0 +1,62 @@
+/* A long list without a box around everything. The tabs, search and column names sit on the page, and each group of rows is a card
+   under its own heading. It is still one table, so the columns line up from card to card. Screen only. */
+@media screen {
+  .zaid-app .open-list.open-list:not(.light-doc *) { display:flex; flex-wrap:wrap; align-items:center; gap:12px 20px; background:none; border-radius:0; box-shadow:none; overflow:visible; }
+  .open-list > * { flex:1 0 100%; min-width:0; }
+  .zaid-app .open-list.open-list > .index-tabs { flex:0 1 auto; gap:4px; margin:0 0 0 -4px; padding:0; }
+  .zaid-app .open-list.open-list > .index-tabs button { min-height:40px; padding:0 14px; border:0; border-radius:20px; transition:background-color 160ms var(--z-ease); }
+  .zaid-app .open-list.open-list > .index-tabs button:hover:not(:disabled, [aria-pressed=true]) { background:color-mix(in oklab, var(--z-soft) 70%, transparent); }
+  .zaid-app .open-list.open-list > .index-tabs button[aria-pressed=true] { background:var(--z-paper); box-shadow:var(--card-shadow); }
+  .open-list > :is(.records-tools, .project-list-tools) { flex:1 1 440px; justify-content:flex-end; padding:0; }
+  .open-list > :is(.records-tools, .project-list-tools) > p { order:-1; margin:0 auto 0 0; }
+  .zaid-app .open-list.open-list .index-search { flex:0 1 280px; background:var(--z-paper); }
+  .zaid-app .open-list > .index-tabs + .records-tools:empty { display:none; }
+
+  .zaid-app .open-list.open-list.open-list.open-list table { flex:none; border-collapse:separate; border-spacing:0; background:none; }
+  .zaid-app .open-list.open-list.open-list thead th { padding-block:8px 10px; border:0; background:none; }
+  .zaid-app .open-list.open-list.open-list .list-title th { padding:28px 20px 12px; background:none; color:var(--z-ink); font-size:var(--size-section); font-weight:600; text-align:left; white-space:normal; }
+  .zaid-app .open-list.open-list.open-list thead + .list-title th { padding-top:12px; }
+  .zaid-app .open-list .list-title span { display:inline-block; margin-left:10px; color:var(--z-muted); font-size:var(--size-text); font-weight:400; font-variant-numeric:tabular-nums; }
+  .zaid-app .open-list .list-title span .code-text { margin:0; }
+  .open-list .list-title a:is(:hover, :focus-visible) { text-decoration:underline; text-underline-offset:4px; }
+  .list-card { border-radius:var(--r); box-shadow:var(--card-shadow); }
+  .zaid-app .open-list.open-list .list-card > tr > td { background:var(--z-paper); }
+  .zaid-app .open-list.open-list .list-card > tr:last-child > td { border-bottom:0; }
+  .list-card > tr:first-child > td:first-child { border-top-left-radius:var(--r); }
+  .list-card > tr:first-child > td:last-child { border-top-right-radius:var(--r); }
+  .list-card > tr:last-child > td:first-child { border-bottom-left-radius:var(--r); }
+  .list-card > tr:last-child > td:last-child { border-bottom-right-radius:var(--r); }
+  .zaid-app .open-list.open-list .list-card > .is-link { cursor:pointer; }
+  .zaid-app .open-list.open-list .list-card > .is-link:hover { background:none; }
+  .zaid-app .open-list.open-list .list-card > .is-link:hover > td { background:color-mix(in oklab, var(--z-soft) 45%, var(--z-paper)); }
+  .zaid-app .open-list.open-list > :is(.records-empty, .project-list-empty) { border-radius:var(--r); background:var(--z-paper); box-shadow:var(--card-shadow); }
+  .open-list > .records-more { padding:8px 20px; border:0; }
+
+  .zaid-receipts .open-list > .records-tools { flex-basis:100%; }
+  .zaid-app .contact-list table { table-layout:fixed; }
+  .contact-list th:nth-child(2) { width:170px; }
+  .contact-list th:nth-child(4) { width:34%; }
+  .contact-list td { overflow-wrap:anywhere; }
+
+  @container (min-width:660.1px) and (max-width:800px) {
+    .zaid-app .contact-list table { table-layout:auto; }
+    .list-card > tr:first-child > td:has(+ .is-extra:last-child) { border-top-right-radius:var(--r); }
+    .list-card > tr:last-child > td:has(+ .is-extra:last-child) { border-bottom-right-radius:var(--r); }
+  }
+
+  /* Rows become small stacked blocks where a table doesn't fit (the widths project-list.css and records.css use). */
+  @container (max-width:660px) {
+    .zaid-app .records.open-list.open-list .list-title, .zaid-app .records.open-list.open-list .list-title :is(tr, th) { display:block; padding:0; border:0; }
+    .zaid-app .records.open-list.open-list.open-list .list-title th { padding:20px 16px 10px; }
+    .zaid-app .records.open-list.open-list .list-card { overflow:hidden; background:var(--z-paper); }
+  }
+  @container (max-width:860px) {
+    .zaid-app .project-list .open-list.open-list .list-title, .zaid-app .project-list .open-list.open-list .list-title :is(tr, th) { display:block; padding:0; border:0; }
+    .zaid-app .project-list .open-list.open-list.open-list .list-title th { padding:20px 16px 10px; }
+    .zaid-app .project-list .open-list.open-list .list-card { overflow:hidden; background:var(--z-paper); }
+  }
+  @media (max-width:640px) {
+    .zaid-app .open-list.open-list > .index-tabs button { min-height:44px; padding:0 12px; }
+    .zaid-app .open-list.open-list .index-search { flex:1 1 100%; }
+  }
+}

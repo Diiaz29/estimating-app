@@ -3,13 +3,14 @@ import { errorMessage } from '../lib/loadResults'
 import { checkedWrite } from '../lib/saveQueue'
 import { useAutosave } from '../lib/useAutosave'
 import { savesSettled } from '../lib/autosave'
+import Panel from '../components/Panel'
 import LoadError from '../components/LoadError'
 import { validateSettingDraft } from '../lib/settingValidation'
 import Overhead from './Overhead'
 import CompanyHolidays from '../components/CompanyHolidays'
 import HourlyCostRates from '../components/HourlyCostRates'
 import { writeHourlyCostRates } from '../lib/hourlyCostRates'
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
@@ -18,6 +19,8 @@ import { settingFromDisplay, settingSuffix, settingToDisplay } from '../lib/form
 import { LOGO_URL } from '../lib/branding'
 
 const GROUP_ORDER = ['Markups', 'Labor', 'Delivery', 'Travel', 'Added costs', 'Company', 'Tax', 'App']
+
+const SECTIONS = ['Rates', 'Company', 'Terms', 'Overhead', 'Holidays'] as const
 
 /** Upload card for a fixed-path image in the public branding bucket (logo, signature). */
 function ImageCard({
@@ -45,41 +48,24 @@ function ImageCard({
   }
 
   return (
-    <div className="rounded-lg border-2 border-slate-800 bg-white p-4">
-      <div className="flex flex-wrap items-center gap-4">
-        <div className="flex h-16 w-40 items-center justify-center overflow-hidden rounded border border-slate-200 bg-slate-50">
-          {hasLogo ? (
-            <img
-              src={`${url}?v=${version}`}
-              alt={title}
-              className="max-h-full max-w-full object-contain"
-              onError={() => setHasLogo(false)}
-            />
-          ) : (
-            <span className="text-xs text-slate-400">no {noun} yet</span>
-          )}
+    <Panel title={title}>
+      <div className="team-sign">
+        <div className="team-signature-preview flex items-center justify-center overflow-hidden rounded border border-slate-200 bg-slate-50">
+          {hasLogo ? <img src={`${url}?v=${version}`} alt={title} className="max-h-full max-w-full object-contain" onError={() => setHasLogo(false)} />
+            : <span className="text-xs text-slate-400">No {noun} yet</span>}
         </div>
-        <div className="min-w-0 flex-1">
-          <div className="font-semibold">{title}</div>
-          <div className="mt-0.5 text-sm text-slate-500">{help}</div>
-          {error && <div className="mt-1 text-sm text-red-600">{error}</div>}
-        </div>
-        <label className={`cursor-pointer rounded-md px-3 py-2 text-sm font-semibold text-white ${uploading ? 'bg-slate-400' : 'bg-slate-900 hover:bg-slate-700'}`}>
-          {uploading ? 'Uploading…' : hasLogo ? `Replace ${noun}` : `+ Upload ${noun}`}
-          <input
-            type="file"
-            accept={accept}
-            className="file-upload-input"
-            disabled={uploading}
-            onChange={(e) => {
-              const f = e.target.files?.[0]
-              if (f) void upload(f)
-              e.target.value = ''
-            }}
-          />
-        </label>
+        <p className="panel-text">{help}</p>
+        {error && <p role="alert" className="detail-field-error">{error}</p>}
+        <div className="panel-buttons"><label className="index-secondary file-button" aria-disabled={uploading}>
+          {uploading ? 'Uploading…' : hasLogo ? `Replace ${noun}` : `Upload ${noun}`}
+          <input type="file" accept={accept} className="file-upload-input" disabled={uploading} onChange={(e) => {
+            const f = e.target.files?.[0]
+            if (f) void upload(f)
+            e.target.value = ''
+          }} />
+        </label></div>
       </div>
-    </div>
+    </Panel>
   )
 }
 
@@ -91,7 +77,7 @@ interface TextSetting {
   group_name: string
 }
 
-function TextRowsCard({ group, intro, multiline }: { group: string; intro: string; multiline: boolean }) {
+function TextRowsCard({ group, title, intro, multiline }: { group: string; title: string; intro: string; multiline: boolean }) {
   const [rows, setRows] = useState<TextSetting[] | null>(null)
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
@@ -133,11 +119,11 @@ function TextRowsCard({ group, intro, multiline }: { group: string; intro: strin
   }
 
   return (
-    <div className="construction-settings-text-panel space-y-4" onBlur={() => saver.leave()}>
-      <p className="text-sm text-slate-500">{intro}</p>
+    <div onBlur={() => saver.leave()}><Panel title={title}>
+      <p className="panel-text">{intro}</p>
+      <div className="panel-fields">
       {rows.map((t) => (
-        <label key={t.key} className="block">
-          <span className="font-mono text-[11px] uppercase tracking-widest text-slate-500">{t.label}</span>
+        <label key={t.key} className={multiline ? 'is-wide' : undefined}>{t.label}
           {multiline ? (
             <textarea
               rows={Math.max(6, drafts[t.key]?.split('\n').length ?? 6)}
@@ -154,7 +140,8 @@ function TextRowsCard({ group, intro, multiline }: { group: string; intro: strin
           )}
         </label>
       ))}
-    </div>
+      </div>
+    </Panel></div>
   )
 }
 
@@ -164,7 +151,7 @@ export default function Settings() {
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [search] = useSearchParams()
   // The calendar links straight to its holidays.
-  const [active, setActive] = useState(() => search.get('section') === 'holidays' ? 'Holidays' : 'Markups')
+  const [active, setActive] = useState(() => search.get('section') === 'holidays' ? 'Holidays' : 'Rates')
   const [error, setError] = useState<string | null>(null)
   // The value each rate had when this page opened, so a slip can be put back.
   const [before, setBefore] = useState<Record<string, number>>({})
@@ -190,7 +177,7 @@ export default function Settings() {
     setError(null)
     try {
       await savesSettled()
-      const { data, error } = await supabase!.from('settings').select('*').order('sort_order')
+      const { data, error } = await supabase!.from('settings').select('*').order('sort_order').order('key')
       if (error) setError(error.message)
       else {
         const rows = data as Setting[]
@@ -233,123 +220,67 @@ export default function Settings() {
     saver.edit({ [key]: value })
   }
 
-  const activeItems = grouped.find(([g]) => g === active)?.[1] ?? grouped[0]?.[1] ?? []
-  const problemGroups = new Set(settings.filter(s => invalid[s.key]).map(s => s.group_name))
+  const rateGroups = grouped.filter(([group, items]) => items.length > 0 || group === 'Labor')
+  const hasProblem = settings.some(s => invalid[s.key])
+  const row = (s: Setting) => {
+    const suffix = settingSuffix(s.format)
+    const was = before[s.key]
+    const changed = was !== undefined && Number(s.value) !== was
+    const wasShown = String(settingToDisplay(was ?? 0, s.format))
+    return <div key={s.key} className="settings-row">
+      <div>
+        <label htmlFor={`setting-${s.key}`}>{s.label}</label>
+        {invalid[s.key] ? <p role="alert" className="detail-field-error">{invalid[s.key]}</p>
+          : changed && <p>Was {suffix === '$' ? '$' : ''}{wasShown}{suffix === '$' ? '' : ` ${suffix}`}.{' '}
+            <button type="button" className="underline underline-offset-2" aria-label={`Undo the change to ${s.label}`}
+              onClick={() => { change(s.key, wasShown); void saver.flush() }}>Undo</button></p>}
+      </div>
+      <div className="settings-amount">
+        {suffix === '$' && <span>$</span>}
+        <input id={`setting-${s.key}`} aria-label={s.label} aria-invalid={!!invalid[s.key]} min="0" type="number" step="any" value={drafts[s.key] ?? ''}
+          onChange={(e) => change(s.key, e.target.value)} onBlur={() => saver.leave()} onKeyDown={e => { if (e.key === 'Enter') void saver.flush() }} />
+        <span>{suffix === '$' ? '' : suffix}</span>
+      </div>
+    </div>
+  }
 
   return (
     <div className="zaid-page zaid-settings space-y-5">
-      <div className="flex items-center gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">Settings</h1>
-          <p className="mt-0.5 text-sm text-slate-500">
-            Every rate, markup, and threshold the pricing engine uses. Nothing is hardcoded — change
-            it here, and every future estimate follows. Changes save when you leave a box.
-          </p>
-        </div>
+      <div>
+        <h1 className="text-xl font-semibold tracking-tight">Settings</h1>
+        <p className="panel-text">Every rate and rule behind your prices. Changes save when you leave a box, and new estimates use them right away.</p>
       </div>
 
-      <div className="flex flex-col gap-5 sm:flex-row">
-        {/* Category sidebar (horizontal chips on phones) */}
-        <nav className="shrink-0 sm:w-44">
-          <div className="flex gap-1 overflow-x-auto sm:flex-col">
-            {[...grouped.map(([g]) => g), 'Terms', 'Overhead', 'Holidays'].map((group) => (
-              <button
-                key={group}
-                aria-pressed={active === group}
-                onClick={() => setActive(group)}
-                className={`flex shrink-0 items-center gap-1.5 rounded-md px-3 py-2 text-left text-sm font-medium ${
-                  active === group
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                {group}
-                {problemGroups.has(group) && (
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-400" title="Needs a valid number" />
-                )}
-              </button>
-            ))}
-          </div>
+      <div className="settings-layout">
+        <nav aria-label="Settings">
+          {SECTIONS.map(section => <button key={section} type="button" aria-pressed={active === section} onClick={() => setActive(section)}>
+            {section === 'Rates' ? 'Prices and rates' : section === 'Overhead' ? 'Labor and overhead' : section}
+            {section === 'Rates' && hasProblem && <span className="settings-problem" role="img" aria-label="Needs a valid number" />}
+          </button>)}
         </nav>
-
-        {/* Selected category */}
-        <div className="min-w-0 max-w-2xl flex-1 space-y-5">
-          <div className={active === 'Labor' ? '' : 'hidden'}><HourlyCostRates
-            settings={Object.fromEntries(settings.map(row => [row.key, Number(row.value)]))}
-            onSave={async (labor, overhead) => {
-              const { combined, share } = await writeHourlyCostRates(supabase!, labor, overhead)
-              setSettings(previous => previous && previous.map(row => row.key === 'cost_shop_rate' ? { ...row, value: combined } : row.key === 'cost_labor_share' ? { ...row, value: share } : row))
-            }} /></div>
+        <div>
+          {/* Kept in the page while another section is open, so a half-typed rate isn't lost. */}
+          <div className="settings-cards" hidden={active !== 'Rates'}>
+            {rateGroups.map(([group, items]) => <Fragment key={group}>
+              {items.length > 0 && <Panel title={group}>{items.map(row)}</Panel>}
+              {group === 'Labor' && <HourlyCostRates
+                settings={Object.fromEntries(settings.map(row => [row.key, Number(row.value)]))}
+                onSave={async (labor, overhead) => {
+                  const { combined, share } = await writeHourlyCostRates(supabase!, labor, overhead)
+                  setSettings(previous => previous && previous.map(row => row.key === 'cost_shop_rate' ? { ...row, value: combined } : row.key === 'cost_labor_share' ? { ...row, value: share } : row))
+                }} />}
+            </Fragment>)}
+          </div>
           {active === 'Overhead' && <Overhead embedded onRateApplied={(rate, share) => {
             setSettings((previous) => previous!.map((setting) => setting.key === 'cost_shop_rate' ? { ...setting, value: rate } : setting.key === 'cost_labor_share' ? { ...setting, value: share } : setting))
           }} />}
           {active === 'Holidays' && <CompanyHolidays />}
-          {active === 'Company' && (
-            <>
-              <ImageCard
-                path="logo"
-                url={LOGO_URL}
-                title="Company logo"
-                help="Shows top-left on the proposal and work authorization. PNG with a clear background works best."
-                noun="logo"
-              />
-              <TextRowsCard
-                group="Company"
-                intro="Shows on the proposal, work authorization, and app header. Everything customer-facing pulls from here."
-                multiline={false}
-              />
-            </>
-          )}
-          {active === 'Terms' && (
-            <TextRowsCard
-              group="Terms"
-              intro="This wording prints on the proposal cover and the Work Authorization Agreement. One bullet per line. Have a lawyer look these over — the app just prints what you write."
-              multiline={true}
-            />
-          )}
-          <div className={`overflow-hidden rounded-lg border-2 border-slate-800 bg-white ${active === 'Terms' || active === 'Overhead' || active === 'Holidays' || activeItems.length === 0 ? 'hidden' : ''}`}>
-            {activeItems.map((s, i) => {
-              const suffix = settingSuffix(s.format)
-              const was = before[s.key]
-              const changed = was !== undefined && Number(s.value) !== was
-              const wasShown = String(settingToDisplay(was ?? 0, s.format))
-              return (
-                <div
-                  key={s.key}
-                  className={`flex items-center gap-3 px-4 py-2.5 ${i > 0 ? 'border-t border-slate-100' : ''}`}
-                >
-                  <div className="min-w-0 flex-1 text-sm">
-                    <label htmlFor={`setting-${s.key}`}>{s.label}</label>
-                    {invalid[s.key] ? <p role="alert" className="detail-field-error">{invalid[s.key]}</p>
-                      : changed && <p className="text-xs text-slate-500">
-                        Was {suffix === '$' ? '$' : ''}{wasShown}{suffix === '$' ? '' : ` ${suffix}`}.{' '}
-                        <button type="button" className="underline underline-offset-2" aria-label={`Undo the change to ${s.label}`}
-                          onClick={() => { change(s.key, wasShown); void saver.flush() }}>Undo</button>
-                      </p>}
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <span className="w-2 shrink-0 text-xs text-slate-400">{suffix === '$' ? '$' : ''}</span>
-                    <input
-                      id={`setting-${s.key}`}
-                      aria-label={s.label}
-                      aria-invalid={!!invalid[s.key]}
-                      min="0"
-                      type="number"
-                      step="any"
-                      value={drafts[s.key] ?? ''}
-                      onChange={(e) => change(s.key, e.target.value)}
-                      onBlur={() => saver.leave()}
-                      onKeyDown={e => { if (e.key === 'Enter') void saver.flush() }}
-                      className={`w-28 rounded-md border px-2 py-1.5 text-right text-sm tabular-nums focus:border-slate-800 ${
-                        invalid[s.key] ? 'border-red-700' : 'border-slate-300'
-                      }`}
-                    />
-                    <span className="w-9 shrink-0 text-xs text-slate-400">{suffix === '$' ? '' : suffix}</span>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
+          {active === 'Company' && <div className="split">
+            <TextRowsCard group="Company" title="Company details" intro="Shows on the proposal, the work authorization and the top of the app." multiline={false} />
+            <ImageCard path="logo" url={LOGO_URL} title="Company logo" help="Shows at the top left of the proposal and work authorization. A PNG with a clear background works best." noun="logo" />
+          </div>}
+          {active === 'Terms' && <TextRowsCard group="Terms" title="Terms" multiline={true}
+            intro="Prints on the proposal cover and the Work Authorization Agreement, one bullet per line. Have a lawyer look these over, because the app prints exactly what you write." />}
         </div>
       </div>
     </div>

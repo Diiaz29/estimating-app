@@ -4,6 +4,7 @@ import { errorMessage } from '../lib/loadResults'
 import { checkedWrite } from '../lib/saveQueue'
 import { parseDay, toDay } from '../lib/schedule'
 import { supabase } from '../lib/supabase'
+import Panel from './Panel'
 import Loading from './Loading'
 import LoadError from './LoadError'
 import '../holidays.css'
@@ -98,27 +99,25 @@ export default function CompanyHolidays() {
     ? { 'aria-invalid': true, 'aria-describedby': 'holiday-problem' } : {}
   const message = (key: HolidayField) => problem?.field === key && <p id="holiday-problem" role="alert" className="detail-field-error">{problem.message}</p>
 
-  const row = (group: HolidayGroup) => <li key={group.start}>
-    <div><strong>{group.name}</strong><span>{span(group)}{group.days.length > 1 && `, ${group.days.length} days`}</span></div>
+  const row = (group: HolidayGroup) => <li key={group.start} className="panel-row">
+    <div className="is-main"><strong>{group.name}</strong><small>{span(group)}{group.days.length > 1 && `, ${group.days.length} days`}</small></div>
     <button type="button" className="index-secondary" disabled={busy} aria-label={`Remove ${group.name}, ${span(group)}`} onClick={() => void remove(group)}>Remove</button>
   </li>
 
-  return <div className="holidays">
-    <section aria-labelledby="holidays-list">
-      <h2 id="holidays-list">Company holidays</h2>
-      <p>Days the shop is closed. Everyone sees them on the calendar. Shop capacity and new job dates skip them. Dates already on the calendar don’t move.</p>
+  return <div className="split is-even holidays">
+    <div className="split-main"><Panel title="Company holidays" note={upcoming.length || undefined}>
+      <p className="panel-text">Days the shop is closed. Everyone sees them on the calendar. Shop capacity and new job dates skip them. Dates already on the calendar don’t move.</p>
       <div ref={status} tabIndex={-1} role="status" className="holidays-status">
         {notice && <><span>{notice}</span>{removed && <button type="button" className="holidays-undo" disabled={busy}
           onClick={() => void add(removed.days.map(day => ({ day, name: removed.name })), `${removed.name} is back on the list.`)}>Undo</button>}</>}
       </div>
       {error && <p role="alert" className="detail-field-error">That change didn’t save. {error}</p>}
-      {upcoming.length ? <ul>{upcoming.map(row)}</ul>
-        : <p className="holidays-empty">No holidays coming up. Add your own below, or pick from the common ones.</p>}
-      {past.length > 0 && <details><summary>Past holidays ({past.length})</summary><ul>{past.map(row)}</ul></details>}
-    </section>
+      {upcoming.length ? <ul className="panel-rows">{upcoming.map(row)}</ul>
+        : <p className="panel-foot">No holidays coming up. Add your own, or pick from the common ones.</p>}
+      {past.length > 0 && <details><summary>Past holidays ({past.length})</summary><ul className="panel-rows">{past.map(row)}</ul></details>}
+    </Panel>
 
-    <section aria-labelledby="holidays-add">
-      <h2 id="holidays-add">Add a holiday</h2>
+    <Panel title="Add a holiday">
       <form ref={form} noValidate onSubmit={event => void submit(event)}>
         <div><label htmlFor="holiday-name">Name</label>
           <input id="holiday-name" name="name" className="input" maxLength={100} autoComplete="off" value={draft.name} onChange={e => field('name', e.target.value)} {...invalid('name')} />{message('name')}</div>
@@ -128,17 +127,15 @@ export default function CompanyHolidays() {
           <input id="holiday-end" name="end" type="date" className="input" min={draft.start || undefined} value={draft.end} onChange={e => field('end', e.target.value)} {...invalid('end')} />{message('end')}</div>
         <button type="submit" className="index-primary" disabled={busy}>{busy ? 'Saving…' : 'Add holiday'}</button>
       </form>
-    </section>
+    </Panel></div>
 
-    {suggestions.length > 0 && <section aria-labelledby="holidays-common">
-      <div className="holidays-heading"><h2 id="holidays-common">Common holidays in the next year</h2>
-        {suggestions.length > 1 && <button type="button" className="index-secondary" disabled={busy}
-          onClick={() => void add(suggestions, `${suggestions.length} holidays added.`)}>Add all {suggestions.length}</button>}</div>
-      <p>These aren’t days off until you add them.</p>
-      <ul>{suggestions.map(h => <li key={h.day}>
-        <div><strong>{h.name}</strong><span>{shown(h.day)}</span></div>
+    {suggestions.length > 0 && <Panel title="Common holidays" action={suggestions.length > 1 && <button type="button" className="index-secondary" disabled={busy}
+          onClick={() => void add(suggestions, `${suggestions.length} holidays added.`)}>Add all {suggestions.length}</button>}>
+      <p className="panel-text">Coming up in the next year. They aren’t days off until you add them.</p>
+      <ul className="panel-rows">{suggestions.map(h => <li key={h.day} className="panel-row">
+        <div className="is-main"><strong>{h.name}</strong><small>{shown(h.day)}</small></div>
         <button type="button" className="index-secondary" disabled={busy} aria-label={`Add ${h.name}, ${shown(h.day)}`} onClick={() => void add([h], `${h.name} added.`)}>Add</button>
       </li>)}</ul>
-    </section>}
+    </Panel>}
   </div>
 }

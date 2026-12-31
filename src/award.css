@@ -31,14 +31,10 @@
   .award-total strong { font-size:var(--size-section); font-variant-numeric:tabular-nums; }
   .award-actions { display:flex; flex-wrap:wrap; gap:10px; }
 
-  .award-contract + .award-documents { }
+  .zaid-app .award-documents > .panel:not(.light-doc *) { padding:0; border-radius:0; background:none; box-shadow:none; }
+  .zaid-app .zaid-page .award-documents .panel-head h2:not(.light-doc *) { font-size:var(--size-text); }
   .zaid-app .award-documents h2 { margin:0; font-family:inherit; font-size:var(--size-text); font-weight:600; letter-spacing:0; line-height:36px; text-transform:none; }
-  .zaid-app .award-documents > div:first-child { margin:0 0 6px; }
-  .zaid-app .award-documents > div:last-child:not(.border-emerald-600) { padding:0; border-color:transparent; background:transparent; }
-  .zaid-app .zaid-bid-layout .award-documents label.cursor-pointer { flex:none; border:1px solid var(--z-control); background:var(--z-paper); color:var(--z-ink); }
-  .zaid-app .zaid-bid-layout .award-documents label.cursor-pointer:hover { background:var(--z-soft); }
   /* The file name gets its own line, so a narrow column never cuts it off. */
-  .award-documents .divide-y > div > button:first-child { flex-basis:100%; }
 
   @media(min-width:1000px) {
     .award-card:has(> .award-contract) { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); }
