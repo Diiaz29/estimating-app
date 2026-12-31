@@ -36,6 +36,7 @@ window.fetch = async (input, init) => {
   const url = new URL(request.url)
   if (url.hostname !== 'preview.invalid') return realFetch(input, init)
   if (url.pathname.startsWith('/auth/')) return answer(user)
+  if (url.pathname === '/functions/v1/read-books') return realFetch(new URL('./books.json', document.baseURI))
   if (!url.pathname.startsWith('/rest/v1/')) return answer({ message: 'This is a preview, so files are not kept.' }, 400)
   const saved = await ready
   const path = url.pathname.slice(9)

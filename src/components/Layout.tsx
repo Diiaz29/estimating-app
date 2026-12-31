@@ -33,6 +33,7 @@ const pageTitles: Record<string, string> = {
   '/libraries/hardware': 'Libraries',
   '/libraries/finishes': 'Libraries',
   '/libraries/assemblies': 'Libraries',
+  '/finances': 'Finances',
   '/reports': 'Reports',
   '/settings': 'Settings',
   '/team': 'Team',
@@ -53,7 +54,7 @@ function WorkspaceLayout() {
   const phone = version === 'phone'
   const changeList = canUseChangeList(session?.user.id)
   const shopPhone = phone && isShop
-  const menu = isShop ? phone ? shopPhoneMenu() : shopMenu() : phone ? phoneMenu({ changeList }) : mainMenu({ isAdmin, isOffice, changeList })
+  const menu = isShop ? phone ? shopPhoneMenu() : shopMenu() : phone ? phoneMenu({ changeList, isAdmin }) : mainMenu({ isAdmin, isOffice, changeList })
   const { pathname, search } = useLocation()
   const counts = useMenuCounts(!phone && !isShop, pathname)
   const { isJob } = useProjectNavigation()

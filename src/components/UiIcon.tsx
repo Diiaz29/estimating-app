@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-type IconName = 'more' | 'warning' | 'copy' | 'check' | 'pen' | 'star' | 'close' | 'up' | 'down' | 'left' | 'right' | 'phone' | 'download' | 'calendar' | 'clock' | 'people' | 'settings' | 'gear' | 'dashboard' | 'folder' | 'register' | 'sort' | 'sun' | 'moon' | 'contrast' | 'home' | 'briefcase' | 'cart' | 'building' | 'truck' | 'receipt' | 'search' | 'rotate' | 'ruler' | 'scale' | 'sheets' | 'plus' | 'minus' | 'fit'
+type IconName = 'more' | 'warning' | 'copy' | 'check' | 'pen' | 'star' | 'close' | 'up' | 'down' | 'left' | 'right' | 'phone' | 'download' | 'calendar' | 'clock' | 'people' | 'settings' | 'gear' | 'dashboard' | 'folder' | 'register' | 'sort' | 'sun' | 'moon' | 'contrast' | 'home' | 'briefcase' | 'cart' | 'building' | 'truck' | 'chart' | 'receipt' | 'search' | 'rotate' | 'ruler' | 'scale' | 'sheets' | 'plus' | 'minus' | 'fit'
 
 const part = (name: string, d: string) => <path data-part={name} d={d} />
 /** Icons with pieces that move on their own (lib/iconMotion.ts). At rest they look the same as one drawing. */
@@ -10,6 +10,7 @@ const pieces: Partial<Record<IconName, ReactNode>> = {
   clock: <><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z" />{part('minute', 'M12 7v5')}{part('hour', 'm12 12 4 2')}</>,
   receipt: <><path d="M5 21V3h14v18M9 8h6m-6 4h6" />{part('edge', 'M5 21l3-2 2 2 2-2 2 2 2-2 3 2')}</>,
   building: <><g data-part="above">{part('body', 'M5 20V5h9v15m0-10h5v10M8 9h3m-3 4h3')}</g><path d="M3 20h18" /></>,
+  chart: <><path d="M3 20h18" />{part('bar1', 'M5 20v-6h3v6')}{part('bar2', 'M10.5 20v-10h3v10')}{part('bar3', 'M16 20v-15h3v15')}</>,
 }
 
 export default function UiIcon({ name }: { name: IconName }) {

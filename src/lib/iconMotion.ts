@@ -71,6 +71,13 @@ const scenes: Record<string, Scene> = {
     set('minute', { transform: turn(spin * 1080, 12, 12) })
     set('hour', { transform: turn(spin * 360, 12, 12) })
   } },
+  // The bars drop flat, then climb one after another, each overshooting a little.
+  chart: { ms: 1150, draw: (t, { set }) => {
+    ;[6.5, 12, 17.5].forEach((x, i) => {
+      const at = .18 + i * .17
+      set(`bar${i + 1}`, { transform: stretch(1, follow(t, [0, 1], [.16, .05], [at, .05], [at + .26, 1.18], [at + .37, .94], [at + .46, 1]), x, 20) })
+    })
+  } },
   // More paper feeds out, tears across from the left, and the scrap drops.
   receipt: { ms: 1300, draw: (t, { set, extra }) => {
     const out = 5.5 * between(t, 0, .2), torn = clamp((t - .26) / .26), fall = clamp((t - .52) / .4)

@@ -13,8 +13,8 @@ export default function More() {
   const { dark, toggleTheme } = useOutletContext<ShellContext>()
   if (!phone) return <Navigate to="/" replace />
   const changeList = canUseChangeList(session?.user.id)
-  const pages = (isShop ? shopPhoneMenu() : phoneMenu({ changeList })).at(-1)!.pages.slice(1)
-  const onPhone = new Set(phoneMenu({ changeList }).flatMap(item => item.pages.map(page => page.to)))
+  const pages = (isShop ? shopPhoneMenu() : phoneMenu({ changeList, isAdmin })).at(-1)!.pages.slice(1)
+  const onPhone = new Set(phoneMenu({ changeList, isAdmin }).flatMap(item => item.pages.map(page => page.to)))
   const onComputer = mainMenu({ isAdmin, isOffice, changeList }).flatMap(item => item.pages).filter(page => !onPhone.has(page.to)).map(page => page.label)
 
   return <div className="phone-more">

@@ -1,0 +1,424 @@
+{
+ "asOf": "2026-12-31",
+ "banks": [
+  {
+   "name": "Operating",
+   "last4": "1001",
+   "amount": 14280.35,
+   "operating": true
+  },
+  {
+   "name": "Payroll",
+   "last4": "1002",
+   "amount": 38150
+  },
+  {
+   "name": "Tax holding",
+   "last4": "1003",
+   "amount": 16400.5
+  },
+  {
+   "name": "Vendor holding",
+   "last4": "1004",
+   "amount": 5275.8
+  }
+ ],
+ "cards": [
+  {
+   "name": "Company card",
+   "last4": "2001",
+   "amount": 17940.6
+  }
+ ],
+ "months": [
+  {
+   "month": "2026-01",
+   "income": 14200,
+   "profit": -3900
+  },
+  {
+   "month": "2026-02",
+   "income": 18900,
+   "profit": 2100
+  },
+  {
+   "month": "2026-03",
+   "income": 16300,
+   "profit": -1500
+  },
+  {
+   "month": "2026-04",
+   "income": 24800,
+   "profit": 5200
+  },
+  {
+   "month": "2026-05",
+   "income": 21700,
+   "profit": 3800
+  },
+  {
+   "month": "2026-06",
+   "income": 12400,
+   "profit": -6100
+  },
+  {
+   "month": "2026-07",
+   "income": 29600,
+   "profit": 7400
+  },
+  {
+   "month": "2026-08",
+   "income": 34100,
+   "profit": 9300
+  },
+  {
+   "month": "2026-09",
+   "income": 38800,
+   "profit": 11800
+  },
+  {
+   "month": "2026-10",
+   "income": 41200,
+   "profit": 12600
+  },
+  {
+   "month": "2026-11",
+   "income": 27900,
+   "profit": 1900
+  },
+  {
+   "month": "2026-12",
+   "income": 47050,
+   "profit": 14800
+  }
+ ],
+ "jobs": [
+  {
+   "id": "0",
+   "name": "Willow Creek Library",
+   "customer": "Northgate Builders",
+   "income": 68400,
+   "profit": 55200
+  },
+  {
+   "id": "1",
+   "name": "Copper Kettle Cafe",
+   "customer": "Cedar & Main Construction",
+   "income": 31250,
+   "profit": 27900
+  },
+  {
+   "id": "2",
+   "name": "Eastfield Fire Station 4",
+   "customer": "Halvorsen Contracting",
+   "income": 52800,
+   "profit": 49150
+  },
+  {
+   "id": "3",
+   "name": "Northside Pediatrics",
+   "customer": "Brightwater General",
+   "income": 44600,
+   "profit": 38700
+  },
+  {
+   "id": "4",
+   "name": "Parkway Orthodontics",
+   "customer": "Pioneer Interiors",
+   "income": 27300,
+   "profit": 27300
+  },
+  {
+   "id": "5",
+   "name": "Juniper Coffee Bar",
+   "customer": "Cedar & Main Construction",
+   "income": 12850,
+   "profit": 9400
+  },
+  {
+   "id": "6",
+   "name": "Lakewood Branch Bank",
+   "customer": "Northgate Builders",
+   "income": 38900,
+   "profit": 35650
+  },
+  {
+   "id": "7",
+   "name": "Maple Street Dental",
+   "customer": "Lakeline Dental Group",
+   "income": 18400,
+   "profit": 18400
+  },
+  {
+   "id": "8",
+   "name": "Birchwood Senior Center",
+   "customer": "Halvorsen Contracting",
+   "income": 22100,
+   "profit": 20350
+  },
+  {
+   "id": "9",
+   "name": "Hillcrest Reception Desk",
+   "customer": "Pioneer Interiors",
+   "income": 6200,
+   "profit": 5100
+  },
+  {
+   "id": "10",
+   "name": "Stonegate Model Home",
+   "customer": "Brightwater General",
+   "income": 4150,
+   "profit": 400
+  }
+ ],
+ "invoices": [
+  {
+   "number": "2041",
+   "job": "Copper Kettle Cafe",
+   "customer": "Cedar & Main Construction",
+   "amount": 6250,
+   "due": "2026-12-22"
+  },
+  {
+   "number": "2044",
+   "job": "Willow Creek Library",
+   "customer": "Northgate Builders",
+   "amount": 18400,
+   "due": "2027-01-05"
+  },
+  {
+   "number": "2045",
+   "job": "Eastfield Fire Station 4",
+   "customer": "Halvorsen Contracting",
+   "amount": 12750.5,
+   "due": "2027-01-05"
+  },
+  {
+   "number": "2047",
+   "job": "Northside Pediatrics",
+   "customer": "Brightwater General",
+   "amount": 9600,
+   "due": "2027-01-08"
+  },
+  {
+   "number": "2048",
+   "job": "Lakewood Branch Bank",
+   "customer": "Northgate Builders",
+   "amount": 7325,
+   "due": "2027-01-12"
+  },
+  {
+   "number": "2050",
+   "job": "Juniper Coffee Bar",
+   "customer": "Cedar & Main Construction",
+   "amount": 3420,
+   "due": "2027-01-21"
+  }
+ ],
+ "payments": [
+  {
+   "date": "2026-12-28",
+   "customer": "Halvorsen Contracting",
+   "amount": 14200
+  },
+  {
+   "date": "2026-12-19",
+   "customer": "Northgate Builders",
+   "amount": 22500
+  },
+  {
+   "date": "2026-12-08",
+   "customer": "Pioneer Interiors",
+   "amount": 9850
+  },
+  {
+   "date": "2026-12-03",
+   "customer": "Brightwater General",
+   "amount": 6400.75
+  },
+  {
+   "date": "2026-11-24",
+   "customer": "Northgate Builders",
+   "amount": 17300
+  },
+  {
+   "date": "2026-11-10",
+   "customer": "Cedar & Main Construction",
+   "amount": 8125.5
+  },
+  {
+   "date": "2026-11-04",
+   "customer": "Halvorsen Contracting",
+   "amount": 11000
+  }
+ ],
+ "quotes": [
+  {
+   "number": "1118",
+   "name": "Riverbend Hotel Guest Baths",
+   "amount": 41800,
+   "sent": "2026-10-06",
+   "expired": true
+  },
+  {
+   "number": "1124",
+   "name": "Fieldstone Law Offices",
+   "amount": 27650,
+   "sent": "2026-11-17",
+   "expired": false
+  },
+  {
+   "number": "1126",
+   "name": "Mesa Pediatrics",
+   "amount": 15920,
+   "sent": "2026-12-02",
+   "expired": false
+  }
+ ],
+ "charges": [
+  {
+   "id": "0",
+   "date": "2026-12-18",
+   "vendor": "Hardwood Supply Co.",
+   "note": "Maple ply for Willow Creek",
+   "amount": 6420.5,
+   "account": "Materials"
+  },
+  {
+   "id": "1",
+   "date": "2026-12-11",
+   "vendor": "Laminate Depot",
+   "note": "Copper Kettle counters",
+   "amount": 3188.2,
+   "account": "Materials"
+  },
+  {
+   "id": "2",
+   "date": "2026-12-04",
+   "vendor": "Cabinet Hardware Direct",
+   "note": "Eastfield hinges and pulls",
+   "amount": 2745,
+   "account": "Materials"
+  },
+  {
+   "id": "3",
+   "date": "2026-11-20",
+   "vendor": "Stone Works",
+   "note": "Northside tops",
+   "amount": 5120,
+   "account": "Subcontractors"
+  },
+  {
+   "id": "4",
+   "date": "2026-11-12",
+   "vendor": "City Glass",
+   "note": "Lakewood teller glass",
+   "amount": 1980.75,
+   "account": "Subcontractors"
+  },
+  {
+   "id": "5",
+   "date": "2026-10-29",
+   "vendor": "Laminate Depot",
+   "note": "Juniper bar front",
+   "amount": 864.4,
+   "account": "Materials"
+  },
+  {
+   "id": "6",
+   "date": "2026-12-20",
+   "vendor": "Hardwood Supply Co.",
+   "note": "",
+   "amount": 4310,
+   "account": "Materials"
+  },
+  {
+   "id": "7",
+   "date": "2026-12-09",
+   "vendor": "Online order",
+   "note": "Drawer slides",
+   "amount": 742.18,
+   "account": "Materials"
+  },
+  {
+   "id": "8",
+   "date": "2026-11-25",
+   "vendor": "Freight Partners",
+   "note": "Pallet, two stops",
+   "amount": 615,
+   "account": "Freight"
+  },
+  {
+   "id": "9",
+   "date": "2026-11-03",
+   "vendor": "Laminate Depot",
+   "note": "??",
+   "amount": 2290.6,
+   "account": "Materials"
+  },
+  {
+   "id": "10",
+   "date": "2026-10-14",
+   "vendor": "Install crew",
+   "note": "Two days on site",
+   "amount": 3600,
+   "account": "Subcontractors"
+  },
+  {
+   "id": "11",
+   "date": "2026-12-24",
+   "vendor": "Payroll",
+   "note": "All pay runs, added together",
+   "amount": 163425.67,
+   "account": "Payroll expenses"
+  },
+  {
+   "id": "12",
+   "date": "2026-12-01",
+   "vendor": "Property manager",
+   "note": "Building rent",
+   "amount": 21600,
+   "account": "Rent"
+  },
+  {
+   "id": "13",
+   "date": "2026-11-15",
+   "vendor": "Insurance agency",
+   "note": "General liability",
+   "amount": 7850,
+   "account": "Insurance"
+  },
+  {
+   "id": "14",
+   "date": "2026-10-22",
+   "vendor": "Tool & Saw Service",
+   "note": "Blade sharpening",
+   "amount": 1240,
+   "account": "Repairs"
+  },
+  {
+   "id": "15",
+   "date": "2026-12-15",
+   "vendor": "Office supply",
+   "note": "Paper and toner",
+   "amount": 312.4,
+   "account": "Office expenses"
+  },
+  {
+   "id": "16",
+   "date": "2026-09-30",
+   "vendor": "Software",
+   "note": "Drawing software",
+   "amount": 2160,
+   "account": "Software"
+  },
+  {
+   "id": "17",
+   "date": "2026-08-19",
+   "vendor": "Finish Supply",
+   "note": "Glue and screws for the shop",
+   "amount": 1685.3,
+   "account": "Materials"
+  }
+ ]
+}

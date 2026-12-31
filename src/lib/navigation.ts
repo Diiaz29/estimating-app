@@ -1,4 +1,4 @@
-export type MenuIcon = 'more' | 'home' | 'register' | 'briefcase' | 'calendar' | 'clock' | 'receipt' | 'cart' | 'building' | 'truck'
+export type MenuIcon = 'more' | 'home' | 'register' | 'briefcase' | 'calendar' | 'clock' | 'receipt' | 'cart' | 'building' | 'truck' | 'chart'
 export interface MenuPage { to: string; label: string }
 /** `group` starts a titled section of the side menu. */
 export interface MenuItem { label: string; icon: MenuIcon; pages: MenuPage[]; group?: string }
@@ -11,7 +11,9 @@ export function mainMenu({ isAdmin, isOffice, changeList }: { isAdmin: boolean; 
     { label: 'Jobs', icon: 'briefcase', pages: [{ to: '/jobs', label: 'Jobs' }] },
     { label: 'Calendar', icon: 'calendar', pages: [{ to: '/schedule', label: 'Calendar' }] },
     { label: 'Time', icon: 'clock', pages: [{ to: '/time', label: 'Time' }] },
-    { label: 'Receipts', group: 'Money', icon: 'receipt', pages: [{ to: '/receipts', label: 'Receipts' }] },
+    // Cash, profit and what customers owe are for admins only.
+    ...(isAdmin ? [{ label: 'Finances', group: 'Money', icon: 'chart' as const, pages: [{ to: '/finances', label: 'Finances' }] }] : []),
+    { label: 'Receipts', ...(isAdmin ? {} : { group: 'Money' }), icon: 'receipt', pages: [{ to: '/receipts', label: 'Receipts' }] },
     { label: 'Purchasing', icon: 'cart', pages: [
       { to: '/material-orders', label: 'Material orders' },
       { to: '/material-orders?section=inventory', label: 'Shop inventory' },
@@ -75,7 +77,7 @@ export function projectTabs({ base, pathname, isJob, isAdmin, isOffice }: { base
 }
 
 /** The phone's bottom bar. Everything else someone needs on the go is under More. */
-export function phoneMenu({ changeList }: { changeList: boolean }): MenuItem[] {
+export function phoneMenu({ changeList, isAdmin = false }: { changeList: boolean; isAdmin?: boolean }): MenuItem[] {
   return [
     { label: 'Today', icon: 'home', pages: [{ to: '/', label: 'Today' }] },
     { label: 'Jobs', icon: 'briefcase', pages: [{ to: '/jobs', label: 'Jobs' }, { to: '/bids', label: 'Bids' }] },
@@ -84,6 +86,7 @@ export function phoneMenu({ changeList }: { changeList: boolean }): MenuItem[] {
     { label: 'Receipts', icon: 'receipt', pages: [{ to: '/receipts', label: 'Receipts' }] },
     { label: 'More', icon: 'more', pages: [
       { to: '/more', label: 'More' },
+      ...(isAdmin ? [{ to: '/finances', label: 'Finances' }] : []),
       { to: '/material-orders', label: 'Material orders' },
       { to: '/contractors', label: 'Contractors' },
       ...(changeList ? [{ to: '/changes', label: 'Notes & plans' }] : []),

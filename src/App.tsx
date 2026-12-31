@@ -35,6 +35,7 @@ import TimeClock from './pages/TimeClock'
 import Receipts from './pages/Receipts'
 import Changes from './pages/Changes'
 import MaterialOrders from './pages/MaterialOrders'
+import Finances from './pages/Finances'
 import Reports from './pages/Reports'
 import LibrariesLayout from './components/LibrariesLayout'
 import BidLayout from './components/BidLayout'
@@ -93,6 +94,7 @@ function Gate() {
           <Route path="field/report/:reportId" element={<FieldReportView />} />
           <Route path="co/:coId" element={<ChangeOrderDoc />} />
         </Route>
+        <Route path="/finances" element={<AdminPage><Finances /></AdminPage>} />
         <Route path="/reports" element={<Reports />} />
         <Route path="/contractors" element={<Customers />} />
         <Route path="/contractors/:id" element={<CustomerDetail />} />
