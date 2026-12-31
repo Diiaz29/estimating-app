@@ -252,10 +252,13 @@
   /* One width at every stage, whatever the next step beside it says. The check sits after the name, so names never move. */
   .zaid-app:not(.phone-mode) .project-header-progress { grid-template-columns:minmax(0,600px) minmax(0,1fr); min-height:104px; }
   .stage-bar { position:relative; container-type:inline-size; }
+  /* The dot is placed by the bar's width, so the stages have to fill all of it. */
+  .stage-bar > .project-stages { max-width:none; }
+  .stage-bar > .project-stages > li:last-child::before { right:auto; width:14px; }
   .zaid-app .stage-bar .project-stages > li { padding-right:0; white-space:nowrap; }
   @container (max-width:540px) { .project-stages > li > span > svg { display:none; } }
   @media (max-width:1400px) {
-    .zaid-app:not(.phone-mode) .project-header-progress { grid-template-columns:minmax(0,1fr); min-height:132px; }
+    .zaid-app:not(.phone-mode) .project-header-progress { grid-template-columns:minmax(0,1fr); align-content:start; min-height:132px; }
     .zaid-app:not(.phone-mode) .project-next { justify-content:space-between; }
     .zaid-app:not(.phone-mode) .project-next > p { text-align:left; }
     .zaid-app:not(.phone-mode) .project-next .is-due { align-self:flex-start; }
