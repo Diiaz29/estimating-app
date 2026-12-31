@@ -55,6 +55,8 @@
     color-scheme: light;
   }
   .zaid-app :not(.light-doc, .light-doc *) { scrollbar-color: var(--z-control) var(--z-canvas); }
+  /* Without the next line the build keeps only a Firefox copy of this rule */
+  /* autoprefixer: ignore next */
   .zaid-app ::selection { background: var(--zaid-sand); color: #1e1a17; }
   .zaid-app :is(a, button, input, select, textarea, summary):not(.light-doc *) {
     -webkit-tap-highlight-color: transparent;

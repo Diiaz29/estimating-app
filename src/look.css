@@ -308,6 +308,18 @@
   .zaid-app.phone-mode .project-header { margin-top:-8px; padding-top:16px; }
   .zaid-app.phone-mode .project-header h1 { margin-top:16px; font-size:var(--size-title); }
   .zaid-app.phone-mode .project-header.is-compact h1 { font-size:var(--size-section); }
+  /* The name, and the pencil that turns it into a box of the same size */
+  .project-title { display:flex; align-items:center; gap:8px 12px; margin-top:24px; }
+  .project-title.is-editing { flex-wrap:wrap; }
+  .project-header-name:has(> .is-editing) { flex:1; }
+  .is-compact .project-title, .phone-mode .project-title { margin-top:16px; }
+  .zaid-app .project-header .project-title > h1:not(.sr-only) { min-width:0; margin:0; }
+  .zaid-app .project-header .project-rename { display:grid; place-items:center; flex:none; width:36px; min-width:0; height:36px; min-height:36px; padding:0; border-radius:50%; }
+  /* Wraps at the same place as the name it stands in for, so nothing below it moves */
+  .zaid-app .project-title:not(.light-doc *) > textarea { --pencil:48px; field-sizing:content; resize:none; overflow:hidden; box-sizing:border-box; min-width:240px; max-width:min(calc(100% - var(--pencil) + 26px), calc(18em + 26px)); min-height:0; margin:-7px 0 -7px -13px; padding:6px 12px; border:1px solid var(--z-control); border-radius:14px; background:var(--z-paper); color:var(--z-ink); font-size:var(--size-title); line-height:1.1; font-weight:600; letter-spacing:-.04em; overflow-wrap:anywhere; }
+  .project-title > p { flex-basis:100%; margin:4px 0 0; color:var(--z-ink); font-size:var(--size-text); font-weight:600; }
+  .zaid-app.phone-mode .project-header .project-rename { width:44px; height:44px; min-height:44px; margin-block:-8px; }
+  .zaid-app.phone-mode .project-title:not(.light-doc *) > textarea { --pencil:56px; }
   .zaid-app.phone-mode .project-header-progress { padding:16px; }
   .zaid-app.phone-mode .project-photo { inset:0 0 auto; height:560px; }
   .zaid-app.phone-mode .is-compact .project-photo { height:320px; }

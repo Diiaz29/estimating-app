@@ -8,7 +8,7 @@ import { useBidReview } from '../lib/useBidReview'
 import { checkedWrite } from '../lib/saveQueue'
 import SaveFeedback from '../components/SaveFeedback'
 import { useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { savesSettled } from '../lib/autosave'
 import { useAuth } from '../lib/auth'
@@ -37,6 +37,7 @@ export default function BidDetail() {
   const location = useLocation()
   const { setProjectStatus } = useProjectNavigation()
   const phone = usePhone()
+  const heading = useOutletContext<{ projectName?: string } | null>()
   const { isAdmin, isOffice, canManageBids: canEdit, canEdit: canAward } = useAuth()
   const [bid, setBid] = useState<Bid | null>(null)
   const [gcs, setGcs] = useState<BidCustomer[]>([])
@@ -236,6 +237,8 @@ export default function BidDetail() {
     }
   }
 
+  // The heading changes the name, so it knows it first
+  const projectName = heading?.projectName ?? bid.name
   const { early } = projectTabs({ base: `/bids/${bid.id}`, pathname: location.pathname, isJob: bid.status === 'won', isAdmin, isOffice })
   const dueDate = bid.due_at ? toLocalDate(bid.due_at) : ''
   const dueTime = bid.due_at ? toLocalTime(bid.due_at) : ''
@@ -248,12 +251,8 @@ export default function BidDetail() {
         {reviewStage === 'ready' ? 'This bid is waiting for approval.' : 'This bid is approved.'} Changes here save right away. If you change the project name, job site, crew, tax, inclusions or exclusions, it needs to be reviewed again.
       </p>}
 
-      <section className="detail-card" aria-label="Project">
+      {bid.status === 'lost' && <section className="detail-card" aria-label="Project">
         <div className="detail-fields is-project">
-          <Field label="Project name" error={invalid.name}>
-            <input value={bid.name} readOnly={!canEdit} aria-invalid={!!invalid.name} onChange={(e) => patch({ name: e.target.value })} className="input" />
-          </Field>
-        {bid.status === 'lost' && (
           <Field label="Why did we lose it?" wide>
             <input
               value={bid.lost_reason ?? ''}
@@ -263,14 +262,13 @@ export default function BidDetail() {
               className="input"
             />
           </Field>
-        )}
         </div>
-      </section>
+      </section>}
 
       {archiveState.archived && bid.status !== 'won' && <p className="text-sm">Restore this archived bid before marking it won.</p>}
       {winner !== null && <Modal title="Mark bid as won" onClose={closeConversion}>
         <div className="space-y-4 p-5">
-          <p className="font-semibold break-words"><span className="code-text">{bid.job_number}</span> / {bid.name}</p>
+          <p className="font-semibold break-words"><span className="code-text">{bid.job_number}</span> / {projectName}</p>
           <label className="block text-sm">Winning contractor or client
             <select className="input w-full" value={winner} disabled={busy} onChange={e => setWinner(e.target.value)} data-modal-autofocus>
               <option value="">Choose a contractor</option>
@@ -432,7 +430,7 @@ export default function BidDetail() {
       {confirmDuplicate && (
         <ConfirmDialog
           title="Duplicate bid"
-          message={`Copy "${bid.name}" into a new bid? You get the same rooms, line items, finishes, and hardware picks under a new job number, starting at Received. Revisions, plans, receipts, time, and change orders stay with the original.${bid.shop_rate_override != null && !isAdmin ? ' This bid has its own shop rate, which only an admin can set, so the copy is priced at the company rate.' : ''}`}
+          message={`Copy "${projectName}" into a new bid? You get the same rooms, line items, finishes, and hardware picks under a new job number, starting at Received. Revisions, plans, receipts, time, and change orders stay with the original.${bid.shop_rate_override != null && !isAdmin ? ' This bid has its own shop rate, which only an admin can set, so the copy is priced at the company rate.' : ''}`}
           confirmLabel="Duplicate"
           onConfirm={() => void duplicate()}
           onCancel={() => setConfirmDuplicate(false)}
@@ -441,7 +439,7 @@ export default function BidDetail() {
       {confirmDelete && (
         <ConfirmDialog
           title="Delete bid"
-          message={`Delete bid ${bid.job_number} — ${bid.name}? This can't be undone.`}
+          message={`Delete bid ${bid.job_number} — ${projectName}? This can't be undone.`}
           onConfirm={() => void remove()}
           onCancel={() => setConfirmDelete(false)}
         />
@@ -452,7 +450,6 @@ export default function BidDetail() {
 
 /** Database columns for people are whole numbers. */
 function checkDetail(field: string, value: unknown): string | null {
-  if (field === 'name' && !String(value ?? '').trim()) return 'Enter a project name to save this.'
   if (field === 'due_at' && value) {
     const year = new Date(String(value)).getFullYear()
     return year < 2000 || year > 2100 ? 'Check the year.' : null

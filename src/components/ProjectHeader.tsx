@@ -6,6 +6,8 @@ import { PROJECT_STAGES } from '../lib/projectProgress'
 import type { ProjectSummary } from '../lib/useProjectSummary'
 import { projectClock } from '../lib/todayView'
 import { heroPhotos } from '../lib/heroPhoto'
+import { useAuth } from '../lib/auth'
+import ProjectName from './ProjectName'
 import ProjectStages from './ProjectStages'
 import UiIcon from './UiIcon'
 
@@ -14,6 +16,7 @@ import UiIcon from './UiIcon'
 export default function ProjectHeader({ summary, phone, brief = false, onMoved }: { summary: ProjectSummary; phone: boolean; brief?: boolean; onMoved: () => void }) {
   const { bid, contractor, stage, next } = summary
   const { pathname } = useLocation()
+  const { canManageBids } = useAuth()
   const [lostSlot, setLostSlot] = useState<HTMLElement | null>(null)
   const lost = bid.status === 'lost'
   const won = bid.status === 'won'
@@ -32,7 +35,7 @@ export default function ProjectHeader({ summary, phone, brief = false, onMoved }
     <div className="project-header-top">
       <div className="project-header-name">
         <p><Link className="glass-pill" to={lastList(won ? '/jobs' : '/bids')}><UiIcon name="left" /> {won ? 'Jobs' : 'Bids'}</Link>{!brief && <span className={`glass-pill project-status is-${bid.status}`}>{stageName}</span>}<span ref={setLostSlot} className="stage-lost-slot" /></p>
-        <h1>{bid.name}</h1>
+        <ProjectName key={bid.id} bidId={bid.id} name={bid.name} canEdit={canManageBids && !compact} />
         <p className="project-header-who"><span className="code-text">{bid.job_number}</span>{contractor && <span>{contractor}</span>}</p>
       </div>
       {clock && <p className={`project-clock ${clock.late ? 'is-late-clock' : ''}`}>

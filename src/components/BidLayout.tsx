@@ -52,7 +52,7 @@ export default function BidLayout() {
       {!planRoom && !loading && tab && tab.pages.length > 1 && <nav className="project-subpages print:hidden" aria-label={`${tab.label} pages`}>
         {tab.pages.map(p => <Link key={p.to} to={p.to} aria-current={p === full.page ? 'page' : undefined}>{p.label}</Link>)}
       </nav>}
-      <div className="min-w-0 flex-1">{computerOnly ? <ComputerOnly page={computerOnly} /> : <Outlet key={`${id}/${moves}`} />}</div>
+      <div className="min-w-0 flex-1">{computerOnly ? <ComputerOnly page={computerOnly} /> : <Outlet key={`${id}/${moves}`} context={{ projectName: summary?.bid.name }} />}</div>
     </div>
   )
 }
