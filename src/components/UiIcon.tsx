@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-type IconName = 'more' | 'warning' | 'copy' | 'check' | 'pen' | 'star' | 'close' | 'up' | 'down' | 'left' | 'right' | 'phone' | 'download' | 'calendar' | 'clock' | 'people' | 'settings' | 'gear' | 'dashboard' | 'folder' | 'register' | 'sort' | 'sun' | 'moon' | 'contrast' | 'home' | 'briefcase' | 'cart' | 'building' | 'truck' | 'chart' | 'receipt' | 'search' | 'rotate' | 'ruler' | 'scale' | 'sheets' | 'plus' | 'minus' | 'fit'
+type IconName = 'play' | 'pause' | 'more' | 'warning' | 'copy' | 'check' | 'pen' | 'star' | 'close' | 'up' | 'down' | 'left' | 'right' | 'phone' | 'download' | 'calendar' | 'clock' | 'people' | 'settings' | 'gear' | 'dashboard' | 'folder' | 'register' | 'sort' | 'sun' | 'moon' | 'contrast' | 'home' | 'briefcase' | 'cart' | 'building' | 'truck' | 'chart' | 'receipt' | 'search' | 'rotate' | 'ruler' | 'scale' | 'sheets' | 'plus' | 'minus' | 'fit'
 
 const part = (name: string, d: string) => <path data-part={name} d={d} />
 /** Icons with pieces that move on their own (lib/iconMotion.ts). At rest they look the same as one drawing. */
@@ -21,6 +21,8 @@ export default function UiIcon({ name }: { name: IconName }) {
     ruler: 'M2 8h20v8H2V8Zm4 0v4m4-4v3m4-3v4m4-4v3',
     scale: 'M4 7v10M20 7v10M4 12h16M7 9l-3 3 3 3M17 9l3 3-3 3',
     sheets: 'M4 7h12v14H4V7Zm4-4h12v14',
+    play: 'M8 5v14l11-7L8 5Z',
+    pause: 'M9 5v14m6-14v14',
     plus: 'M12 5v14M5 12h14',
     minus: 'M5 12h14',
     fit: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',

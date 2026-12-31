@@ -1,0 +1,73 @@
+/* The mini shop above a project (ShopScene.tsx). One brown family; screen only. */
+@media screen {
+  .shop-scene {
+    --wall:#e6dbd0; --pane:#f6f1ec; --light:#fff7ea; --wood:#d3b48f; --wood-2:#b8946c; --wood-3:#8c6b4d; --line:#7a5b40;
+    --steel:#9c8f84; --steel-dark:#6b5f55; --steel-lite:#d5cbc2; --ink:#3b312b; --carton:#c69c6d; --carton-lite:#d9b78e; --paper:#fffdfa; --truck:#534741;
+    --shirt-1:#a5673f; --shirt-2:#7d6e60; --shirt-3:#c98d56; --shirt-4:#534741; --pants:#4a4039; --pants-back:#3a322d;
+    position:relative; container-type:inline-size; height:172px; margin-top:4px; overflow-x:clip; pointer-events:none;
+  }
+  .dark .shop-scene {
+    --wall:#2c2621; --pane:#4a4037; --light:#e8c994; --wood:#c9a67e; --wood-2:#a98560; --wood-3:#7d6047; --line:#5d4632;
+    --steel:#8d8177; --steel-dark:#665b52; --steel-lite:#c4b9af; --ink:#1a1613; --truck:#c7b299;
+    --shirt-1:#c17c4f; --shirt-2:#a39282; --shirt-3:#dda066; --shirt-4:#e1d3c3; --pants:#84766a; --pants-back:#695d53;
+  }
+  /* Narrow windows show the part that matters for the status instead of shrinking everybody. */
+  .shop-scene > svg { --wide:max(100cqw, 1000px); --at:.12; display:block; position:absolute; bottom:0; left:clamp(100cqw - var(--wide), 50cqw - var(--wide) * var(--at), 0px); width:var(--wide); height:172px; overflow:visible; }
+  .shop-scene.is-won > svg { --at:.57; }
+  .shop-scene.is-complete > svg { --at:.92; }
+  .shop-scene svg .ink, .shop-scene svg .seam, .shop-scene svg .grain { fill:none; }
+
+  .shop-scene svg > g { transition:opacity 400ms var(--z-ease); }
+  .shop-scene:is(.is-received, .is-pricing, .is-review, .is-sent) svg > :is(.shop-floor, .shop-dock) { opacity:.42; }
+  .shop-scene.is-won svg > .shop-office, .shop-scene.is-complete svg > :is(.shop-floor, .shop-office, .shop-dock) { opacity:.42; }
+  .shop-scene.is-lost svg > g { opacity:.42; }
+  .shop-scene.is-lost .shop-office :is(.beam) { display:none; }
+
+  .shop-scene .wall { fill:var(--wall); }
+  .shop-scene .glass { fill:var(--pane); }
+  .shop-scene .cord { fill:none; stroke:var(--steel-dark); stroke-width:1.5; }
+  .shop-scene .door { fill:var(--pane); } .shop-scene .cage { fill:none; stroke:var(--truck); stroke-width:3; stroke-linejoin:round; }
+  .shop-scene .duct { fill:none; stroke:var(--steel-lite); stroke-width:8; stroke-linejoin:round; } .shop-scene .bag { fill:var(--carton-lite); }
+  .shop-scene .shade { fill:var(--steel-dark); }
+  .shop-scene .beam { fill:var(--light); opacity:.3; }
+  .dark .shop-scene .beam { opacity:.1; }
+  .shop-scene .wood { fill:var(--wood); } .shop-scene .wood-2 { fill:var(--wood-2); } .shop-scene .wood-3 { fill:var(--wood-3); }
+  .shop-scene .grain { stroke:var(--wood-2); stroke-width:1.2; stroke-linecap:round; }
+  .shop-scene .seam { stroke:var(--line); stroke-width:1.4; }
+  .shop-scene .cut { fill:none; stroke:var(--line); stroke-width:1.3; }
+  .shop-scene .dust { fill:var(--wood-2); }
+  .shop-scene .machine { fill:var(--steel); } .shop-scene .machine-dark { fill:var(--steel-dark); }
+  .shop-scene .machine-lite { fill:var(--steel-lite); } .shop-scene .machine-top { fill:var(--steel-lite); }
+  .shop-scene .dark { fill:var(--ink); }
+  .shop-scene .carton { fill:var(--carton); } .shop-scene .carton-lite { fill:var(--carton-lite); } .shop-scene .tape { fill:#ecd9bd; }
+  .shop-scene .truck { fill:var(--truck); } .shop-scene .truck-in { fill:color-mix(in oklab, var(--truck) 35%, var(--wall)); }
+  .shop-scene .tire { fill:#2a231f; stroke:var(--steel-dark); stroke-width:1.5; } .shop-scene .spoke { fill:none; stroke:var(--steel-dark); stroke-width:1.5; }
+  .shop-scene .counter { fill:var(--paper); } .shop-scene .tap { fill:none; stroke:var(--steel-dark); stroke-width:2.5; stroke-linecap:round; }
+  .shop-scene .pot { fill:var(--shirt-1); } .shop-scene .leaf { fill:#8a7a55; } .shop-scene .shine { fill:#fff; }
+  .shop-scene .board { fill:var(--wood-2); } .shop-scene .paper { fill:var(--paper); }
+  .shop-scene .ink { stroke:#8a7766; stroke-width:1.5; }
+  .shop-scene .price { stroke:var(--paper); stroke-width:4; stroke-linecap:round; fill:none; }
+  .shop-scene .seal { fill:#534741; } .shop-scene .tick { fill:none; stroke:#fff; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+  .shop-scene .fold { fill:#cdbba8; } .shop-scene .plane { stroke:var(--line); }
+  .shop-scene .mug { fill:var(--shirt-3); } .shop-scene .chair { fill:var(--steel-dark); }
+
+  .shop-scene .leg { fill:none; stroke:var(--pants); stroke-width:7; stroke-linecap:round; stroke-linejoin:round; }
+  .shop-scene .leg.is-back { stroke:var(--pants-back); }
+  .shop-scene .shoe { fill:var(--ink); }
+  .dark .shop-scene .shoe { fill:#4b4038; }
+  .shop-scene .arm { fill:none; stroke-width:6; stroke-linecap:round; } .shop-scene .fore { fill:none; stroke-width:4.6; stroke-linecap:round; }
+  .shop-scene .apron { fill:var(--carton-lite); }
+  .shop-scene .hat { fill:var(--ink); } .dark .shop-scene .hat { fill:var(--shirt-3); }
+  .shop-scene .hair-1 { fill:#3b2a20; } .shop-scene .hair-2 { fill:#7a5236; }
+  .shop-scene .shirt-1 { fill:var(--shirt-1); } .shop-scene .shirt-2 { fill:var(--shirt-2); } .shop-scene .shirt-3 { fill:var(--shirt-3); } .shop-scene .shirt-4 { fill:var(--shirt-4); }
+  .shop-scene .arm.shirt-1 { stroke:color-mix(in oklab, var(--shirt-1) 86%, #000); } .shop-scene .arm.shirt-2 { stroke:color-mix(in oklab, var(--shirt-2) 86%, #000); }
+  .shop-scene .arm.shirt-3 { stroke:color-mix(in oklab, var(--shirt-3) 86%, #000); } .shop-scene .arm.shirt-4 { stroke:color-mix(in oklab, var(--shirt-4) 86%, #000); }
+  .shop-scene .skin-1 { fill:#e6bd98; } .shop-scene .skin-2 { fill:#c18d64; } .shop-scene .skin-3 { fill:#8a5c3d; }
+  .shop-scene .fore.skin-1 { stroke:#e6bd98; } .shop-scene .fore.skin-2 { stroke:#c18d64; } .shop-scene .fore.skin-3 { stroke:#8a5c3d; }
+  .shop-scene :is(.arm, .fore) { fill:none; }
+
+  .zaid-app .shop-scene > .shop-pause { pointer-events:auto; position:absolute; top:8px; right:0; display:grid; place-items:center; width:36px; min-width:0; height:36px; min-height:36px; padding:0; border-radius:50%; opacity:0; }
+  .project-header:hover .shop-pause, .zaid-app .shop-scene > .shop-pause:focus-visible { opacity:1; }
+  @media (hover:none) { .zaid-app .shop-scene > .shop-pause { width:44px; height:44px; min-height:44px; opacity:1; } }
+}
+@media print { .shop-scene { display:none; } }

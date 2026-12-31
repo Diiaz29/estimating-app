@@ -193,13 +193,7 @@
 
   /* ---- a project: photo, one big figure, glass card ---- */
   .zaid-app.workspace-shell .project-header { position:relative; isolation:isolate; margin:-80px -32px 0; padding:80px 32px 0; border-radius:0; background:none; }
-  .project-photo { pointer-events:none; position:absolute; inset:0 0 -64px; z-index:-1; overflow:hidden; -webkit-mask-image:linear-gradient(180deg, #000 0%, #000 46%, rgb(0 0 0 / .84) 58%, rgb(0 0 0 / .5) 72%, rgb(0 0 0 / .18) 86%, transparent 100%); mask-image:linear-gradient(180deg, #000 0%, #000 46%, rgb(0 0 0 / .84) 58%, rgb(0 0 0 / .5) 72%, rgb(0 0 0 / .18) 86%, transparent 100%); }
-  .project-photo img { width:100%; height:100%; object-fit:cover; object-position:50% 62%; }
-  .project-photo .is-night, .dark .project-photo .is-day { display:none; }
-  .dark .project-photo .is-night { display:block; }
-  .project-photo::after { content:''; position:absolute; inset:0;
-    background:linear-gradient(90deg, color-mix(in oklab, var(--sky-2) 97%, transparent) 0%, color-mix(in oklab, var(--sky-2) 90%, transparent) 30%, color-mix(in oklab, var(--sky-2) 58%, transparent) 52%, color-mix(in oklab, var(--sky-2) 26%, transparent) 72%, color-mix(in oklab, var(--sky-2) 20%, transparent) 100%); }
-  .zaid-app .project-header-top { align-items:flex-end; min-height:264px; padding:16px 0 24px; }
+  .zaid-app .project-header-top { align-items:flex-end; min-height:0; padding:0; }
   .zaid-app .project-header.is-compact .project-header-top { min-height:0; padding:0 0 16px; }
   .zaid-app .project-header-name > p { align-items:center; gap:8px; margin:0; color:var(--z-ink); font-size:var(--size-lead); }
   .zaid-app .project-header-name > .project-header-who { gap:4px 16px; margin-top:8px; font-weight:500; }
@@ -321,10 +315,7 @@
   .zaid-app.phone-mode .project-header .project-rename { width:44px; height:44px; min-height:44px; margin-block:-8px; }
   .zaid-app.phone-mode .project-title:not(.light-doc *) > textarea { --pencil:56px; }
   .zaid-app.phone-mode .project-header-progress { padding:16px; }
-  .zaid-app.phone-mode .project-photo { inset:0 0 auto; height:560px; }
-  .zaid-app.phone-mode .is-compact .project-photo { height:320px; }
-  .zaid-app.phone-mode .project-photo::after { background:linear-gradient(180deg, color-mix(in oklab, var(--sky-2) 94%, transparent) 0%, color-mix(in oklab, var(--sky-2) 86%, transparent) 34%, color-mix(in oklab, var(--sky-2) 52%, transparent) 58%, color-mix(in oklab, var(--sky-2) 18%, transparent) 80%, transparent 100%); }
-  .zaid-app.phone-mode .project-header:not(.is-compact) .project-header-progress { margin-top:128px; }
+  .zaid-app.phone-mode .project-header:not(.is-compact) .project-header-progress { margin-top:0; }
   .zaid-app.phone-mode .workspace-project-nav { margin:12px 0 16px; padding:0; }
   .zaid-app.phone-mode .workspace-project-primary { flex-wrap:nowrap; }
   .zaid-app.phone-mode .workspace-project-primary:has(> :nth-child(5)) a { padding:0 8px; font-size:var(--size-text); }
