@@ -9,7 +9,7 @@
     --deep-1:oklch(37% .062 var(--hue)); --deep-2:oklch(48% .078 var(--hue)); --deep-ink:#fff; --deep-muted:oklch(88% .03 var(--hue));
     --pop:oklch(52% .16 var(--pop-hue));
     --sky:oklch(86% .045 var(--hue)); --sky-2:oklch(91.5% .03 var(--hue));
-    --card-shadow:0 1px 2px oklch(40% .05 var(--hue) / .05), 0 10px 28px oklch(40% .06 var(--hue) / .08);
+    --lift-shadow:0 10px 24px oklch(30% .05 var(--hue) / .2); --card-shadow:0 1px 2px oklch(40% .05 var(--hue) / .05), 0 10px 28px oklch(40% .06 var(--hue) / .08);
     --glass:oklch(99% .006 var(--hue) / .72); --glass-edge:oklch(100% 0 0 / .8);
     --r:20px;
     background:var(--z-canvas);
@@ -300,4 +300,26 @@
   .zaid-app.phone-mode :is(.phone-estimate dl, .estimate-summary-panel, .phone-room, .phone-note-page, .phone-more > ul):not(.light-doc *) { border-radius:16px; box-shadow:var(--card-shadow); }
 
   @media (prefers-reduced-transparency:reduce) { .zaid-app.workspace-shell { --glass:var(--z-paper); } }
+
+  /* ---- motion: a soft lift on hover, a short staggered fade-in on Today. Only position and opacity move, so it stays smooth. ---- */
+  @media (prefers-reduced-motion:no-preference) {
+    .zaid-app :is(.index-primary, .index-secondary, a.glass-pill, .dash-week a):not(.light-doc *) {
+      transition:translate 200ms var(--z-ease), box-shadow 200ms var(--z-ease), background-color 160ms var(--z-ease), border-color 160ms var(--z-ease), color 160ms var(--z-ease);
+    }
+    .zaid-app .dash :is(.dash-list, .dash-money, .today-dates) { transition:translate 260ms var(--z-ease), box-shadow 260ms var(--z-ease); }
+    @media (hover:hover) and (pointer:fine) {
+      .zaid-app :is(.index-primary, .index-secondary, a.glass-pill, .dash-week a):not(:disabled, [aria-disabled=true], .light-doc *):hover { translate:0 -2px; box-shadow:var(--lift-shadow); }
+      .zaid-app .dash :is(.dash-list, .dash-money, .today-dates):hover { translate:0 -3px; box-shadow:var(--card-shadow), var(--lift-shadow); }
+    }
+    .zaid-app :is(.index-primary, .index-secondary, a.glass-pill, .dash-week a):not(:disabled, [aria-disabled=true], .light-doc *):active { translate:0 0; box-shadow:none; transition-duration:80ms; }
+
+    @keyframes dash-in { from { opacity:0; translate:0 14px; } }
+    .dash > *, .dash-week > li, .dash-columns > section > * { animation:dash-in 480ms var(--z-ease) var(--in, 0ms) backwards; }
+    .dash > .dash-columns { animation:none; }
+    .dash > .dash-week-card { --in:60ms; }
+    .dash > .today-dates { --in:140ms; }
+    .dash-week > li:nth-child(1) { --in:90ms; } .dash-week > li:nth-child(2) { --in:130ms; } .dash-week > li:nth-child(3) { --in:170ms; }
+    .dash-week > li:nth-child(4) { --in:210ms; } .dash-week > li:nth-child(5) { --in:250ms; } .dash-week > li:nth-child(n+6) { --in:290ms; }
+    .dash-columns > section { --in:200ms; } .dash-columns > section:nth-child(2) { --in:270ms; } .dash-columns > section:nth-child(3) { --in:340ms; }
+  }
 }
