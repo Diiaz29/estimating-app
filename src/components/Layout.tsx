@@ -146,8 +146,7 @@ function WorkspaceLayout() {
       <aside id="workspace-navigation" ref={drawer} role={menuOpen ? 'dialog' : undefined} aria-modal={menuOpen || undefined} onKeyDown={handleDrawerKey} className="workspace-sidebar print:hidden" aria-label="Workspace navigation">
         <button className="workspace-drawer-close" aria-label="Close workspace navigation" onClick={() => setMenuOpen(false)}>Close</button>
         <NavLink to="/" title={menu[0].label} className="workspace-brand" onClick={() => setMenuOpen(false)}>
-          {logoOk && LOGO_URL ? <img src={LOGO_URL} alt={companyName || 'Company logo'} onError={() => setLogoOk(false)} /> : null}
-          <span>{companyName}</span>
+          {logoOk && LOGO_URL ? <img src={LOGO_URL} alt={companyName || 'Company logo'} onError={() => setLogoOk(false)} /> : <span>{companyName}</span>}
         </NavLink>
         <nav ref={tabStrip} aria-label="Workspace pages">
           {menu.map(item => {

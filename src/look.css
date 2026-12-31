@@ -57,12 +57,14 @@
     background:linear-gradient(180deg, var(--deep-1) 0%, color-mix(in oklab, var(--deep-1) 82%, var(--deep-2)) 45%, color-mix(in oklab, var(--deep-1) 35%, var(--deep-2)) 80%, var(--deep-2) 100%);
     box-shadow:0 1px 0 oklch(100% 0 0 / .18) inset, 0 16px 40px oklch(35% .06 var(--hue) / .22);
   }
-  .zaid-app .workspace-sidebar .workspace-brand { height:auto; min-height:72px; justify-content:flex-start; gap:12px; padding:20px 20px 8px; background:none; color:#fff; font-size:16px; font-weight:600; }
-  .zaid-app .workspace-brand img { width:44px; height:44px; padding:4px; border-radius:12px; background:#fff; object-fit:contain; }
+  .zaid-app .workspace-sidebar .workspace-brand { height:auto; min-height:72px; justify-content:center; padding:24px 20px 16px; background:none; color:#fff; font-size:16px; font-weight:600; }
+  /* The full logo, straight on the menu; the crop drops the file's empty top and bottom. */
+  .zaid-app .workspace-brand img { width:168px; height:auto; max-height:none; aspect-ratio:1.9; object-fit:cover; }
   .zaid-app.workspace-shell .workspace-sidebar nav { padding:8px 12px; gap:2px; }
   .zaid-app.workspace-shell.workspace-menu-open .workspace-sidebar { z-index:60; margin:0; top:12px; left:12px; height:calc(100svh - 24px); }
   .zaid-app .workspace-drawer-close { border:0; border-radius:20px; top:20px; right:12px; background:oklch(100% 0 0 / .16); color:#fff; }
-  .zaid-app.workspace-menu-open .workspace-brand span { display:none; }
+  .zaid-app.workspace-menu-open .workspace-sidebar .workspace-brand { justify-content:flex-start; padding-right:88px; }
+  .zaid-app.workspace-menu-open .workspace-brand img { width:120px; }
   .workspace-menu-group { margin:16px 12px 4px; color:var(--deep-muted); font-size:13px; font-weight:500; }
   .zaid-app.workspace-shell .workspace-sidebar nav a { min-height:44px; padding:8px 12px; border-radius:12px; font-size:15px; font-weight:500; }
   .zaid-app.workspace-shell .workspace-sidebar nav a:not([aria-current]):hover { background:oklch(100% 0 0 / .1); }
