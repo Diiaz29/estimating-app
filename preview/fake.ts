@@ -1,5 +1,6 @@
 // Stands in for the database: answers from recorded made-up data, and keeps edits only until the page reloads.
 // Imported first, before anything reads the clock, the storage or the network.
+import { linkReply } from './links'
 import { addSignature, reviewReply } from './reviews'
 
 interface Saved { s: number; b: unknown; r?: string }
@@ -44,6 +45,8 @@ window.fetch = async (input, init) => {
   const path = url.pathname.slice(9)
   const text = request.method === 'GET' || request.method === 'HEAD' ? '' : await request.text()
   const single = request.headers.get('accept')?.includes('vnd.pgrst.object') ? '1' : ''
+  const link = linkReply(request.method, path, url.searchParams, text)
+  if (link) return answer(link.body, link.status)
   const key = [request.method, path, [...url.searchParams].map(p => p.join('=')).sort().join('&'), text, single].join('|')
   const hit = saved.get(key) ?? [...saved].find(([k]) => loose(k) === loose(key))?.[1]
   const review = reviewReply(saved, user.id, request.method, path, url.searchParams, text, !!single, hit?.b)

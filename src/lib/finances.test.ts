@@ -7,7 +7,7 @@ const books: Books = {
   banks: [{ name: 'Operating', last4: '0001', amount: 9000, operating: true }, { name: 'Payroll', last4: '0002', amount: 20000 }],
   cards: [{ name: 'Card', last4: '0003', amount: 12000 }],
   months: [{ month: '2026-11', income: 40000, profit: -2000 }, { month: '2026-12', income: 60000, profit: 14000 }],
-  jobs: [{ id: 'a', name: 'Copper Kettle Cafe', customer: 'North', income: 75000, profit: 70000 }, { id: 'b', name: 'Oak Park Library', customer: 'South', income: 25000, profit: 25000 }, { id: 'c', name: 'Oak Hill School', customer: 'South', income: 0, profit: 0 }],
+  jobs: [{ id: 'a', name: 'Copper Kettle Cafe', customer: 'North', income: 75000, profit: 70000, invoiced: 75000, paid: 0, costs: [] }, { id: 'b', name: 'Oak Park Library', customer: 'South', income: 25000, profit: 25000, invoiced: 25000, paid: 0, costs: [] }, { id: 'c', name: 'Oak Hill School', customer: 'South', income: 0, profit: 0, invoiced: 0, paid: 0, costs: [] }],
   invoices: [{ number: '2', job: 'Oak Park Library', customer: 'South', amount: 500, due: '2027-01-05' }, { number: '1', job: 'Copper Kettle Cafe', customer: 'North', amount: 1000, due: '2026-12-21' }],
   payments: [{ date: '2026-12-04', customer: 'North', amount: 300 }, { date: '2026-11-04', customer: 'North', amount: 200 }, { date: '2025-12-04', customer: 'North', amount: 999 }],
   quotes: [],

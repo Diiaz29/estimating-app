@@ -27,6 +27,7 @@ import ActualsPrintSheet from '../components/ActualsPrintSheet'
 import SpendingRing from '../components/SpendingRing'
 import { spendingParts } from '../lib/finances'
 import { creditNote, jobSpending } from '../lib/moneyParts'
+import JobBooks from '../components/JobBooks'
 import ContractBreakdown from '../components/ContractBreakdown'
 import { contractBreakdown } from '../lib/contractBreakdown'
 
@@ -372,6 +373,8 @@ export default function Actuals() {
           </tfoot>
         </table>
       </div>
+
+      {isAdminRole && bid.status === 'won' && <JobBooks bidId={bid.id} contract={contractAmount} receipts={receipts.reduce((sum, r) => sum + Number(r.amount ?? 0), 0)} />}
 
       {spent.total > 0 && <section className="job-spending" aria-labelledby="job-spending">
         <h2 id="job-spending" className="text-sm font-semibold">Where this job’s money went</h2>

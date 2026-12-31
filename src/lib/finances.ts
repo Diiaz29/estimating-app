@@ -4,7 +4,9 @@ import { parseDay, toDay } from './schedule'
 export interface Account { name: string; last4: string; amount: number; /** Everyday bills are paid from this one. */ operating?: boolean }
 export interface MonthTotals { month: string; income: number; profit: number }
 /** `profit` is what QuickBooks shows: income less only the costs tagged to the job. */
-export interface BookJob { id: string; name: string; customer: string; income: number; profit: number }
+export interface BookJob { id: string; name: string; customer: string; income: number; profit: number
+  /** The whole job, whatever the year: invoiced and paid before tax, and the costs tagged to it. */
+  invoiced: number; paid: number; costs: Charge[] }
 export interface Invoice { number: string; job: string; customer: string; amount: number; due: string }
 export interface Payment { date: string; customer: string; amount: number }
 export interface Quote { number: string; name: string; amount: number; sent: string; expired: boolean }
