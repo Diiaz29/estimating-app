@@ -13,7 +13,7 @@ import { supabase } from '../lib/supabase'
 import { savesSettled } from '../lib/autosave'
 import { useAuth } from '../lib/auth'
 import type { Bid, BidCustomer, BidStatus, Customer } from '../lib/types'
-import { STATUSES, fmtFollowUp, followUpAt } from '../lib/format'
+import { fmtFollowUp, followUpAt } from '../lib/format'
 import ConfirmDialog from '../components/ConfirmDialog'
 import ViewOnlyBanner from '../components/ViewOnlyBanner'
 import Modal from '../components/Modal'
@@ -46,7 +46,6 @@ export default function BidDetail() {
   const [contractorsReady, setContractorsReady] = useState(false)
   const [winner, setWinner] = useState<string | null>(null)
   const [conversionError, setConversionError] = useState<string | null>(null)
-  const [leavingWon, setLeavingWon] = useState<BidStatus | null>(null)
   const [busy, setBusy] = useState(false)
   const [archiveState, setArchiveState] = useState({ archived: false, available: false })
   const [confirmArchive, setConfirmArchive] = useState(false)
@@ -92,7 +91,6 @@ export default function BidDetail() {
     setBid(null)
     setContractorsReady(false)
     setWinner(null)
-    setLeavingWon(null)
     setConversionError(null)
     setError(null)
     void load().catch(e => setError(String(e)))
@@ -118,11 +116,7 @@ export default function BidDetail() {
     }
   }, [bid?.status, location.hash])
 
-  useEffect(() => {
-    if (bid?.id && location.hash === '#project-status') document.getElementById('project-status')?.scrollIntoView({ block: 'center' })
-  }, [bid?.id, location.hash])
-
-  // Sliding the stage bar to Won opens the same window as the Status box.
+  // Sliding the stage bar to Won opens the window that records the contract.
   const markWon = !!(location.state as { markWon?: boolean } | null)?.markWon
   useEffect(() => {
     if (!markWon || !bid || !contractorsReady) return
@@ -150,15 +144,6 @@ export default function BidDetail() {
   function patch(fields: Partial<Bid>) {
     setBid((b) => (b ? { ...b, ...fields } : b))
     details.edit(fields)
-  }
-
-  function changeStatus(status: BidStatus) {
-    patch({
-      status,
-      // Moving to Sent (re)starts the follow-up clock.
-      ...(status === 'sent' ? { sent_at: new Date().toISOString() } : {}),
-    })
-    void details.flush()
   }
 
   // Refresh only the GC links, never the bid itself, so an edit that is still saving stays.
@@ -263,29 +248,11 @@ export default function BidDetail() {
         {reviewStage === 'ready' ? 'This bid is waiting for approval.' : 'This bid is approved.'} Changes here save right away. If you change the project name, job site, crew, tax, inclusions or exclusions, it needs to be reviewed again.
       </p>}
 
-      <section className="detail-card" id="project-status" aria-label="Project">
+      <section className="detail-card" aria-label="Project">
         <div className="detail-fields is-project">
           <Field label="Project name" error={invalid.name}>
             <input value={bid.name} readOnly={!canEdit} aria-invalid={!!invalid.name} onChange={(e) => patch({ name: e.target.value })} className="input" />
           </Field>
-        <Field label="Status">
-          <select
-            className="input"
-            value={bid.status}
-            disabled={!canEdit || busy || saves.pending > 0 || archiveBusy}
-            onChange={(e) => {
-              const status = e.target.value as BidStatus
-              if (status === 'won') {
-                setWinner(suggestedWinner(gcs))
-                return
-              }
-              if (bid.status === 'won') setLeavingWon(status)
-              else changeStatus(status)
-            }}
-          >
-            {STATUSES.map(s => <option key={s.value} value={s.value} disabled={s.value === 'won' && (!contractorsReady || archiveState.archived)}>{s.label}</option>)}
-          </select>
-        </Field>
         {bid.status === 'lost' && (
           <Field label="Why did we lose it?" wide>
             <input
@@ -452,13 +419,6 @@ export default function BidDetail() {
           {archiveError && <p role="alert" className="mt-2 text-sm">{archiveError}</p>}
         </div>
       )}
-      {leavingWon && <ConfirmDialog
-        title="Move this job back to a bid?"
-        message={`${bid.name} will leave your Jobs list and change to ${STATUSES.find(s => s.value === leavingWon)?.label}. You can mark it won again later.`}
-        confirmLabel="Change status"
-        onConfirm={() => { changeStatus(leavingWon); setLeavingWon(null) }}
-        onCancel={() => setLeavingWon(null)}
-      />}
       {confirmArchive && <ConfirmDialog
         title={archiveState.archived ? 'Restore bid' : 'Archive bid'}
         message={archiveBusy ? 'Saving…' : archiveError ?? (archiveState.archived

@@ -100,7 +100,7 @@ export function projectNextStep(input: ProjectStepInput): NextStep | null {
   if (bid.status === 'sent') {
     const { next } = followUpSummary(bid, input.history.get(bid.id) ?? [], input.followupDays)
     return { text: 'Waiting on the customer', when: next && daysUntil(next, today) > 0 ? `Follow up ${whenLabel(next, today)}` : undefined,
-      ...(role.canManageBids ? { to: `/bids/${bid.id}#project-status`, action: 'Record the answer' } : {}) }
+      ...(role.canManageBids ? { to: `/bids/${bid.id}#customer-answer`, action: 'Record the answer' } : {}) }
   }
   // Jobs run on the shared calendar. With nothing coming up there is no step to
   // show, because a past date says nothing about what is left to do.

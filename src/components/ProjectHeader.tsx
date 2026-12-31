@@ -41,7 +41,6 @@ export default function ProjectHeader({ summary, phone, brief = false, onMoved }
     </div>
     {!brief && <div className="project-header-progress">
       <ProjectStages summary={summary} onMoved={onMoved} />
-      <p className="project-stage-count" aria-hidden="true">{lost ? 'Lost' : `Step ${stage + 1} of ${PROJECT_STAGES.length}: ${stageName}`}</p>
       {next && <div className="project-next" role="status">
         <p><strong>{next.text}</strong>{next.when && <span className={next.due ? 'is-due' : undefined}>{next.when}</span>}</p>
         {/* The page already on screen has its own button for the step. */}

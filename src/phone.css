@@ -32,7 +32,6 @@
   .phone-mode .project-header-name > p { margin:0; }
   .phone-mode .project-header-due { line-height:22px; }
   .phone-mode .project-header-progress { grid-template-columns:minmax(0, 1fr); gap:6px; padding:0 16px 10px; }
-  .phone-mode .project-stages { display:none; }
   .phone-mode .project-stage-count { display:block; margin:0; color:var(--z-muted); font-weight:500; }
   .phone-mode .project-next { flex-direction:row; align-items:center; justify-content:space-between; gap:12px; }
   .phone-mode .project-next > p { text-align:left; }
