@@ -300,7 +300,7 @@ export default function Actuals() {
           <UsedGauge label="Shop hours" used={a.shop_hours} estimate={cb.shopHours} show={hoursText} />
           <UsedGauge label="Install hours" used={a.install_hours} estimate={pricing.installHours} show={hoursText} />
         </div>
-        <p className="text-xs text-slate-500">The line on each dial is the estimate. Red means it went over.</p>
+        <p className="text-xs text-slate-500">The gap in each circle is the estimate. Red means it went over.</p>
       </section>
 
       <section className="rounded-lg border border-slate-300 bg-white p-4">
