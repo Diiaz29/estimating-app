@@ -45,7 +45,7 @@
     --card-shadow:0 0 0 1px rgb(199 178 153 / .13), 0 12px 32px rgb(0 0 0 / .4);
   }
   :root:not([data-tone=blue]) .zaid-app.dark .dash-actions > .index-primary { background:#c7b299; color:#1e1a17; box-shadow:none; }
-  :root:not([data-tone=blue]) .zaid-app.dark .dash-actions > .index-primary:hover { background:#dfc8b2; }
+  :root:not([data-tone=blue]) .zaid-app.dark .dash-actions > .index-primary:hover { background:#dfc8b2; box-shadow:var(--lift-shadow); }
 
   /* Ambient light: an eased fall-off, not a straight two-stop gradient. */
   .zaid-app.workspace-shell::before {
@@ -301,6 +301,9 @@
   .zaid-app.phone-mode :is(.phone-estimate dl, .estimate-summary-panel, .phone-room, .phone-note-page, .phone-more > ul):not(.light-doc *) { border-radius:16px; box-shadow:var(--card-shadow); }
 
   @media (prefers-reduced-transparency:reduce) { .zaid-app.workspace-shell { --glass:var(--z-paper); } }
+
+  /* A dark shadow can't show on a dark page, so dark mode lifts with a sand edge and glow. */
+  .zaid-app.workspace-shell.dark { --lift-shadow:0 0 0 1px rgb(199 178 153 / .5), 0 6px 22px rgb(199 178 153 / .3); }
 
   /* ---- motion: a soft lift on hover, a short staggered fade-in on Today. Only position and opacity move, so it stays smooth. ---- */
   @media (prefers-reduced-motion:no-preference) {
