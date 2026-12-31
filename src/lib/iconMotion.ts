@@ -50,9 +50,9 @@ const scenes: Record<string, Scene> = {
       set(`line${i + 1}`, { d: scribble(8, y, length, Math.max(written, .01), 1.15 * settle), opacity: written ? 1 : 0, 'stroke-width': n(1.7 - .55 * settle) })
     })
   } },
-  // The lid opens on its hinge, then shuts with a little bounce.
+  // The lid, closed along its bottom edge, opens on its hinge, then shuts with a little bounce.
   briefcase: { ms: 950, draw: (t, { set }) => {
-    set('lid', { transform: turn(follow(t, [0, 0], [.32, -30], [.55, -26], [.78, 0], [.87, -5], [1, 0]), 4, 13) })
+    set('lid', { d: 'M4 13V8h16v5H4ZM9 8V4h6v4', transform: turn(follow(t, [0, 0], [.32, -30], [.55, -26], [.78, 0], [.87, -5], [1, 0]), 4, 13) })
     set('base', { transform: `translate(0 ${n(follow(t, [0, 0], [.74, 0], [.8, .8], [1, 0]))})` })
   } },
   // Today's page folds up over the rings and tomorrow's is underneath.
