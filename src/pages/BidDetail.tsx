@@ -122,6 +122,14 @@ export default function BidDetail() {
     if (bid?.id && location.hash === '#project-status') document.getElementById('project-status')?.scrollIntoView({ block: 'center' })
   }, [bid?.id, location.hash])
 
+  // Sliding the stage bar to Won opens the same window as the Status box.
+  const markWon = !!(location.state as { markWon?: boolean } | null)?.markWon
+  useEffect(() => {
+    if (!markWon || !bid || !contractorsReady) return
+    navigate(location.pathname, { replace: true, state: null })
+    if (canEdit && bid.status !== 'won' && !archiveState.archived) setWinner(suggestedWinner(gcs))
+  }, [markWon, bid, contractorsReady, canEdit, archiveState.archived, gcs, navigate, location.pathname])
+
   async function changeArchive() {
     if (!id || archiveBusy || !canEdit || busy || saves.pending > 0) return
     setArchiveBusy(true)

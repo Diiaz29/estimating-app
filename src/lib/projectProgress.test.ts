@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { projectNextStep, projectStage, type ProjectStepInput } from './projectProgress'
+import { projectNextStep, projectStage, stageMove, type ProjectStepInput } from './projectProgress'
 import type { ReviewQueueItem, ReviewStage } from './bidReview'
 import type { Bid } from './types'
 
@@ -22,6 +22,27 @@ describe('project stage', () => {
     expect([projectStage(bid({ status: 'received' }), null), projectStage(bid(), null), projectStage(bid(), 'changes_requested'), projectStage(bid(), 'ready'),
       projectStage(bid({ status: 'sent' }), 'signed'), projectStage(bid({ status: 'lost' }), null), projectStage(bid({ status: 'won' }), 'signed'),
       projectStage(bid({ status: 'won', completed_at: '2026-12-01' }), null)]).toEqual([0, 1, 1, 2, 3, 3, 4, 5])
+  })
+})
+
+describe('moving a project along the stage bar', () => {
+  const moves = (b: Bid, review: ReviewStage | null = null, archived = false) => [0, 1, 2, 3, 4, 5].map(target => {
+    const move = stageMove(b, review, archived, target)
+    return move?.kind === 'status' ? move.status : move?.kind ?? null
+  })
+  it('sets what is a status and explains what is not', () => {
+    expect(moves(bid())).toEqual(['received', null, 'blocked', 'sent', 'win', 'blocked'])
+    expect(moves(bid({ status: 'lost' }))).toEqual(['received', 'working', 'blocked', null, 'win', 'blocked'])
+    expect(moves(bid(), null, true)[4]).toBe('blocked')
+  })
+  it('never offers a move the review would undo', () => {
+    expect(moves(bid(), 'ready')).toEqual(['blocked', 'blocked', null, 'sent', 'win', 'blocked'])
+    expect(moves(bid({ status: 'sent' }), 'signed')).toEqual(['blocked', 'blocked', 'working', null, 'win', 'blocked'])
+    expect(moves(bid(), 'changes_requested')[0]).toBe('blocked')
+  })
+  it('completes and reopens a job', () => {
+    expect(moves(bid({ status: 'won' }))).toEqual(['received', 'working', 'blocked', 'sent', null, 'complete'])
+    expect(moves(bid({ status: 'won', completed_at: '2026-12-01' }))).toEqual(['blocked', 'blocked', 'blocked', 'blocked', 'reopen', null])
   })
 })
 

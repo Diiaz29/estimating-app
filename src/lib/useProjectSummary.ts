@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useAuth } from './auth'
-import { REVIEW_QUEUE_FIELDS, type ReviewQueueItem } from './bidReview'
+import { REVIEW_QUEUE_FIELDS, type ReviewQueueItem, type ReviewStage } from './bidReview'
 import { projectNextStep, projectStage, type JobDate, type NextStep } from './projectProgress'
 import { loadHistory } from './useProposalFollowUps'
 import type { FollowUp } from './proposalFollowUps'
@@ -15,6 +15,9 @@ export interface ProjectSummary {
   bid: Bid
   contractor: string | null
   stage: number
+  /** where the estimate's review is; undefined when it could not be read */
+  review?: ReviewStage | null
+  archived?: boolean
   /** null when nothing is left to do; undefined when it could not be worked out */
   next: NextStep | null | undefined
   /** ship and install dates today or later, for a won job */
@@ -51,7 +54,7 @@ export function useProjectSummary(id: string | undefined) {
         ])
         const named = links.filter(l => l.customer)
         const primary = named.find(l => l.won_through) ?? named[0]
-        const header = { bid, stage: projectStage(bid, review?.stage ?? null),
+        const header = { bid, stage: projectStage(bid, review?.stage ?? null), review: review === undefined ? undefined : review?.stage ?? null,
           contractor: primary ? `${primary.customer!.company}${named.length > 1 ? ` +${named.length - 1}` : ''}` : null }
         // The shop's heading is just the job's name.
         if (isShop) return show({ ...header, next: undefined })
@@ -68,7 +71,7 @@ export function useProjectSummary(id: string | undefined) {
             won ? read<JobDate[]>(supabase!.from('calendar_events').select('kind,event_date,end_date').eq('bid_id', id!).is('deleted_at', null).gte('end_date', toDay(new Date()))) : nothing([]),
             won && canEdit ? read<object | null>(supabase!.from('bid_awards').select('bid_id').eq('bid_id', id!).maybeSingle()) : nothing({}),
           ])
-          show({ ...header, dates, next: projectNextStep({
+          show({ ...header, dates, archived: !!archive, next: projectNextStep({
             today: new Date(), userId, role: { isAdmin, canEdit, canManageBids, canSchedule }, bid, archived: !!archive,
             estimators: new Map([[id!, estimator?.estimator_id ?? null]]), reviews: review ? [review] : [],
             stages: new Map(review ? [[id!, review.stage]] : []), history, followupDays: Number(setting[0]?.value ?? 7),
