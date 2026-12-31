@@ -5,3 +5,6 @@ anywhere without signing in and never contacts the live database. Not part of th
 `npm run build` doesn't touch this folder.
 
 `npx vite build -c preview/vite.config.ts` writes `preview/dist`.
+
+`reviews.ts` stands in for the review steps (submit, approve, send back, sign, mark as sent), so they can be tried on the made-up
+bids. Everything resets when the page reloads.

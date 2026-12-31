@@ -1,5 +1,7 @@
 // Stands in for the database: answers from recorded made-up data, and keeps edits only until the page reloads.
 // Imported first, before anything reads the clock, the storage or the network.
+import { addSignature, reviewReply } from './reviews'
+
 interface Saved { s: number; b: unknown; r?: string }
 type Row = Record<string, unknown>
 const NOW = Date.parse('2026-12-31T16:00:00Z')
@@ -26,7 +28,7 @@ localStorage.setItem('sb-preview-auth-token', JSON.stringify({ access_token: `${
 
 const realFetch = window.fetch.bind(window)
 const file = realFetch(new URL('./recorded.json', document.baseURI)).then(r => r.json()) as Promise<[string, Saved][]>
-const ready = file.then(list => new Map(list))
+const ready = file.then(list => { const saved = new Map(list); addSignature(saved, user.id); return saved })
 /** Dates differ by time zone, and the order rarely matters, so a near match without them is close enough. */
 const loose = (key: string) => key.replace(/&?order=[^&|]*/, '').replace(/\d{4}-\d\d-\d\d(T[\d:.]+(Z|%2B[\d:%A]+)?)?/g, '*')
 const answer = (body: unknown, status = 200, range?: string) => new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...(range ? { 'content-range': range } : {}) } })
@@ -44,6 +46,8 @@ window.fetch = async (input, init) => {
   const single = request.headers.get('accept')?.includes('vnd.pgrst.object') ? '1' : ''
   const key = [request.method, path, [...url.searchParams].map(p => p.join('=')).sort().join('&'), text, single].join('|')
   const hit = saved.get(key) ?? [...saved].find(([k]) => loose(k) === loose(key))?.[1]
+  const review = reviewReply(saved, user.id, request.method, path, url.searchParams, text, !!single, hit?.b)
+  if (review) return answer(review.body, review.status, request.method === 'GET' ? '0-0/*' : undefined)
   if (hit) return answer(hit.b, hit.s, hit.r)
   if (request.method === 'GET' || request.method === 'HEAD') return single ? answer({ code: 'PGRST116', message: 'Not in the preview', details: '0 rows' }, 406) : answer([], 200, '*/0')
   if (path.startsWith('rpc/')) return answer({ message: 'This is a preview, so nothing is sent or approved here.' }, 400)
