@@ -250,7 +250,7 @@
   .project-stages > :is(.is-current, .is-lost)::after { content:''; position:absolute; top:-1px; left:0; width:14px; height:14px; border-radius:50%; background:var(--pop); box-shadow:0 0 0 3px var(--z-paper); }
   /* The dot slides for anyone who may change the status. It is drawn at 14px with a finger-sized grip around it. */
   /* One width at every stage, whatever the next step beside it says. The check sits after the name, so names never move. */
-  .zaid-app:not(.phone-mode) .project-header-progress { grid-template-columns:minmax(0,696px) minmax(0,1fr); min-height:104px; }
+  .zaid-app:not(.phone-mode) .project-header-progress { grid-template-columns:minmax(0,600px) minmax(0,1fr); min-height:104px; }
   .stage-bar { position:relative; container-type:inline-size; }
   /* The dot is placed by the bar's width, so the stages have to fill all of it. */
   .stage-bar > .project-stages { max-width:none; }
@@ -264,14 +264,11 @@
     .zaid-app:not(.phone-mode) .project-next > p { text-align:left; }
     .zaid-app:not(.phone-mode) .project-next .is-due { align-self:flex-start; }
   }
-  .stage-row { min-width:0; }
-  .stage-row.can-lose { display:grid; grid-template-columns:minmax(0,1fr) 96px; align-items:center; gap:20px; }
-  .zaid-app .stage-lost { min-height:36px; padding:0 8px; border-radius:18px; background:var(--glass); box-shadow:0 0 0 1px color-mix(in oklab, var(--z-control) 60%, transparent) inset; color:var(--z-ink); font-size:var(--size-text); font-weight:500; white-space:nowrap; }
-  .zaid-app .stage-lost:is(:hover, .is-over):enabled { background:var(--z-accent); color:var(--z-on-accent); }
+  .stage-lost-slot:empty { display:none; }
+  .zaid-app.phone-mode .stage-lost-slot > .index-secondary { min-height:44px; }
   .stage-lost-reason { display:block; margin:16px 20px 0; font-size:var(--size-text); }
   .stage-lost-reason > .input { width:100%; margin-top:6px; }
   /* Phones name only the stage it is on, in the line below, so the names can't crowd. */
-  .phone-mode .stage-row.can-lose { gap:16px; }
   .zaid-app.phone-mode .project-stages > li { height:24px; padding:0; }
   .phone-mode .project-stages > li > span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
   .phone-mode .project-stages > li::before { top:10px; }
@@ -280,7 +277,6 @@
   .phone-mode .stage-pick { inset:-10px 0; }
   .zaid-app.phone-mode .stage-dot { top:-10px; }
   .phone-mode .project-stages > :is(.is-current, .is-lost)::after { top:5px; }
-  .zaid-app.phone-mode .stage-lost { min-height:44px; border-radius:22px; }
   .can-move > .project-stages > :is(.is-current, .is-lost)::after { content:none; }
   .stage-dot { position:absolute; z-index:2; flex:none; top:-16px; left:calc(var(--at) * 100% / 6 - 15px); width:44px; height:44px; cursor:grab; touch-action:none; }
   .stage-dot::before { content:''; position:absolute; inset:15px; width:14px; height:14px; border-radius:50%; background:var(--pop); box-shadow:0 0 0 3px var(--z-paper); }

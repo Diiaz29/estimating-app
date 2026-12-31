@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { hasUnsavedEdits, savesSettled } from '../lib/autosave'
@@ -32,16 +33,15 @@ function question(bid: Bid, move: Asked, target: number) {
 
 /** How far along a bid or job is, and the one place to change it. Anyone who can
  * change its status can drag the dot or click a stage, and is asked before
- * anything is saved. Lost is not a stage, so it has its own button at the end. */
-export default function ProjectStages({ summary, onMoved }: { summary: ProjectSummary; onMoved: () => void }) {
+ * anything is saved. Lost is not a stage, so its button sits by the
+ * status at the top of the heading (`lostSlot`). */
+export default function ProjectStages({ summary, onMoved, lostSlot }: { summary: ProjectSummary; onMoved: () => void; lostSlot: HTMLElement | null }) {
   const { bid, stage, review, archived = false } = summary
   const { canManageBids } = useAuth()
   const { setProjectStatus } = useProjectNavigation()
   const navigate = useNavigate()
   const { hash, pathname } = useLocation()
   const bar = useRef<HTMLDivElement>(null)
-  const lostButton = useRef<HTMLButtonElement>(null)
-  const [overLost, setOverLost] = useState(false)
   const [losing, setLosing] = useState(false)
   const [answering, setAnswering] = useState(false)
   const [reason, setReason] = useState('')
@@ -52,7 +52,6 @@ export default function ProjectStages({ summary, onMoved }: { summary: ProjectSu
   const [note, setNote] = useState<{ text: string; proposal?: boolean; failed?: boolean } | null>(null)
   const canMove = canManageBids
   const lost = bid.status === 'lost'
-  const canLose = canMove && !lost && bid.status !== 'won'
 
   // Hold the dot where it was dropped until the saved project comes back.
   useEffect(() => { setDropped(current => current?.step === 'saved' ? null : current) }, [summary])
@@ -66,7 +65,7 @@ export default function ProjectStages({ summary, onMoved }: { summary: ProjectSu
   }, [hash, pathname, navigate, canMove, bid.status])
 
   const at = drag ?? dropped?.target ?? stage
-  const shown = overLost ? stage : Math.round(at)
+  const shown = Math.round(at)
   const moving = shown !== stage
 
   function propose(target: number) {
@@ -126,15 +125,12 @@ export default function ProjectStages({ summary, onMoved }: { summary: ProjectSu
 
   function follow(e: PointerEvent) {
     const box = bar.current!.getBoundingClientRect()
-    const end = canLose ? lostButton.current?.getBoundingClientRect() : undefined
-    setOverLost(!!end && e.clientX >= end.left - 6)
     setDrag(Math.min(LAST, Math.max(0, (e.clientX - box.left - DOT) / (box.width / PROJECT_STAGES.length))))
   }
 
   const stageName = lost && !moving ? 'Lost' : PROJECT_STAGES[shown]
 
   return <>
-    <div className={`stage-row ${canMove ? 'can-lose' : ''}`}>
     <div ref={bar} className={`stage-bar ${canMove ? 'can-move' : ''} ${drag !== null ? 'is-dragging' : ''}`} style={{ '--at': at } as CSSProperties}>
     <ol className="project-stages" aria-label="Progress">
       {PROJECT_STAGES.map((name, i) => {
@@ -149,13 +145,12 @@ export default function ProjectStages({ summary, onMoved }: { summary: ProjectSu
       {canMove && <span className={`stage-dot ${lost && !moving ? 'is-lost-dot' : ''}`} aria-hidden="true" title="Drag to change the status"
         onPointerDown={e => { if (dropped || e.button !== 0) return; e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); setNote(null); setDrag(stage) }}
         onPointerMove={e => { if (drag !== null) follow(e) }}
-        onPointerUp={() => { if (drag === null) return; setDrag(null); setOverLost(false); if (overLost) askLost(); else propose(Math.round(drag)) }}
-        onPointerCancel={() => { setDrag(null); setOverLost(false) }} />}
+        onPointerUp={() => { if (drag === null) return; setDrag(null); propose(Math.round(drag)) }}
+        onPointerCancel={() => setDrag(null)} />}
     </div>
-    {canLose && <button ref={lostButton} type="button" className={`stage-lost ${overLost ? 'is-over' : ''}`} aria-label="Mark as lost" disabled={!!dropped || saving} onClick={askLost}>Mark lost</button>}
-    {canMove && lost && <button type="button" className="stage-lost" aria-label="Reopen this bid" disabled={!!dropped || saving} onClick={() => setReopening(true)}>Reopen</button>}
-    </div>
-    <p className="project-stage-count" aria-hidden="true">{overLost ? 'Mark as lost' : lost && !moving ? 'Lost' : `Step ${shown + 1} of ${PROJECT_STAGES.length}: ${stageName}`}</p>
+    {lostSlot && canMove && bid.status !== 'won' && createPortal(
+      <button type="button" className="index-secondary" disabled={!!dropped || saving} onClick={() => lost ? setReopening(true) : askLost()}>{lost ? 'Reopen' : 'Mark lost'}</button>, lostSlot)}
+    <p className="project-stage-count" aria-hidden="true">{lost && !moving ? 'Lost' : `Step ${shown + 1} of ${PROJECT_STAGES.length}: ${stageName}`}</p>
     {note && <p className="project-stage-note" role={note.failed ? 'alert' : 'status'}>{note.text}{note.proposal && <> <Link to={`/bids/${bid.id}/proposal`}>Open the proposal</Link></>}</p>}
     {dropped?.step === 'ask' && <ConfirmDialog {...question(bid, dropped.move, dropped.target)} onConfirm={() => void save()} onCancel={() => setDropped(null)} />}
     {reopening && <ConfirmDialog title="Reopen this bid?" confirmLabel="Reopen bid" onCancel={() => setReopening(false)}

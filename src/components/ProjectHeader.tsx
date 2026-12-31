@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { fmtDueDate, isOverdue } from '../lib/format'
 import { lastList } from '../lib/projectList'
@@ -13,6 +14,7 @@ import UiIcon from './UiIcon'
 export default function ProjectHeader({ summary, phone, brief = false, onMoved }: { summary: ProjectSummary; phone: boolean; brief?: boolean; onMoved: () => void }) {
   const { bid, contractor, stage, next } = summary
   const { pathname } = useLocation()
+  const [lostSlot, setLostSlot] = useState<HTMLElement | null>(null)
   const lost = bid.status === 'lost'
   const won = bid.status === 'won'
   const [target, hash] = next?.to?.split('#') ?? []
@@ -29,7 +31,7 @@ export default function ProjectHeader({ summary, phone, brief = false, onMoved }
     <div className="project-photo" aria-hidden="true"><img className="is-day" src={photo.day} alt="" /><img className="is-night" src={photo.night} alt="" /></div>
     <div className="project-header-top">
       <div className="project-header-name">
-        <p><Link className="glass-pill" to={lastList(won ? '/jobs' : '/bids')}><UiIcon name="left" /> {won ? 'Jobs' : 'Bids'}</Link>{!brief && <span className={`glass-pill project-status is-${bid.status}`}>{stageName}</span>}</p>
+        <p><Link className="glass-pill" to={lastList(won ? '/jobs' : '/bids')}><UiIcon name="left" /> {won ? 'Jobs' : 'Bids'}</Link>{!brief && <span className={`glass-pill project-status is-${bid.status}`}>{stageName}</span>}<span ref={setLostSlot} className="stage-lost-slot" /></p>
         <h1>{bid.name}</h1>
         <p className="project-header-who"><span className="code-text">{bid.job_number}</span>{contractor && <span>{contractor}</span>}</p>
       </div>
@@ -40,7 +42,7 @@ export default function ProjectHeader({ summary, phone, brief = false, onMoved }
       </p>}
     </div>
     {!brief && <div className="project-header-progress">
-      <ProjectStages summary={summary} onMoved={onMoved} />
+      <ProjectStages summary={summary} onMoved={onMoved} lostSlot={lostSlot} />
       {next && <div className="project-next" role="status">
         <p><strong>{next.text}</strong>{next.when && <span className={next.due ? 'is-due' : undefined}>{next.when}</span>}</p>
         {/* The page already on screen has its own button for the step. */}
