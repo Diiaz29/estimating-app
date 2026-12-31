@@ -38,7 +38,6 @@
 
   /* Items */
   .zaid-app .zaid-bid-layout .takeoff-area .estimate-items-table td { padding-top:9px; padding-bottom:9px; }
-  .zaid-app .estimate-items-table tbody tr:hover { background:color-mix(in srgb, var(--z-soft) 45%, transparent); }
   .line-category { display:block; color:var(--z-muted); font-size:var(--size-note); line-height:18px; }
   .room-empty { margin:0; padding:20px 0; color:var(--z-muted); font-size:var(--size-text); }
   .room-add { padding:16px 0; }

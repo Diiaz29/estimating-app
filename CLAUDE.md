@@ -92,6 +92,7 @@ can open, read those tables through `priceFree()` (`src/lib/priceFree.ts`) and n
 - TypeScript strict is on; keep it clean (no new `any`, handle nulls). `tsc -b` must pass.
 - Text on screen uses six sizes only, set as `--size-*` in `src/base.css` (12, 14, 16, 20, 28 and one extra-large). Don't add a new
   pixel size. Customer documents (`.light-doc`) keep their own.
+- Hover effects go only on things that do something when clicked, never on plain cards or table rows.
 - Pricing/schedule/format logic goes in `src/lib` as pure functions **with tests** — that's the
   tested core. Components stay thin.
 - Money is handled in dollars (numbers); format only at display via `fmtMoney`/`fmtCost`.

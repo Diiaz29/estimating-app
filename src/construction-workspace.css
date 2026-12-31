@@ -141,7 +141,6 @@
   .zaid-app .construction-register-table td { padding:12px; border-bottom:1px solid var(--z-line); vertical-align:middle; }
   .construction-register-table th:first-child,.construction-register-table td:first-child { padding-left:20px; width:120px; }
   .construction-register-table th:nth-child(2),.construction-register-table td:nth-child(2) { width:32%; }
-  .construction-register-table tr:hover { background:var(--z-canvas); }
   .zaid-app .construction-contact-table { table-layout:fixed; min-width:0; }
   .zaid-app .construction-contact-table th:first-child { width:24%; }
   .zaid-app .construction-contact-table th:nth-child(2) { width:160px; }

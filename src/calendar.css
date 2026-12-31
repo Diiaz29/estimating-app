@@ -24,7 +24,7 @@
   .team-calendar-jobs > input { width:100%; min-height:40px; margin:4px 0 8px; padding:8px 10px; border:1px solid var(--z-control); border-radius:4px; background:var(--z-paper); color:var(--z-ink); font-size:var(--size-text); }
   .team-calendar-jobs ul { max-height:min(60svh, 560px); margin:0 -8px; overflow-y:auto; overscroll-behavior:contain; }
   .team-calendar-jobs li { display:flex; align-items:center; gap:4px; padding-right:8px; border-radius:6px; }
-  .team-calendar-jobs li:hover { background:var(--z-hover); }
+  .team-calendar-jobs li > button:hover { background:var(--z-hover); }
   .team-calendar-jobs li > button:first-child { display:flex; flex:1; align-items:flex-start; gap:10px; min-width:0; min-height:44px; padding:7px 8px; border-radius:6px; text-align:left; font-size:var(--size-text); line-height:1.35; }
   .team-calendar-jobs li > button[aria-pressed=true] { background:var(--z-paper); box-shadow:inset 0 0 0 1.5px var(--z-accent); font-weight:600; }
   .team-calendar-jobs button:focus-visible { outline-offset:-2px; }

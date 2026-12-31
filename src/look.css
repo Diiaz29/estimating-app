@@ -112,7 +112,7 @@
   .zaid-app :is(.rounded-lg, .rounded-xl).bg-white:not(.light-doc, .light-doc *, .fixed *),
   .zaid-app :is(.project-list-card, .records, .detail-card, .award-card, .today-notice, .today-empty, .today-dates, .construction-card):not(.light-doc *) { border-radius:var(--r); box-shadow:var(--card-shadow); }
   .zaid-app :is(.project-list, .records) thead th { background:transparent; border-bottom:1px solid var(--z-line); }
-  .zaid-app :is(.project-list tbody tr:hover, .records tbody tr:hover > td) { background:color-mix(in oklab, var(--z-soft) 45%, transparent); }
+  .zaid-app .project-list tbody tr:hover { background:color-mix(in oklab, var(--z-soft) 45%, transparent); }
   .zaid-app .workspace-section-tabs { gap:4px; }
 
   /* Every panel is one of these cards, so no page keeps square ones. */
@@ -306,10 +306,8 @@
     .zaid-app :is(.index-primary, .index-secondary, a.glass-pill, .dash-week a):not(.light-doc *) {
       transition:translate 200ms var(--z-ease), box-shadow 200ms var(--z-ease), background-color 160ms var(--z-ease), border-color 160ms var(--z-ease), color 160ms var(--z-ease);
     }
-    .zaid-app .dash :is(.dash-list, .dash-money, .today-dates) { transition:translate 260ms var(--z-ease), box-shadow 260ms var(--z-ease); }
     @media (hover:hover) and (pointer:fine) {
       .zaid-app :is(.index-primary, .index-secondary, a.glass-pill, .dash-week a):not(:disabled, [aria-disabled=true], .light-doc *):hover { translate:0 -2px; box-shadow:var(--lift-shadow); }
-      .zaid-app .dash :is(.dash-list, .dash-money, .today-dates):hover { translate:0 -3px; box-shadow:var(--card-shadow), var(--lift-shadow); }
     }
     .zaid-app :is(.index-primary, .index-secondary, a.glass-pill, .dash-week a):not(:disabled, [aria-disabled=true], .light-doc *):active { translate:0 0; box-shadow:none; transition-duration:80ms; }
 
