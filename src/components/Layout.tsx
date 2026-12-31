@@ -12,6 +12,7 @@ import { canUseChangeList } from '../lib/changeListAccess'
 import { computerOnlyPage, currentPlace, mainMenu, phoneMenu, shopDetour, shopMenu, shopPhoneMenu } from '../lib/navigation'
 import { setFullVersion, useVersion } from '../lib/phone'
 import { matchStatusBar } from '../lib/nativeApp'
+import { playIcon } from '../lib/iconMotion'
 import { useEntrance } from '../lib/useEntrance'
 import ComputerOnly from './ComputerOnly'
 import '../phone.css'
@@ -159,7 +160,7 @@ function WorkspaceLayout() {
             const count = counts[item.label]
             return <Fragment key={item.label}>
               {item.group && <p className="workspace-menu-group">{item.group}</p>}
-              <Link to={item.pages[0].to} aria-current={isActive ? 'page' : undefined} onClick={() => setMenuOpen(false)}><UiIcon name={item.icon} /><span>{item.label}</span>{item.label === 'Today' && <ReviewNotificationBadge />}{count && count.n > 0 && <span className="workspace-menu-count" title={count.what} aria-label={count.what}>{count.n}</span>}</Link>
+              <Link to={item.pages[0].to} aria-current={isActive ? 'page' : undefined} onClick={event => { playIcon(event.currentTarget); setMenuOpen(false) }}><UiIcon name={item.icon} /><span>{item.label}</span>{item.label === 'Today' && <ReviewNotificationBadge />}{count && count.n > 0 && <span className="workspace-menu-count" title={count.what} aria-label={count.what}>{count.n}</span>}</Link>
             </Fragment>
           })}
         </nav>
@@ -180,7 +181,7 @@ function WorkspaceLayout() {
             <span className="workspace-account-avatar" aria-hidden="true">{initials}</span>
             <span className="workspace-account-name"><strong>{accountName}</strong><small>{realRole}</small></span>
           </NavLink>
-          <button ref={accountButton} className="workspace-account-toggle" aria-label="Account options" aria-expanded={accountOpen} aria-controls="workspace-account-options" onClick={() => setAccountOpen(!accountOpen)}><UiIcon name="gear" /></button>
+          <button ref={accountButton} className="workspace-account-toggle" aria-label="Account options" aria-expanded={accountOpen} aria-controls="workspace-account-options" onClick={event => { playIcon(event.currentTarget); setAccountOpen(!accountOpen) }}><UiIcon name="gear" /></button>
         </div>
       </aside>
       <header inert={menuOpen} className="zaid-header workspace-context sticky top-0 z-20 bg-white print:hidden">
@@ -222,7 +223,7 @@ function WorkspaceLayout() {
         <SaveFailed />
       </main>
       {phone && <nav className="phone-bar print:hidden" style={{ gridTemplateColumns: `repeat(${menu.length}, minmax(0, 1fr))` }} aria-label="Main pages">
-        {menu.map(item => <Link key={item.label} to={item.pages[0].to} aria-current={place?.item === item ? 'page' : undefined}>
+        {menu.map(item => <Link key={item.label} to={item.pages[0].to} aria-current={place?.item === item ? 'page' : undefined} onClick={event => playIcon(event.currentTarget)}>
           <UiIcon name={item.icon} /><span>{item.label}</span>{item.label === 'Today' && <ReviewNotificationBadge />}
         </Link>)}
       </nav>}
