@@ -19,7 +19,7 @@ function blocksOf(page: Element): Element[] {
 }
 
 /**
- * Fades a page's blocks in one after another when it opens, once its content has loaded. It runs once per page, so nothing
+ * Fades a page's blocks in one after another when it opens, once its content has loaded. Each block fades once, so nothing
  * replays while someone works. Today has its own version in look.css.
  */
 export function useEntrance(main: RefObject<HTMLElement | null>, pathname: string) {
@@ -32,6 +32,7 @@ export function useEntrance(main: RefObject<HTMLElement | null>, pathname: strin
     if (!root || pathname.endsWith('/plans/room') || matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
     const running: Animation[] = []
+    const played = new Set<Element>()
     const play = (e: Element, index: number) => {
       if (e.getBoundingClientRect().top < innerHeight) running.push(e.animate(RISE, { duration: 480, delay: Math.min(index, 6) * 60, easing: EASE, fill: 'backwards' }))
     }
@@ -48,10 +49,13 @@ export function useEntrance(main: RefObject<HTMLElement | null>, pathname: strin
       const page = layout ? layout.lastElementChild : root
       if (pageDue && page) {
         const blocks = blocksOf(page).filter(e => e !== page && !e.matches('.sr-only'))
-        if (blocks.some(e => !e.matches(loading))) {
-          pageDue = false
-          blocks.forEach((e, i) => play(e, i + (layout && newProject ? 2 : 0)))
-        }
+        const ready = blocks.filter(e => !e.matches(loading))
+        // A heading can show before its list has loaded, so keep watching until the list has had its turn too.
+        if (ready.length) pageDue = ready.length < blocks.length
+        ready.filter(e => !played.has(e)).forEach((e, i) => {
+          played.add(e)
+          play(e, i + (layout && newProject ? 2 : 0))
+        })
       }
       if (!pageDue && (!headingDue || !layout)) watcher.disconnect()
     }
