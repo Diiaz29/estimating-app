@@ -174,7 +174,9 @@
   .dash-do > b { font-size:var(--size-text); font-weight:600; font-variant-numeric:tabular-nums; }
   .zaid-app .dash-do > .index-secondary { min-height:36px; padding:4px 14px; font-size:var(--size-text); }
   .dash-money { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:8px 20px; padding:20px; }
-  .dash-money > p { margin:0; }
+  .dash-money > p { align-self:center; margin:0; }
+  /* Centered in the whole card, the key under the bars included. */
+  .dash-money:has(> .dash-key) > p:first-child { grid-row:1 / 3; grid-column:1; }
   .dash-money > p > strong { display:block; font-size:var(--size-title); line-height:1.1; font-weight:600; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
   .dash-money > p > span { color:var(--z-muted); font-size:var(--size-text); }
   .dash-bars { list-style:none; margin:0; padding:0; display:flex; align-items:flex-end; gap:6px; }
@@ -183,7 +185,7 @@
   .dash-bars small { font-size:var(--size-note); }
   .dash-bars .is-booked i, .dash-key i { background:var(--pop); }
   .dash-bars a:hover i { filter:brightness(1.1); }
-  .zaid-app .dash-money > .dash-key { grid-column:1 / -1; display:flex; align-items:center; justify-content:flex-end; gap:8px; color:var(--z-muted); font-size:var(--size-text); }
+  .zaid-app .dash-money > .dash-key { grid-column:1 / -1; grid-row:2; display:flex; align-items:center; justify-content:flex-end; gap:8px; color:var(--z-muted); font-size:var(--size-text); }
   .dash-key i { width:10px; height:10px; border-radius:3px; }
   .dash-rate { margin:0; padding:0 8px; color:var(--z-muted); font-size:var(--size-text); }
   .dash-rate strong { color:var(--z-ink); font-weight:600; }
