@@ -63,5 +63,7 @@ window.fetch = async (input, init) => {
     if (Array.isArray(entry.b)) entry.b = request.method === 'DELETE' ? (entry.b as Row[]).filter(r => r.id !== id) : (entry.b as Row[]).map(r => r.id === id ? { ...r, ...sent } : r)
     else if (entry.b && (entry.b as Row).id === id) { Object.assign(entry.b as Row, sent); if (request.method === 'PATCH') rows[0] = entry.b as Row & { id: string } }
   }
+  // A charge added here joins the list, so its category can be seen on it.
+  if (request.method === 'POST' && path === 'card_charges') for (const [k, entry] of saved) if (k.includes('|card_charges|') && k.includes('receipts(id)') && Array.isArray(entry.b)) entry.b = [...entry.b, ...rows.map(r => ({ ...r, receipts: null }))]
   return request.headers.get('prefer')?.includes('return=representation') ? answer(single ? rows[0] ?? null : rows) : answer(null, 204)
 }

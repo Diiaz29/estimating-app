@@ -300,11 +300,13 @@ export default function Receipts() {
   }
 
   // A receipt for a card charge starts from what the office entered; only the
-  // job is left to pick, so it is never filed under the wrong one by default.
+  // job (and a category, if nobody knew it) is left to pick, so it is never filed under the wrong one by default.
   useEffect(() => {
     const charge = current?.charge
     if (!charge) return
-    setIsOverhead(false)
+    setIsOverhead(!!charge.overhead_category)
+    if (charge.overhead_category) setOverheadCat(charge.overhead_category)
+    else setCategory(charge.category ?? 'materials')
     setJobId('')
     setAmount(Number(charge.amount).toFixed(2))
     setNote([charge.merchant, charge.note].filter(Boolean).join(', '))
@@ -343,6 +345,7 @@ export default function Receipts() {
     if (!current) return
     URL.revokeObjectURL(current.previewUrl)
     setPending((p) => p.slice(1))
+    if (current.charge) setIsOverhead(false) // the next receipt is not overhead just because this charge was
     resetForm()
   }
 
@@ -545,7 +548,7 @@ export default function Receipts() {
   // the job name may belong to a finished job, or the receipt to no job at all
   const placeOf = (r: Receipt) => r.is_overhead ? 'overhead' : jobById.get(r.bid_id ?? '')?.name ?? 'another job'
   const cardCharges = <CardCharges charges={charges} error={chargesError} retry={() => void loadCharges()} preview={chargesPreview}
-    receipts={receipts} cards={methods} people={people} placeOf={placeOf} canAdd={reconciles} adding={addingCharge} onAdding={setAddingCharge} canUpload={canSchedule || isOffice} uploading={uploading}
+    receipts={receipts} cards={methods} people={people} overheadCategories={catNames} placeOf={placeOf} canAdd={reconciles} adding={addingCharge} onAdding={setAddingCharge} canUpload={canSchedule || isOffice} uploading={uploading}
     onFile={(charge, file) => void stageFiles([file], charge)} onUse={settleCharge} />
   // the total printed on the receipt, when it is not what the card was charged
   const chargeDiffers = current?.charge && current.found?.total != null && Math.round(current.found.total * 100) !== Math.round(Number(current.charge.amount) * 100)
@@ -624,7 +627,7 @@ export default function Receipts() {
           {current.read.state === 'reading' && <p role="status">Reading the receipt…</p>}
           {current.read.state === 'read' && <p>Read: {current.read.detail}</p>}
           {current.read.state === 'failed' && <p title={current.read.detail}>Couldn't read this one. Fill in the fields by hand.</p>}
-          {current.charge && <p>For the {current.charge.merchant} charge of {fmtMoney(Number(current.charge.amount))}. Pick the job, then save.</p>}
+          {current.charge && <p>For the {current.charge.merchant} charge of {fmtMoney(Number(current.charge.amount))}. {current.charge.overhead_category ? 'Check it, then save.' : 'Pick the job, then save.'}</p>}
           {chargeDiffers && <p className="receipt-hint">This receipt says {fmtMoney(current.found!.total!)}, not {fmtMoney(Number(current.charge!.amount))}. Check that it is the right one.</p>}
           {noCard && <p>No card is on file for you. Save it anyway, and the office will sort out which card it went on.</p>}
           {pending.length > 1 && <p>{pending.length - 1} more waiting after this one</p>}
@@ -635,7 +638,7 @@ export default function Receipts() {
             <div className="is-wide">
               <label>Overhead category
                 <select value={overheadCat} onChange={(e) => setOverheadCat(e.target.value)} className="input">
-                  {catNames.map((c) => (
+                  {(overheadCat && !catNames.includes(overheadCat) ? [...catNames, overheadCat] : catNames).map((c) => (
                     <option key={c} value={c}>{c}</option>
                   ))}
                 </select>

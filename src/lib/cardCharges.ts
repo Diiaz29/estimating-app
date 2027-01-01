@@ -1,6 +1,7 @@
 import { fmtMoney } from './format'
 import { readAll } from './readAll'
 import { parseDay } from './schedule'
+import { capital, CATEGORY_LABEL, type ReceiptCategory } from './receiptList'
 import { supabase } from './supabase'
 
 /** A card charge the office entered that has no receipt yet. */
@@ -12,6 +13,9 @@ export interface CardCharge {
   amount: number
   note: string | null
   assigned_to: string | null
+  /** what it was for, if the office knew: a job cost, or one of the shop's overhead categories, never both */
+  category: ReceiptCategory | null
+  overhead_category: string | null
   created_at: string
 }
 export type NewCardCharge = Omit<CardCharge, 'id' | 'created_at'>
@@ -22,6 +26,15 @@ interface FiledReceipt { id: string; amount: number | null; receipt_date: string
 export function chargesFor(charges: CardCharge[], userId: string | undefined, isAdmin: boolean) {
   return charges.filter(c => c.assigned_to ? c.assigned_to === userId : isAdmin)
 }
+
+/** A charge's category as one drop-down value, and back. Overhead names are the shop's own, so they can match a job category. */
+export const categoryValue = (c: Pick<CardCharge, 'category' | 'overhead_category'>) => c.overhead_category ? `overhead:${c.overhead_category}` : c.category ? `job:${c.category}` : ''
+export const fromCategoryValue = (value: string): Pick<CardCharge, 'category' | 'overhead_category'> => ({
+  category: value.startsWith('job:') ? value.slice(4) as ReceiptCategory : null,
+  overhead_category: value.startsWith('overhead:') ? value.slice(9) : null,
+})
+export const chargeCategoryName = (c: Pick<CardCharge, 'category' | 'overhead_category'>) =>
+  c.overhead_category ? `${capital(c.overhead_category)} (overhead)` : c.category ? CATEGORY_LABEL[c.category] : null
 
 const DAY = 86_400_000
 /** The closest receipt already filed that looks like this charge: same amount, within a week, not on another card. */
@@ -54,7 +67,7 @@ const isPreview = async () => import.meta.env.DEV
 export async function loadOpenCharges(): Promise<{ charges: CardCharge[]; preview: boolean }> {
   if (await isPreview()) return { charges: previewCharges(), preview: true }
   const rows = await readAll<CardCharge & { receipts: unknown }>((a, b) => supabase!.from('card_charges')
-    .select('id,payment_method_id,charged_on,merchant,amount,note,assigned_to,created_at,receipts(id)')
+    .select('id,payment_method_id,charged_on,merchant,amount,note,assigned_to,category,overhead_category,created_at,receipts(id)')
     .is('receipts', null).order('charged_on').order('created_at').order('id').range(a, b))
   return { charges: rows.map(({ receipts: _none, ...charge }) => charge), preview: false }
 }

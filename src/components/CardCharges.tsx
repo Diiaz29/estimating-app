@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { addCharge, likelyReceipt, removeCharge, type CardCharge } from '../lib/cardCharges'
+import { addCharge, chargeCategoryName, fromCategoryValue, likelyReceipt, removeCharge, type CardCharge } from '../lib/cardCharges'
 import { fmtMoney } from '../lib/format'
 import { errorMessage } from '../lib/loadResults'
 import { profileName } from '../lib/profileName'
+import { capital, CATEGORIES, CATEGORY_LABEL } from '../lib/receiptList'
 import { parseDay, toDay } from '../lib/schedule'
 import type { Profile } from '../lib/types'
 import ConfirmDialog from './ConfirmDialog'
@@ -21,6 +22,8 @@ interface Props<R extends FiledReceipt> {
   receipts: R[]
   cards: Card[]
   people: ChargePerson[]
+  /** the shop's own names for overhead */
+  overheadCategories: string[]
   /** where a filed receipt went, in words */
   placeOf: (receipt: R) => string
   /** office and admin enter and remove charges */
@@ -38,7 +41,7 @@ interface Props<R extends FiledReceipt> {
 const shortDay = (iso: string) => parseDay(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 
 /** Card charges with no receipt yet: the office adds them, the card holder uploads the receipt and picks the job. */
-export default function CardCharges<R extends FiledReceipt>({ charges, error, retry, preview, receipts, cards, people, placeOf, canAdd, adding, onAdding, canUpload, uploading, onFile, onUse }: Props<R>) {
+export default function CardCharges<R extends FiledReceipt>({ charges, error, retry, preview, receipts, cards, people, overheadCategories, placeOf, canAdd, adding, onAdding, canUpload, uploading, onFile, onUse }: Props<R>) {
   const [removing, setRemoving] = useState<CardCharge | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
@@ -66,7 +69,7 @@ export default function CardCharges<R extends FiledReceipt>({ charges, error, re
     {preview && <p className="card-charges-note">Preview: charges you add here stay in this browser and do not reach the live app.</p>}
     {error && <p className="card-charges-note" role="alert">Card charges could not be loaded. {error} <button type="button" className="index-secondary" onClick={retry}>Retry</button></p>}
     {problem && <p className="card-charges-note" role="alert">{problem}</p>}
-    {adding && <ChargeForm cards={cards.filter(c => c.active)} people={people} onClose={() => onAdding(false)} onAdded={retry} />}
+    {adding && <ChargeForm cards={cards.filter(c => c.active)} people={people} overheadCategories={overheadCategories} onClose={() => onAdding(false)} onAdded={retry} />}
 
     {charges.length > 0 && <ul>{charges.map(charge => {
       const match = canUpload ? likelyReceipt(charge, receipts) : null
@@ -75,7 +78,7 @@ export default function CardCharges<R extends FiledReceipt>({ charges, error, re
       return <li key={charge.id}>
         <div className="card-charge-what">
           <strong>{charge.merchant}</strong>
-          <p>{[shortDay(charge.charged_on), card, canAdd && (person ? `waiting on ${person}` : 'nobody named'), charge.note].filter(Boolean).join(', ')}</p>
+          <p>{[shortDay(charge.charged_on), chargeCategoryName(charge), card, canAdd && (person ? `waiting on ${person}` : 'nobody named'), charge.note].filter(Boolean).join(', ')}</p>
         </div>
         <span className="card-charge-amount">{fmtMoney(Number(charge.amount))}</span>
         <div className="card-charge-actions">
@@ -104,13 +107,14 @@ export default function CardCharges<R extends FiledReceipt>({ charges, error, re
 type Field = 'card' | 'date' | 'merchant' | 'amount' | 'person'
 
 /** Stays open after each charge, so a whole statement can be typed in one go. */
-function ChargeForm({ cards, people, onClose, onAdded }: { cards: Card[]; people: ChargePerson[]; onClose: () => void; onAdded: () => void }) {
+function ChargeForm({ cards, people, overheadCategories, onClose, onAdded }: { cards: Card[]; people: ChargePerson[]; overheadCategories: string[]; onClose: () => void; onAdded: () => void }) {
   const only = cards.length === 1 ? cards[0] : null
   const [card, setCard] = useState(only?.id ?? '')
   const [person, setPerson] = useState(only?.owner_id ?? '')
   const [date, setDate] = useState(() => toDay(new Date()))
   const [merchant, setMerchant] = useState('')
   const [amount, setAmount] = useState('')
+  const [category, setCategory] = useState('')
   const [note, setNote] = useState('')
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({})
   const [saving, setSaving] = useState(false)
@@ -137,9 +141,9 @@ function ChargeForm({ cards, people, onClose, onAdded }: { cards: Card[]; people
     if (first) return focus(first)
     setSaving(true)
     try {
-      await addCharge({ payment_method_id: card || null, charged_on: date, merchant: merchant.trim(), amount: Math.round(value * 100) / 100, note: note.trim() || null, assigned_to: person })
+      await addCharge({ payment_method_id: card || null, charged_on: date, merchant: merchant.trim(), amount: Math.round(value * 100) / 100, note: note.trim() || null, assigned_to: person, ...fromCategoryValue(category) })
       setMessage({ text: `Added ${merchant.trim()}, ${fmtMoney(value)}. Enter the next one, or press Done.`, failed: false })
-      setMerchant(''); setAmount(''); setNote('')
+      setMerchant(''); setAmount(''); setCategory(''); setNote('')
       onAdded()
       focus('merchant')
     } catch (e) { setMessage({ text: `The charge was not saved. ${errorMessage(e)}`, failed: true }) } finally { setSaving(false) }
@@ -168,6 +172,13 @@ function ChargeForm({ cards, people, onClose, onAdded }: { cards: Card[]; people
       <input className="input" {...field('amount')} inputMode="text" autoComplete="off" value={amount} onChange={e => setAmount(e.target.value)}
         onBlur={() => { if (amount.trim() && Number.isFinite(value)) setAmount(value.toFixed(2)) }} />{problem('amount')}
     </label>
+    <label>Category (optional)
+      <select className="input" value={category} onChange={e => setCategory(e.target.value)}>
+        <option value="">Decide with the receipt</option>
+        <optgroup label="For a job">{CATEGORIES.map(c => <option key={c} value={`job:${c}`}>{CATEGORY_LABEL[c]}</option>)}</optgroup>
+        {overheadCategories.length > 0 && <optgroup label="Overhead">{overheadCategories.map(c => <option key={c} value={`overhead:${c}`}>{capital(c)}</option>)}</optgroup>}
+      </select>
+    </label>
     <label>Who has the receipt?
       <select className="input" {...field('person')} value={person} onChange={e => setPerson(e.target.value)}>
         <option value="">Choose a person</option>
@@ -175,7 +186,7 @@ function ChargeForm({ cards, people, onClose, onAdded }: { cards: Card[]; people
       </select>{problem('person')}
       {cannotFile && <span className="card-charge-hint">They can't add receipts in the app. Upload it here once they give it to you.</span>}
     </label>
-    <label>Note (optional)
+    <label className="is-wide">Note (optional)
       <input className="input" maxLength={1000} autoComplete="off" value={note} onChange={e => setNote(e.target.value)} />
     </label>
     <div className="card-charge-form-foot">

@@ -35,7 +35,7 @@ export const parseMoney = (s: string): number | null => {
 export type ReceiptView = 'all' | 'unchecked' | 'card' | 'amount'
 export type ReceiptGrouping = 'date' | 'job' | 'card'
 
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 export const categoryName = (r: Receipt) => r.is_overhead ? capital(r.overhead_category ?? 'other') : CATEGORY_LABEL[r.category]
 /** What it is, or the uploaded file's own name when nobody said. */
 export const receiptName = (r: Receipt) => r.note || r.file_path.split('/').pop()?.replace(/^\d+_/, '') || 'Receipt'
