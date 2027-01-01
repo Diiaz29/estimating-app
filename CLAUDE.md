@@ -34,7 +34,7 @@ them by key. When adding a pricing behavior, add a setting — don't inline a co
   is its tested maths, `src/lib/planMarks.ts` saves scales and measurements (in the sheet's own units, before turning or
   zooming), and `src/lib/pdf.ts` is the only place that sets up pdf.js.
 - `src/pages/Finances.tsx` — the page named "Accounting" on screen, admin-only, read from QuickBooks. `src/lib/finances.ts` is its tested maths. It calls a
-  `read-books` server function that doesn't exist yet, so outside the preview it says QuickBooks isn't connected.
+  `read-books` server function that doesn't exist yet, so for now it says QuickBooks isn't connected.
   `src/lib/bookLinks.ts` matches QuickBooks jobs to SpotOn jobs by id (`quickbooks_job_links`, admins only); a job's Costs page
   (`Actuals.tsx`) is `JobMoney.tsx` (contract, paid, spent, profit; admins only) above `JobCosts.tsx` (one list of costs that opens to receipts and hours).
 - `src/pages/Receipts.tsx` — adding receipts and the expense report. The rows are `src/components/ReceiptList.tsx`, editing one is

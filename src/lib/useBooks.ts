@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import type { Books } from './finances'
 import { supabase } from './supabase'
 
-/** Reads the shop's QuickBooks figures. The server side of this (`read-books`) does not exist yet, so only the preview
- * answers; until it is built and QuickBooks is connected, the page says so instead of showing made-up figures. */
+/** Reads the shop's QuickBooks figures. The server side of this (`read-books`) does not exist yet, so until
+ * it is built and QuickBooks is connected, the page says so instead of showing made-up figures. */
 export function useBooks(enabled = true) {
   const [books, setBooks] = useState<Books | null>(null)
   const [loading, setLoading] = useState(enabled)
