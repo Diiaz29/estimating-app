@@ -25,7 +25,7 @@ const source: Source = {
     { Id: '101', DocNumber: '2', TxnDate: '2025-06-01', DueDate: '2025-07-01', CustomerRef: { value: '2' }, TotalAmt: 400, Balance: 0 },
     { Id: '102', DocNumber: '3', TxnDate: '2026-12-01', DueDate: '2027-01-15', CustomerRef: { value: '3' }, TotalAmt: 500, Balance: 0 },
   ],
-  salesReceipts: [], refundReceipts: [],
+  salesReceipts: [], refundReceipts: [], deposits: [],
   creditMemos: [{ Id: '110', TxnDate: '2026-12-02', CustomerRef: { value: '3' }, TotalAmt: 50, Balance: 0 }],
   payments: [{ Id: '120', TxnDate: '2026-12-03', CustomerRef: { value: '2' }, TotalAmt: 550 }, { Id: '121', TxnDate: '2026-12-03', CustomerRef: { value: '3' }, TotalAmt: 0 }],
   estimates: [{ Id: '130', DocNumber: '9', TxnDate: '2026-10-01', ExpirationDate: '2026-11-01', TxnStatus: 'Pending', CustomerRef: { value: '4' }, TotalAmt: 900 }, { Id: '131', TxnDate: '2026-10-01', TxnStatus: 'Closed', TotalAmt: 1 }],
@@ -60,6 +60,13 @@ it('works out each job before tax, for the year and for the whole job', () => {
   expect(job('2').costs.map(c => [c.vendor, c.note, c.amount, c.account])).toEqual([['SUPPLY', 'hinges', 200, 'Supplies & Materials'], ['GLASS', '', 75, 'Job Supplies']])
   // A credit that was used lowers both sides.
   expect(job('3')).toMatchObject({ name: 'COPPER KETTLE', customer: 'COPPER KETTLE', income: 450, profit: 410, invoiced: 450, paid: 450 })
+})
+it('counts money deposited straight into income, but not deposits of payments already counted', () => {
+  const line = (account: string, customer: string, amount: number) => ({ Amount: amount, DepositLineDetail: { AccountRef: { value: account }, Entity: { value: customer } } })
+  const { jobs } = buildBooks({ ...source, accounts: [...source.accounts, { Id: '40', Name: 'Sales', AccountType: 'Income', Classification: 'Revenue' }],
+    deposits: [{ Id: '300', TxnDate: '2026-09-01', Line: [line('40', '4', 120), line('20', '4', 999), { Amount: 550 }] }, { Id: '301', TxnDate: '2025-09-01', Line: [line('40', '4', 30)] }] }, 2026, '2026-12-31')
+  expect(jobs.find(j => j.id === '4')).toMatchObject({ income: 120, profit: 120, invoiced: 150, paid: 150 })
+  expect(jobs.find(j => j.id === '2')).toMatchObject({ income: 1000, paid: 900 })
 })
 it('keeps costs with no job, and accounts for every dollar in the report', () => {
   expect(books.charges.map(c => [c.id, c.note, c.amount])).toEqual([['purchase-200-2', 'memo', 30], ['purchase-201-1', 'returned', -10], ['rest', expect.stringContaining('Payroll'), 305]])

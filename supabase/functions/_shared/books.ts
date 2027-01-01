@@ -7,6 +7,7 @@ export interface QbLine {
   Id?: string; Amount?: number; Description?: string; DetailType?: string
   AccountBasedExpenseLineDetail?: ExpenseDetail
   ItemBasedExpenseLineDetail?: ExpenseDetail
+  DepositLineDetail?: { AccountRef?: Ref; Entity?: Ref }
   JournalEntryLineDetail?: { PostingType: 'Debit' | 'Credit'; AccountRef?: Ref; Entity?: { Type?: string; EntityRef?: Ref } }
 }
 export interface QbTxn {
@@ -23,7 +24,7 @@ export interface QbReport { Columns?: { Column?: { ColTitle?: string; ColType?: 
 
 export interface Source {
   customers: QbCustomer[]; accounts: QbAccount[]; items: QbItem[]
-  invoices: QbTxn[]; salesReceipts: QbTxn[]; creditMemos: QbTxn[]; refundReceipts: QbTxn[]; payments: QbTxn[]; estimates: QbTxn[]
+  invoices: QbTxn[]; salesReceipts: QbTxn[]; creditMemos: QbTxn[]; refundReceipts: QbTxn[]; payments: QbTxn[]; estimates: QbTxn[]; deposits: QbTxn[]
   purchases: QbTxn[]; bills: QbTxn[]; vendorCredits: QbTxn[]; journals: QbTxn[]
   /** The year's profit and loss, a column for each month and a total. */
   profitAndLoss: QbReport
@@ -109,6 +110,12 @@ export function buildBooks(source: Source, year: number, today: string) {
     ...source.invoices.map(t => sale(t, 1, t.Balance ?? 0)), ...source.salesReceipts.map(t => sale(t, 1, 0)),
     // An applied credit has already lowered the invoice's balance, so it lowers what was invoiced and what counts as paid alike.
     ...source.creditMemos.map(t => sale(t, -1, t.Balance ?? 0)), ...source.refundReceipts.map(t => sale(t, -1, 0)),
+    // Money put straight into income from the bank, with a customer on it but no invoice. Deposits of invoice payments don't land in income.
+    ...source.deposits.flatMap(t => (t.Line ?? []).flatMap(line => {
+      const detail = line.DepositLineDetail
+      if (!detail?.Entity || accounts.get(detail.AccountRef?.value ?? '')?.Classification !== 'Revenue') return []
+      return [{ job: detail.Entity.value, date: t.TxnDate, amount: line.Amount ?? 0, paid: line.Amount ?? 0 }]
+    })),
   ]
   const jobIds = new Set([...sales.map(s => s.job), ...costs.map(c => c.job ?? '')].filter(id => customers.has(id)))
   const sum = <T>(rows: T[], amount: (row: T) => number) => cents(rows.reduce((total, row) => total + amount(row), 0))

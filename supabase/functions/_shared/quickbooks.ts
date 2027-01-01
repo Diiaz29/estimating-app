@@ -157,13 +157,13 @@ export async function readBooks(db: Db, row: Connection, year: number, today: st
   const everything = ' where Active in (true, false)'
   const end = today.startsWith(String(year)) ? today : `${year}-12-31`
   // In small groups: QuickBooks allows ten calls at a time.
-  const [customers, accounts, items, invoices, salesReceipts, creditMemos, refundReceipts] = await Promise.all([
-    all('Customer', everything), all('Account', everything), all('Item', everything), all('Invoice'), all('SalesReceipt'), all('CreditMemo'), all('RefundReceipt')])
+  const [customers, accounts, items, invoices, salesReceipts, creditMemos, refundReceipts, deposits] = await Promise.all([
+    all('Customer', everything), all('Account', everything), all('Item', everything), all('Invoice'), all('SalesReceipt'), all('CreditMemo'), all('RefundReceipt'), all('Deposit')])
   const [payments, estimates, purchases, bills, vendorCredits, journals, profitAndLoss, balanceSheet] = await Promise.all([
     all('Payment'), all('Estimate'), all('Purchase'), all('Bill'), all('VendorCredit'), all('JournalEntry'),
     get('reports/ProfitAndLoss', { start_date: `${year}-01-01`, end_date: end, summarize_column_by: 'Month', accounting_method: 'Accrual' }),
     get('reports/BalanceSheet', { start_date: `${today.slice(0, 4)}-01-01`, end_date: today, accounting_method: 'Accrual' })])
-  const source = { customers, accounts, items, invoices, salesReceipts, creditMemos, refundReceipts, payments, estimates, purchases, bills, vendorCredits, journals, profitAndLoss, balanceSheet } as Source
+  const source = { customers, accounts, items, invoices, salesReceipts, creditMemos, refundReceipts, deposits, payments, estimates, purchases, bills, vendorCredits, journals, profitAndLoss, balanceSheet } as Source
   return buildBooks(source, year, today)
 }
 export const remember = (db: Db, books: Record<string, unknown>, year: number) =>
