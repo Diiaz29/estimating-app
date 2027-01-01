@@ -68,6 +68,9 @@
   .room-nav-flag { margin-left:5px; color:#9a4d00; }
   .dark .room-nav-flag { color:#eab178; }
 
+  /* roomMotion.ts decides where the page sits when a room opens, not the browser */
+  .zaid-estimate { overflow-anchor:none; }
+
   /* Room heading */
   .room-head { padding-bottom:12px; }
   .room-facts { margin:0; color:var(--z-muted); font-size:var(--size-text); }
