@@ -135,6 +135,13 @@
   .zaid-app .workspace-section-tabs a:hover, .zaid-app.workspace-shell .workspace-project-primary a:hover { background:color-mix(in oklab, var(--z-soft) 70%, transparent); }
   .zaid-app .workspace-section-tabs a[aria-current=page], .zaid-app.workspace-shell .workspace-project-primary a[aria-current=page] { background:var(--z-accent); color:var(--z-on-accent); }
 
+  /* The highlight flows from tab to tab (useLiquidTabs.ts). While it does, the tabs are plain and the blob above them carries the color. */
+  .zaid-app .is-flowing { position:relative; }
+  .zaid-app .is-flowing.is-flowing.is-flowing > :is(a, button) { background:transparent !important; box-shadow:none !important; color:var(--tab-idle) !important; transition:none !important; }
+  .zaid-app .is-settling > :is(a, button) { transition:none !important; }
+  .zaid-app .tab-blob { position:absolute; top:0; left:0; pointer-events:none; }
+  .zaid-app .tab-blob > :is(a, button) { position:absolute !important; display:flex; align-items:center; justify-content:center; box-sizing:border-box; margin:0; background:transparent !important; box-shadow:none !important; white-space:nowrap; transition:none !important; }
+
   /* ---- Today ---- */
   .dash { max-width:1480px; gap:24px; margin:0 auto; }
   .dash-head { display:flex; align-items:flex-end; justify-content:space-between; gap:16px 32px; margin-bottom:8px; }
@@ -338,7 +345,7 @@
   .zaid-app.phone-mode .project-header:not(.is-compact) .project-header-progress { margin-top:0; }
   .zaid-app.phone-mode .workspace-project-nav { margin:12px 0 16px; padding:0; }
   .zaid-app.phone-mode .workspace-project-primary { flex-wrap:nowrap; }
-  .zaid-app.phone-mode .workspace-project-primary:has(> :nth-child(5)) a { padding:0 8px; font-size:var(--size-text); }
+  .zaid-app.phone-mode .workspace-project-primary:has(> a:nth-of-type(5)) a { padding:0 8px; font-size:var(--size-text); }
   .zaid-app.phone-mode :is(.phone-estimate dl, .estimate-summary-panel, .phone-room, .phone-note-page, .phone-more > ul):not(.light-doc *) { border-radius:16px; box-shadow:var(--card-shadow); }
 
   @media (prefers-reduced-transparency:reduce) { .zaid-app.workspace-shell { --glass:var(--z-paper); } }

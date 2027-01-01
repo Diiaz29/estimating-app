@@ -45,6 +45,7 @@ them by key. When adding a pricing behavior, add a setting — don't inline a co
   Estimate, money spent on a job's Costs. `src/lib/ring.ts` is its tested geometry, `src/lib/moneyParts.ts` splits a price or a job.
 - `src/components/RollingMoney.tsx` — wraps every large dollar amount (20px and up) so its digits roll into place. Use it for new ones, never on
   customer documents or the total under the Jobs title. `src/lib/rollDigits.ts` is its tested logic.
+- `src/lib/useLiquidTabs.ts` — the blob that carries the highlight between filled-in tabs, on every such row without per-page code. `src/lib/liquid.ts` is its tested shape.
 - `src/pages/*` — one file per screen; `src/pages/libraries/*` for the library screens.
 - `src/components/*` — shared UI (Layout, LibraryBits with staleness badges, ConfirmDialog, etc.).
 - `supabase/migrations/*` — ordered SQL (0001–0017). Each adds tables + RLS. Add new migrations,

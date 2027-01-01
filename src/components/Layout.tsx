@@ -14,6 +14,7 @@ import { setFullVersion, useVersion } from '../lib/phone'
 import { matchStatusBar } from '../lib/nativeApp'
 import { playIcon } from '../lib/iconMotion'
 import { useEntrance } from '../lib/useEntrance'
+import { useLiquidTabs } from '../lib/useLiquidTabs'
 import ComputerOnly from './ComputerOnly'
 import '../phone.css'
 import '../today.css'
@@ -111,6 +112,7 @@ function WorkspaceLayout() {
 
   const main = useRef<HTMLElement>(null)
   useEntrance(main, pathname)
+  useLiquidTabs(main)
 
   // phone tab strip: keep the active tab in view
   const tabStrip = useRef<HTMLElement>(null)
