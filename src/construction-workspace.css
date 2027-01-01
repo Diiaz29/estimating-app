@@ -107,7 +107,9 @@
   .construction-heading-actions { display:flex; align-items:center; gap:10px; flex-shrink:0; }
   .zaid-app :is(.index-primary,.index-secondary) { border-radius:4px; font-size:var(--size-text); min-height:36px; padding:8px 12px; }
   .zaid-app :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=hidden],[type=button],[type=submit],[type=reset],[type=image]),select,textarea):focus:not(.light-doc *) { outline:2px solid var(--z-accent); outline-offset:1px; box-shadow:none; border-color:var(--z-accent); }
-  .zaid-app .index-search:has(input:focus-visible) { border-color:var(--z-accent); }
+  /* One ring, around the whole box. */
+  .zaid-app .index-search:has(input:focus-visible) { border-color:var(--z-accent); outline:2px solid var(--z-accent); outline-offset:1px; }
+  .zaid-app .index-search input:focus-visible:not(.light-doc *) { outline:none; }
   .zaid-app :is(.index-primary,.index-secondary) svg { width:16px; height:16px; }
   .construction-overview { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(280px,1fr); gap:20px; align-items:start; }
   .construction-overview-column { display:flex; flex-direction:column; gap:20px; min-width:0; }

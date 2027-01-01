@@ -4,11 +4,12 @@ import { fmtMoney } from '../lib/format'
 import { categoryName, groupReceipts, periodStart, receiptName, type Receipt, type ReceiptGrouping } from '../lib/receiptList'
 import { parseDay, toDay } from '../lib/schedule'
 import { ListGroup } from './ListBits'
+import Found from './Found'
 
 export interface ReceiptJob { id: string; job_number: string | null; name: string }
 
 /** Receipts as plain rows. Pressing a name opens it, so nothing on the list itself needs a box around it. */
-export default function ReceiptList({ rows, by, span, jobs, cards, cardName, personName, checkbox, onOpen, onView }: {
+export default function ReceiptList({ query, rows, by, span, jobs, cards, cardName, personName, checkbox, onOpen, onView }: {
   rows: Receipt[]
   by: ReceiptGrouping
   /** how the newest-first list is split: weeks inside one month, months across all of them */
@@ -21,6 +22,8 @@ export default function ReceiptList({ rows, by, span, jobs, cards, cardName, per
   personName: (r: Receipt) => string | null
   /** the QuickBooks checkmark, for the people who keep the books */
   checkbox?: (r: Receipt) => ReactNode
+  /** what was searched for, to highlight */
+  query: string
   onOpen: (r: Receipt) => void
   onView: (r: Receipt) => void
 }) {
@@ -40,6 +43,7 @@ export default function ReceiptList({ rows, by, span, jobs, cards, cardName, per
     return job ? <Link to={`/bids/${key}/actuals`}>{job.name}</Link> : 'Overhead'
   }
   const place = (r: Receipt) => r.is_overhead ? 'Overhead' : jobs.get(r.bid_id ?? '')?.name ?? 'No job'
+  const mark = (text: string | null | undefined) => text ? <Found query={query} words>{text}</Found> : null
   const year = new Date().getFullYear()
   const day = (iso: string) => parseDay(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(parseDay(iso).getFullYear() !== year && { year: 'numeric' }) })
 
@@ -50,10 +54,10 @@ export default function ReceiptList({ rows, by, span, jobs, cards, cardName, per
         const name = receiptName(r), person = personName(r)
         return <tr key={r.id}>
           <td className="is-day">{r.receipt_date ? day(r.receipt_date) : 'No date'}</td>
-          <td className="is-name"><button type="button" onClick={() => onOpen(r)}>{name}</button>{by !== 'job' && <small>{place(r)}</small>}</td>
-          <td className="is-extra">{categoryName(r)}</td>
-          <td>{cardName(r.payment_method_id) ?? <span className="is-muted">No card</span>}{person && <small>{person}</small>}</td>
-          <td className="is-number is-end">{r.amount == null ? 'No amount' : <strong>{fmtMoney(Number(r.amount))}</strong>}</td>
+          <td className="is-name"><button type="button" onClick={() => onOpen(r)}>{mark(name)}</button>{by !== 'job' && <small>{mark(place(r))}</small>}</td>
+          <td className="is-extra">{mark(categoryName(r))}</td>
+          <td>{mark(cardName(r.payment_method_id)) ?? <span className="is-muted">No card</span>}{person && <small>{mark(person)}</small>}</td>
+          <td className="is-number is-end">{r.amount == null ? 'No amount' : <strong>{mark(fmtMoney(Number(r.amount)))}</strong>}</td>
           {checkbox && <td className="is-check" data-label="In QuickBooks">{checkbox(r)}</td>}
           <td className="is-action"><button type="button" className="records-quiet" aria-label={`View the file: ${name}`} onClick={() => onView(r)}>View</button></td>
         </tr>

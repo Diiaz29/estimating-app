@@ -750,7 +750,7 @@ export default function Receipts() {
             </select>
             <p>{visible.length} {visible.length === 1 ? 'receipt' : 'receipts'}, <strong>{fmtMoney(sumReceipts(visible))}</strong></p>
           </div>
-          {visible.length ? <ReceiptList rows={visible} by={grouping} span={month === 'all' ? 'month' : 'week'} jobs={jobById} cards={methods.map((m) => m.id)} cardName={methodName} personName={personName}
+          {visible.length ? <ReceiptList query={query} rows={visible} by={grouping} span={month === 'all' ? 'month' : 'week'} jobs={jobById} cards={methods.map((m) => m.id)} cardName={methodName} personName={personName}
             checkbox={reconciles ? quickBooksCheckbox : undefined} onOpen={(r) => setOpenId(r.id)} onView={(r) => void viewFile(r)} />
             : <ListEmpty title={filtered || inMonth.length ? 'Nothing here' : month === 'all' ? 'No receipts yet' : `No receipts in ${monthTitle}`}
               action={filtered ? <button type="button" className="index-secondary" onClick={clearFilters}>Clear search and filters</button> : undefined}>

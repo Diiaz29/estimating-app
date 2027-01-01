@@ -17,6 +17,7 @@ import ShopInventory from '../components/ShopInventory'
 import UiIcon from '../components/UiIcon'
 import '../shop-phone.css'
 import { priceFree } from '../lib/priceFree'
+import Found from '../components/Found'
 
 type Person = { id: string; first_name: string | null; last_name: string | null; email: string }
 type View = OrderStatus | 'all'
@@ -167,9 +168,9 @@ function Orders() {
           const job = row.bid_id ? jobMap.get(row.bid_id) : undefined
           const moved = before.get(row.id)
           return <tr key={row.id}>
-            <td className="is-name"><strong>{row.title}</strong>{orderNote(row.notes).trim() && <small className={canReceive ? 'records-note' : undefined}>{orderNote(row.notes).trim()}</small>}</td>
+            <td className="is-name"><strong><Found query={search}>{row.title}</Found></strong>{orderNote(row.notes).trim() && <small className={canReceive ? 'records-note' : undefined}><Found query={search}>{orderNote(row.notes).trim()}</Found></small>}</td>
             <td className="is-number is-end">{Number(row.quantity).toLocaleString()} {row.unit}</td>
-            <td>{job ? <Link to={`/bids/${job.id}`}>{job.name}<small className="code-text">{job.job_number}</small></Link> : destination(row)}</td>
+            <td>{job ? <Link to={`/bids/${job.id}`}><Found query={search}>{job.name}</Found><small className="code-text"><Found query={search}>{job.job_number}</Found></small></Link> : destination(row)}</td>
             <td className="is-muted is-extra">{personName(row.requested_by)}</td>
             <td><OrderState row={row} today={today} edit={canSchedule ? async expected_on => {
               const { bid_id, title, quantity, unit, notes, status } = row

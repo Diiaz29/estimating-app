@@ -16,6 +16,7 @@ import { useAutosave } from '../../lib/useAutosave'
 import { checkAssembly } from './AssemblyDetail'
 import type { Assembly } from '../../lib/types'
 import { sentenceCase } from '../../lib/libraryPrices'
+import Found from '../../components/Found'
 
 const categoryNumbers = new Map([
   ['Base Cabinets', '10'],
@@ -268,8 +269,8 @@ export default function Assemblies() {
               const previewRow = previewAssemblies.find(row => row.id === a.id)
               return <tr key={a.id}>
                 <td className="is-name">
-                  {previewRow ? <strong>{a.name}</strong> : <Link to={`/libraries/assemblies/${a.id}`}>{a.name}</Link>}
-                  {(productNumber || previewRow) && <small>{productNumber && <span className="code-text">{productNumber}</span>}{previewRow && ' Preview'}</small>}
+                  {previewRow ? <strong><Found query={query} words>{a.name}</Found></strong> : <Link to={`/libraries/assemblies/${a.id}`}><Found query={query} words>{a.name}</Found></Link>}
+                  {(productNumber || previewRow) && <small>{productNumber && <span className="code-text"><Found query={query} words>{productNumber}</Found></span>}{previewRow && ' Preview'}</small>}
                 </td>
                 <td data-label="Priced per">{a.pricing_unit === 'EA' ? 'Box' : a.pricing_unit === 'LF' ? 'Foot' : 'Sq ft'}</td>
                 {canEdit && !previewRow ? <AssemblyMinutesEditor assembly={a} onSaved={minutes => {

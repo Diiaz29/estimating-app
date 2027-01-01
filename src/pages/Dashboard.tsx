@@ -24,6 +24,7 @@ import { initials, splitTodos, todayHeadline } from '../lib/todayView'
 import { useToday } from '../lib/useToday'
 import { useWonJobContracts } from '../lib/useWonJobContracts'
 import { loadWorkingEstimateTotals } from '../lib/workingEstimates'
+import Headline from '../components/Headline'
 import '../today.css'
 
 interface GcLink { bid_id: string; won_through: boolean; customer: { company: string } | null }
@@ -172,7 +173,7 @@ export default function Dashboard() {
       <header className="dash-head">
         <div>
           <p className="dash-date">{today.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
-          <h2 className="dash-headline" role="status">{lead} <span>{loading ? 'Checking the rest…' : more}</span></h2>
+          <Headline lead={lead} loading={loading}>{loading ? 'Checking the rest…' : more}</Headline>
         </div>
         <div className="dash-actions">
           {canManageBids && <button className="index-secondary" onClick={() => setShowNew(true)}>New bid</button>}

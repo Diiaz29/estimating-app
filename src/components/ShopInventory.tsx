@@ -17,6 +17,7 @@ import RequestForm, { type OrderJob } from './RequestForm'
 import UiIcon from './UiIcon'
 import '../material-orders.css'
 import { priceFree } from '../lib/priceFree'
+import Found from './Found'
 
 type View = 'all' | 'low' | 'check'
 const amount = (value: number) => Number(value).toLocaleString(undefined, { maximumFractionDigits: 3 })
@@ -101,7 +102,7 @@ export default function ShopInventory() {
             const need = stockNeed(row, orders)
             const countDue = needsWeeklyCheck(row.checked_at)
             return <tr key={row.id}>
-              <td className="is-name"><strong>{row.title}</strong>{row.notes && <small className="records-note">{row.notes}</small>}</td>
+              <td className="is-name"><strong><Found query={search}>{row.title}</Found></strong>{row.notes && <small className="records-note"><Found query={search}>{row.notes}</Found></small>}</td>
               <td data-label="On the shelf">{canSchedule ? <StockCount row={row} due={countDue} save={async on_hand => {
                 const { title, unit, minimum, notes } = row
                 put(await saveStock(userId, { title, unit, minimum, notes, on_hand }, preview.stock, row))

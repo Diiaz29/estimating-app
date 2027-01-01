@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { fmtDueDate, isOverdue } from '../lib/format'
 import { lastList } from '../lib/projectList'
@@ -11,6 +11,7 @@ import ProjectName from './ProjectName'
 import ShopScene from './ShopScene'
 import ProjectStages from './ProjectStages'
 import UiIcon from './UiIcon'
+import { useOpenUp } from '../lib/useOpenUp'
 
 /** The same heading, at the same size, on every page of a bid or job, so the tabs never move: what it is,
  * how far along it is, the shop at work, and the one thing to do next. `brief` is just the name, for the shop. */
@@ -26,6 +27,8 @@ export default function ProjectHeader({ summary, phone, brief = false, onMoved }
   // Pricing is done on the computer, so the phone says what is next without a button to nowhere.
   const canDo = !phone || !target?.endsWith('/estimate')
   const clock = brief ? null : projectClock(bid, summary.dates ?? [], new Date())
+  const count = useRef<HTMLElement>(null)
+  useOpenUp(count, !!clock)
   const stageName = lost ? 'Lost' : PROJECT_STAGES[stage]
 
   return <header className={`project-header print:hidden ${brief ? 'is-compact' : ''}`}>
@@ -37,7 +40,7 @@ export default function ProjectHeader({ summary, phone, brief = false, onMoved }
       </div>
       {clock && <p className={`project-clock ${clock.late ? 'is-late-clock' : ''}`}>
         <span>{clock.label}</span>
-        <strong>{clock.parts.map(([n, unit]) => <span key={unit}>{n}{unit && <small>{unit}</small>}</span>)}</strong>
+        <strong ref={count}>{clock.parts.map(([n, unit]) => <span key={unit}>{n}{unit && <small>{unit}</small>}</span>)}</strong>
         {!won && !lost && bid.status !== 'sent' && bid.due_at && <span>{isOverdue(bid) ? 'Was due' : 'Due'} {fmtDueDate(bid.due_at)}</span>}
       </p>}
     </div>

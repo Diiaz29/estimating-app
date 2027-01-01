@@ -20,6 +20,7 @@ import type {
   Finish, LineItem, Material,
 } from '../lib/types'
 import { fmtCost, fmtMoney } from '../lib/format'
+import '../text-effects.css'
 
 interface PurchaseRow {
   key: string
@@ -283,7 +284,7 @@ export default function OrderSheet() {
                           />
                         </td>
                         <td className="is-wide">
-                          <span className={ordered ? 'sheet-done' : ''}>{r.name}</span>
+                          <span className={`sheet-name ${ordered ? 'sheet-done' : ''}`}>{r.name}</span>
                           {info?.detail && <small className="sheet-detail print:hidden">{info.checkedShort && <strong>Review quantity · </strong>}{info.detail}</small>}
                         </td>
                         <td data-label="Need" className="is-number">
