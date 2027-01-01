@@ -43,6 +43,8 @@ them by key. When adding a pricing behavior, add a setting — don't inline a co
   `quickbooks_categories` table. Names are QuickBooks' with every word capitalized; never reword one; its `job_cost` says which line of a job's estimate it counts against.
 - `src/components/SpendingRing.tsx` — the open ring that splits an amount by category: spending on Finances, the price on a bid's
   Estimate, money spent on a job's Costs. `src/lib/ring.ts` is its tested geometry, `src/lib/moneyParts.ts` splits a price or a job.
+- `src/components/EstimateTotal.tsx` — the one price card beside a bid's rooms: total, profit, breakdown and the review step. Say each number once there;
+  a room's less used settings stay behind its Room details button in `Estimate.tsx`.
 - `src/components/RollingMoney.tsx` — wraps every large dollar amount (20px and up) so its digits roll into place. Use it for new ones, never on
   customer documents or the total under the Jobs title. `src/lib/rollDigits.ts` is its tested logic.
 - `src/lib/useLiquidTabs.ts` — the blob that carries the highlight between filled-in tabs, on every such row without per-page code. `src/lib/liquid.ts` is its tested shape.
