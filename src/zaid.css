@@ -163,20 +163,6 @@
   .zaid-app .zaid-estimate-totals > div > div:first-child { border-left: 0; }
   .zaid-app .zaid-settings > .flex:last-child { gap: 32px; }
   .zaid-app :is(.zaid-settings, .zaid-team, .zaid-overhead) .p-4 { padding: 22px; }
-  .zaid-app.zaid-login { background:var(--z-canvas); }
-  .zaid-login .login-content { max-width:400px; }
-  .zaid-login .login-brand { display:flex; align-items:center; justify-content:center; margin-bottom:28px; }
-  .zaid-login .login-brand img { width:360px; height:200px; max-width:100%; object-fit:contain; }
-  .zaid-login .login-brand span { font-size:var(--size-title); font-weight:600; color:var(--z-accent); }
-  .zaid-app.zaid-login .login-card { background:var(--z-paper); border:0; box-shadow:none; }
-  .zaid-login .login-heading { padding:24px 28px 0; }
-  .zaid-login .login-heading h1 { font-size:var(--size-title); line-height:1.3; }
-  .zaid-login form { padding:24px 28px 28px; }
-  .zaid-login .login-label { display:block; color:var(--z-muted); font-size:var(--size-note); line-height:20px; }
-  .zaid-login form input { min-height:44px; padding:10px 12px; font-size:var(--size-text); }
-  .zaid-app.zaid-login input:autofill { box-shadow:0 0 0 1000px var(--z-canvas) inset; -webkit-text-fill-color:var(--z-ink); caret-color:var(--z-ink); }
-  .zaid-login form > button { min-height:44px; }
-  @media(max-width:480px) { .zaid-login form input { font-size:var(--size-lead); } }
 
   .zaid-app .zaid-dashboard { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 34px 38px; align-items: start; }
   .zaid-app .zaid-dashboard > section { min-width: 0; margin: 0; }

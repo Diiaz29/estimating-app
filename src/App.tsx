@@ -123,7 +123,7 @@ function ShopPage({ shop, children }: { shop: ReactNode; children: ReactNode }) 
 }
 
 function Center({ children }: { children: ReactNode }) {
-  return <div className="min-h-svh flex items-center justify-center bg-slate-100 p-6">{children}</div>
+  return <div className={`zaid-login zaid-app ${localStorage.getItem('theme') === 'dark' ? 'dark' : ''}`}>{children}</div>
 }
 
 export default function App() {
