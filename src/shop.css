@@ -14,6 +14,8 @@
     .zaid-app:not(.phone-mode) .project-header:has(> .shop-scene) > .project-header-top { flex-direction:row; justify-content:space-between; }
     .shop-scene { width:100%; max-width:680px; margin:0 auto 12px; }
   }
+  /* Room below the tabs while a page loads, so switching tabs never scrolls the page on its own. */
+  .project-page { min-height:calc(100svh - 160px); }
   .phone-mode .shop-scene { margin:0 0 8px; }
 }
 /* Confetti when a bid is won (Confetti.tsx): over everything, and never in the way of a click. */
