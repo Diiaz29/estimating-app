@@ -15,8 +15,6 @@ import { useProjectNavigation } from './ProjectNavigation'
 import UiIcon from './UiIcon'
 
 const LAST = PROJECT_STAGES.length - 1
-/** Half the dot: it sits just inside the start of its stage. */
-const DOT = 7
 
 const ANSWER = '#customer-answer'
 
@@ -42,6 +40,7 @@ export default function ProjectStages({ summary, onMoved, lostSlot }: { summary:
   const navigate = useNavigate()
   const { hash, pathname } = useLocation()
   const bar = useRef<HTMLDivElement>(null)
+  const grabbedAt = useRef(0)
   const [losing, setLosing] = useState(false)
   const [answering, setAnswering] = useState(false)
   const [reason, setReason] = useState('')
@@ -124,8 +123,8 @@ export default function ProjectStages({ summary, onMoved, lostSlot }: { summary:
   const reopenAs = bid.sent_at ? 'sent' : 'working'
 
   function follow(e: PointerEvent) {
-    const box = bar.current!.getBoundingClientRect()
-    setDrag(Math.min(LAST, Math.max(0, (e.clientX - box.left - DOT) / (box.width / PROJECT_STAGES.length))))
+    const stageWidth = bar.current!.getBoundingClientRect().width / PROJECT_STAGES.length
+    setDrag(Math.min(LAST, Math.max(0, stage + (e.clientX - grabbedAt.current) / stageWidth)))
   }
 
   const stageName = lost && !moving ? 'Lost' : PROJECT_STAGES[shown]
@@ -143,7 +142,7 @@ export default function ProjectStages({ summary, onMoved, lostSlot }: { summary:
       })}
     </ol>
       {canMove && <span className={`stage-dot ${lost && !moving ? 'is-lost-dot' : ''}`} aria-hidden="true" title="Drag to change the status"
-        onPointerDown={e => { if (dropped || e.button !== 0) return; e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); setNote(null); setDrag(stage) }}
+        onPointerDown={e => { if (dropped || e.button !== 0) return; e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); setNote(null); grabbedAt.current = e.clientX; setDrag(stage) }}
         onPointerMove={e => { if (drag !== null) follow(e) }}
         onPointerUp={() => { if (drag === null) return; setDrag(null); propose(Math.round(drag)) }}
         onPointerCancel={() => setDrag(null)} />}

@@ -217,20 +217,23 @@
   /* One route line from received to complete, with a dot where the project is. */
   .project-stages { gap:0; max-width:760px; }
   .zaid-app .project-stages > li { position:relative; padding:16px 8px 0 0; border:0; font-size:var(--size-text); }
-  .project-stages > li::before { content:''; position:absolute; top:4px; left:0; right:0; height:4px; background:color-mix(in oklab, var(--z-control) 42%, transparent); }
+  /* Each name sits centered under its place on the line, and the line runs from the first name's middle to the last's. */
+  @media (min-width:641px) { .project-stages > li > span { position:relative; width:max-content; margin-inline:auto; } }
+  .project-stages > li > span > svg { position:absolute; left:calc(100% + 4px); }
+  .project-stages > li::before { content:''; position:absolute; top:4px; left:50%; width:100%; height:4px; background:color-mix(in oklab, var(--z-control) 42%, transparent); }
   .project-stages > li:first-child::before { border-radius:2px 0 0 2px; }
-  .project-stages > li:last-child::before { border-radius:0 2px 2px 0; }
+  .project-stages > li:nth-last-child(2)::before { border-radius:0 2px 2px 0; }
   .project-stages { --done:var(--z-accent); }
   .dark .project-stages { --done:var(--pop); }
   .project-stages > .is-done::before { background:linear-gradient(var(--done), var(--done)) 0 0 / 100% 100% no-repeat, color-mix(in oklab, var(--z-control) 42%, transparent); }
-  .project-stages > :is(.is-current, .is-lost)::after { content:''; position:absolute; top:-1px; left:0; width:14px; height:14px; border-radius:50%; background:var(--pop); box-shadow:0 0 0 3px var(--z-paper); }
+  .project-stages > :is(.is-current, .is-lost)::after { content:''; position:absolute; top:-1px; left:calc(50% - 7px); width:14px; height:14px; border-radius:50%; background:var(--pop); box-shadow:0 0 0 3px var(--z-paper); }
   /* The dot slides for anyone who may change the status. It is drawn at 14px with a finger-sized grip around it. */
   /* One width at every stage, whatever the next step beside it says. The check sits after the name, so names never move. */
   .zaid-app:not(.phone-mode) .project-header-progress { grid-template-columns:minmax(0,600px) minmax(0,1fr); min-height:104px; }
   .stage-bar { position:relative; container-type:inline-size; }
   /* The dot is placed by the bar's width, so the stages have to fill all of it. */
   .stage-bar > .project-stages { max-width:none; }
-  .stage-bar > .project-stages > li:last-child::before { right:auto; width:14px; }
+  .stage-bar > .project-stages > li:last-child::before { content:none; }
   .zaid-app .stage-bar .project-stages > li { padding-right:0; white-space:nowrap; }
   @container (max-width:460px) { .zaid-app .stage-bar .project-stages > li { font-size:var(--size-note); } }
   @container (max-width:540px) { .project-stages > li > span > svg { display:none; } }
@@ -247,20 +250,22 @@
   /* Phones name only the stage it is on, in the line below, so the names can't crowd. */
   .zaid-app.phone-mode .project-stages > li { height:24px; padding:0; }
   .phone-mode .project-stages > li > span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-  .phone-mode .project-stages > li::before { top:10px; }
-  .phone-mode .project-stages > li:not(:first-child)::before { left:2px; }
-  .phone-mode .is-dragging > .project-stages::before { top:10px; }
+  /* No names on a phone, so the line uses the whole width and starts at the left edge. */
+  .phone-mode .project-stages > li::before { top:10px; left:0; }
+  .phone-mode .project-stages > li:not(:first-child)::before { left:2px; width:calc(100% - 2px); }
+  .phone-mode .stage-bar > .project-stages > li:last-child::before { content:''; width:12px; border-radius:0 2px 2px 0; }
   .phone-mode .stage-pick { inset:-10px 0; }
-  .zaid-app.phone-mode .stage-dot { top:-10px; }
-  .phone-mode .project-stages > :is(.is-current, .is-lost)::after { top:5px; }
+  .phone-mode .project-stages > :is(.is-current, .is-lost)::after { top:5px; left:0; }
   .can-move > .project-stages > :is(.is-current, .is-lost)::after { content:none; }
-  .stage-dot { position:absolute; z-index:2; flex:none; top:-16px; left:calc(var(--at) * 100% / 6 - 15px); width:44px; height:44px; cursor:grab; touch-action:none; }
+  .stage-dot { position:absolute; z-index:2; flex:none; top:-16px; left:calc((var(--at) + .5) * 100% / 6 - 22px); width:44px; height:44px; cursor:grab; touch-action:none; }
   .stage-dot::before { content:''; position:absolute; inset:15px; width:14px; height:14px; border-radius:50%; background:var(--pop); box-shadow:0 0 0 3px var(--z-paper); }
   .stage-dot.is-lost-dot::before { background:#b91c1c; }
   .dark .stage-dot.is-lost-dot::before { background:#fca5a5; }
   .is-dragging > .stage-dot { cursor:grabbing; }
   .is-dragging > .project-stages > .is-done::before { animation:none; background:color-mix(in oklab, var(--z-control) 42%, transparent); }
-  .is-dragging > .project-stages::before { content:''; position:absolute; z-index:1; top:4px; left:0; height:4px; width:calc(var(--at) * 100% / 6 + 7px); border-radius:2px; background:var(--done); }
+  .is-dragging > .project-stages::before { content:''; position:absolute; z-index:1; top:4px; left:calc(100% / 12); height:4px; width:calc(var(--at) * 100% / 6); border-radius:2px; background:var(--done); }
+  .zaid-app.phone-mode .stage-dot { top:-10px; left:calc(var(--at) * 100% / 6 - 15px); }
+  .phone-mode .is-dragging > .project-stages::before { top:10px; left:0; width:calc(var(--at) * 100% / 6 + 7px); }
   .stage-pick { position:absolute; inset:-8px 0 -6px; border-radius:8px; background:none; cursor:pointer; }
   .is-dragging .stage-pick { pointer-events:none; }
   .project-stages > li:has(.stage-pick:hover:enabled) { color:var(--z-ink); text-decoration:underline; text-underline-offset:4px; }
