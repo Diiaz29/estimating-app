@@ -9,7 +9,7 @@ import MonthChart from '../components/MonthChart'
 import SpendingRing from '../components/SpendingRing'
 import UiIcon from '../components/UiIcon'
 import { jobLabel, suggestLinks } from '../lib/bookLinks'
-import { count, dueDays, invoiceHeadline, jobProfits, nextSteps, openInvoices, reminder, sortCharges, spendingParts, standing, total, wholeDollars, type Account, type Books, type ChargeGroup, type FinanceView, type JobProfit, type OpenInvoice, type Payment } from '../lib/finances'
+import { count, dueDays, invoiceHeadline, jobProfits, nextSteps, openInvoices, openingYear, reminder, sortCharges, spendingParts, standing, total, wholeDollars, type Account, type Books, type ChargeGroup, type FinanceView, type JobProfit, type OpenInvoice, type Payment } from '../lib/finances'
 import { fmtMoney } from '../lib/format'
 import { usePhone } from '../lib/phone'
 import { parseDay, toDay } from '../lib/schedule'
@@ -21,6 +21,8 @@ import { useWonJobContracts } from '../lib/useWonJobContracts'
 import Found from '../components/Found'
 import CopyButton from '../components/CopyButton'
 import Headline from '../components/Headline'
+import ConnectBooks from '../components/ConnectBooks'
+import ConfirmDialog from '../components/ConfirmDialog'
 import '../finances.css'
 import '../records.css'
 import '../today.css'
@@ -49,25 +51,34 @@ const at = (view: FinanceView, group?: ChargeGroup) => view === 'overview' ? '/f
 export default function Finances() {
   const phone = usePhone()
   const [search] = useSearchParams()
-  const { books, loading, failed, refresh } = useBooks()
+  const today = toDay(new Date())
+  const [year, setYear] = useState(() => openingYear(today))
+  const { books, status, loading, failed, refresh } = useBooks(true, year)
   const matches = useJobLinks()
   const [writing, setWriting] = useState<OpenInvoice | null>(null)
   const [company, setCompany] = useState('')
+  const [leaving, setLeaving] = useState(false)
+  const [problem, setProblem] = useState('')
   useEffect(() => {
     void supabase!.from('text_settings').select('value').eq('key', 'company_name').single().then(({ data }) => { if (data) setCompany(data.value) })
   }, [])
-  const today = toDay(new Date())
+  async function disconnect() {
+    setLeaving(false); setProblem('')
+    const { error } = await supabase!.functions.invoke('quickbooks-connect', { body: { action: 'disconnect' } })
+    if (error) setProblem('QuickBooks couldn’t be disconnected. Try again in a minute.')
+    else refresh()
+  }
   const view = VIEWS.find(v => v.key === search.get('view'))?.key ?? 'overview'
 
-  if (!books) return loading ? <Loading /> : <div className="records"><ListEmpty title="QuickBooks isn’t connected yet"
-    action={<button className="index-secondary" onClick={refresh}>Try again</button>}>Cash, open invoices and profit show up here once SpotOn Bid can read your QuickBooks. It only reads, so it never changes your books.</ListEmpty></div>
+  if (!books) return loading ? <Loading /> : <div className="records"><ConnectBooks status={status} retry={refresh} /></div>
 
   return <>
     <div className="fin-top">
       <nav className="workspace-section-tabs" aria-label="Accounting pages">
         {VIEWS.map(v => <Link key={v.key} to={at(v.key)} aria-current={v.key === view ? 'page' : undefined}>{phone ? v.short : v.label}</Link>)}
       </nav>
-      <p role="status">{loading ? 'Checking QuickBooks…' : failed ? `QuickBooks didn’t answer. Showing ${shortDay(books.asOf)}` : `From QuickBooks, ${shortDay(books.asOf)}`} <button className="records-quiet" disabled={loading} onClick={refresh}>Refresh</button></p>
+      <p role="status">{loading ? 'Checking QuickBooks…' : failed ? `QuickBooks didn’t answer. Showing ${shortDay(books.asOf)}` : `From QuickBooks, ${shortDay(books.asOf)}`} <button className="records-quiet" disabled={loading} onClick={refresh}>Refresh</button>
+        <select aria-label="Year" value={year} disabled={loading} onChange={e => setYear(Number(e.target.value))}>{[Number(today.slice(0, 4)), Number(today.slice(0, 4)) - 1].map(y => <option key={y}>{y}</option>)}</select></p>
     </div>
     <div className="today dash finances" key={view}>
       {view === 'overview' && <Overview books={books} today={today} remind={setWriting} />}
@@ -75,7 +86,9 @@ export default function Finances() {
       {view === 'cash' && <Cash books={books} today={today} />}
       {view === 'jobs' && <Jobs books={books} matches={matches} />}
       {view === 'charges' && <Charges books={books} />}
+      {view === 'overview' && <p className="fin-foot"><button className="records-quiet" onClick={() => setLeaving(true)}>Disconnect QuickBooks</button>{problem && <span role="alert"> {problem}</span>}</p>}
     </div>
+    {leaving && <ConfirmDialog title="Disconnect QuickBooks?" message="SpotOn stops reading your books and deletes its copy of the figures. Nothing changes in QuickBooks, and you can connect again any time." confirmLabel="Disconnect" onConfirm={() => void disconnect()} onCancel={() => setLeaving(false)} />}
     {writing && <Reminder invoice={writing} company={company} onClose={() => setWriting(null)} />}
   </>
 }
@@ -138,14 +151,14 @@ function Overview({ books, today, remind }: { books: Books; today: string; remin
         <dl className="fin-stand">
           <div><dt>Cash in the bank</dt><dd><strong><RollingMoney>{wholeDollars(s.cash)}</RollingMoney></strong>{wholeDollars(s.operating)} in operating</dd></div>
           <div><dt>Paid in {monthOf(s.month)}</dt><dd><strong><RollingMoney>{wholeDollars(s.paid)}</RollingMoney></strong>{wholeDollars(s.paidLast)} in {monthOf(s.last)}</dd></div>
-          <div><dt>Profit this year</dt><dd><strong><RollingMoney>{wholeDollars(s.profit)}</RollingMoney></strong>{s.income ? `${Math.round(s.profit / s.income * 100)}% of ${wholeDollars(s.income)} income` : 'No income yet'}</dd></div>
+          <div><dt>Profit in {books.year}</dt><dd><strong><RollingMoney>{wholeDollars(s.profit)}</RollingMoney></strong>{s.income ? `${Math.round(s.profit / s.income * 100)}% of ${wholeDollars(s.income)} income` : 'No income yet'}</dd></div>
         </dl>
       </section>
       <section aria-labelledby="fin-paid"><div className="dash-title"><h2 id="fin-paid">Latest payments</h2><Link to={at('coming-in')}>See more</Link></div>
         <Payments payments={newest(books.payments).slice(0, 4)} />
       </section>
-      {spent.parts.length > 0 && <section className="fin-spent" aria-labelledby="fin-spent"><div className="dash-title"><h2 id="fin-spent">Where the money goes</h2><p>{today.slice(0, 4)}</p></div>
-        <SpendingRing parts={spent.parts} total={spent.total} label="spent this year" />
+      {spent.parts.length > 0 && <section className="fin-spent" aria-labelledby="fin-spent"><div className="dash-title"><h2 id="fin-spent">Where the money goes</h2><p>{books.year}</p></div>
+        <SpendingRing parts={spent.parts} total={spent.total} label={`spent in ${books.year}`} />
       </section>}
     </div></div>
   </>
@@ -187,11 +200,11 @@ function Cash({ books, today }: { books: Books; today: string }) {
     <Head title="Cash and profit" sub="Balances in your books, not confirmed by the bank" figure={s.cash} label="cash in the bank" />
     <div className="fin-split">
       <section className="fin-card" aria-labelledby="fin-accounts"><h2 id="fin-accounts">By account</h2>
-        <ul className="fin-accounts">{banks.map(b => <li key={b.last4}><span>{name(b)}</span><b>{fmtMoney(b.amount)}</b><i><i style={{ width: `${Math.max(0, b.amount / most * 100)}%` }} /></i></li>)}
-          {books.cards.map(c => <li key={c.last4} className="is-card"><span>{name(c)}</span><b>{fmtMoney(c.amount)} owed</b></li>)}</ul>
+        <ul className="fin-accounts">{banks.map(b => <li key={b.id ?? b.last4}><span>{name(b)}</span><b>{fmtMoney(b.amount)}</b><i><i style={{ width: `${Math.max(0, b.amount / most * 100)}%` }} /></i></li>)}
+          {books.cards.map(c => <li key={c.id ?? c.last4} className="is-card"><span>{name(c)}</span><b>{fmtMoney(c.amount)} owed</b></li>)}</ul>
         {s.cards > 0 && <p className="fin-note">{s.short > 0 ? `Operating is ${wholeDollars(s.short)} short of covering the card on its own.` : `Operating covers the card with ${wholeDollars(-s.short)} left.`}</p>}
       </section>
-      <section className="fin-card" aria-labelledby="fin-months"><h2 id="fin-months">{today.slice(0, 4)} by month</h2>
+      <section className="fin-card" aria-labelledby="fin-months"><h2 id="fin-months">{books.year} by month</h2>
         {best && <p className="fin-quiet">{monthOf(best.month)} was the best month at {wholeDollars(best.profit)} profit. {losses ? `${count(losses, 'month')} lost money.` : 'No month lost money.'}</p>}
         <MonthChart months={books.months} />
         <details><summary>Show the numbers as a table</summary><table><thead><tr><th scope="col">Month</th><th scope="col">Income</th><th scope="col">Profit</th></tr></thead>
@@ -232,7 +245,7 @@ function Jobs({ books, matches }: { books: Books; matches: Matches }) {
   const found = jobs.filter(j => (!customer || j.customer === customer) && `${j.name} ${j.customer} ${bidOf(j.id)?.job_number ?? ''}`.toLowerCase().includes(find)).sort(order)
   const shown = all || find || customer ? found : found.slice(0, FIRST)
   return <>
-    <Head title="Profit per job" sub={`${count(jobs.length, 'job')} this year`} figure={total(jobs, j => j.estimate)} label="estimated profit" />
+    <Head title="Profit per job" sub={`${count(jobs.length, 'job')} in ${books.year}`} figure={total(jobs, j => j.estimate)} label="estimated profit" />
     {untagged > 0 && <section className="fin-card fin-tagged"><div><p><b>Only {Math.round(taggedShare * 100)}% of your costs are put to a job,</b> so profit as booked looks far too high. The estimate shares the other {wholeDollars(untagged)} between jobs by their part of the income. It shows the size of each profit, not the exact figure.</p>
       <Link className="index-secondary" to={at('charges')}>See those charges</Link></div></section>}
     {(guesses.size > 0 || done || error) && <section className="fin-card fin-matches" aria-labelledby="fin-matches">
@@ -275,7 +288,7 @@ function Charges({ books }: { books: Books }) {
     .sort((a, b) => (byDate ? b.date.localeCompare(a.date) : 0) || b.amount - a.amount)
   const shown = all ? found : found.slice(0, FIRST)
   return <>
-    <Head title="Charges with no job yet" sub={`${count(charges.length, 'cost')} this year with no job on them in QuickBooks`} figure={total(charges, c => c.amount)} label="not put to a job" />
+    <Head title="Charges with no job yet" sub={`${count(charges.length, 'cost')} in ${books.year} with no job on them in QuickBooks`} figure={total(charges, c => c.amount)} label="not put to a job" />
     <div className="fin-groups" role="group" aria-label="Which charges to show">{GROUPS.map(g => { const rows = charges.filter(c => c.group === g.key); return <button key={g.key} type="button" aria-pressed={!find && g === group}
       onClick={() => { setText(''); setAll(false); setSearch({ view: 'charges', group: g.key }, { replace: true }) }}><span>{g.label}</span><strong><RollingMoney>{wholeDollars(total(rows, c => c.amount))}</RollingMoney></strong><span>{count(rows.length, 'charge')}</span></button> })}</div>
     <section className="records" aria-label={find ? 'Matching charges' : group.label}>

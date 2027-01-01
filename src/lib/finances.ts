@@ -1,7 +1,7 @@
 /** What the Finances page works out from a copy of the QuickBooks books. Nothing here changes QuickBooks. */
 import { parseDay, toDay } from './schedule'
 
-export interface Account { name: string; last4: string; amount: number; /** Everyday bills are paid from this one. */ operating?: boolean }
+export interface Account { id?: string; name: string; last4: string; amount: number; /** Everyday bills are paid from this one. */ operating?: boolean }
 export interface MonthTotals { month: string; income: number; profit: number }
 /** `profit` is what QuickBooks shows: income less only the costs tagged to the job. */
 export interface BookJob { id: string; name: string; customer: string; income: number; profit: number
@@ -14,6 +14,8 @@ export interface Charge { id: string; date: string; vendor: string; note: string
 export interface Spending { name: string; amount: number }
 export interface Books {
   asOf: string
+  /** The year the income, profit, spending and untagged costs are for. Jobs, invoices and payments cover every year. */
+  year: number
   banks: Account[]
   cards: Account[]
   months: MonthTotals[]
@@ -29,6 +31,8 @@ export interface Books {
 
 export const total = <T>(rows: T[], amount: (row: T) => number) => rows.reduce((sum, row) => sum + amount(row), 0)
 export const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+/** January has little to show yet, so it opens on the year that just ended. */
+export const openingYear = (today: string) => Number(today.slice(0, 4)) - (today.slice(5, 7) === '01' ? 1 : 0)
 export const wholeDollars = (n: number) => `${Math.round(n) < 0 ? '\u2212' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`
 const daysBetween = (from: string, to: string) => Math.round((parseDay(to).getTime() - parseDay(from).getTime()) / 86_400_000)
 
@@ -68,7 +72,10 @@ export function jobInNote(note: string, jobs: Pick<BookJob, 'name'>[]): string |
     const [first, second] = words(name)
     if (!first) return false
     const alone = first.length > 4 && jobs.filter(j => words(j.name)[0] === first).length === 1
-    return said.includes(alone || !second ? ` ${first} ` : ` ${first} ${second} `)
+    if (alone || !second) return said.includes(` ${first} `)
+    // Jobs told apart only by a date or a number need the whole name.
+    const twins = jobs.filter(j => words(j.name).slice(0, 2).join(' ') === `${first} ${second}`).length > 1
+    return said.includes(twins ? ` ${words(name).join(' ')} ` : ` ${first} ${second} `)
   })?.name
 }
 
@@ -84,7 +91,7 @@ export interface JobProfit extends BookJob { cost: number; estimate: number }
 export function jobProfits(books: Books): { jobs: JobProfit[]; tagged: number; untagged: number; taggedShare: number } {
   const income = total(books.jobs, j => j.income)
   const untagged = total(books.charges, c => c.amount)
-  const jobs = books.jobs.map(j => ({ ...j, cost: j.income - j.profit, estimate: j.profit - (income ? untagged * j.income / income : 0) }))
+  const jobs = books.jobs.filter(j => j.income || j.profit).map(j => ({ ...j, cost: j.income - j.profit, estimate: j.profit - (income ? untagged * j.income / income : 0) }))
   const tagged = total(jobs, j => j.cost)
   return { jobs, tagged, untagged, taggedShare: tagged + untagged ? tagged / (tagged + untagged) : 1 }
 }
