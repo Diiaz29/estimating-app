@@ -73,10 +73,7 @@
   .room-facts { margin:0; color:var(--z-muted); font-size:var(--size-text); }
   .room-facts > .room-co { margin-left:6px; }
   .zaid-app .zaid-bid-layout input.room-name:not(.light-doc *) { margin-left:-9px; padding:4px 8px; border:1px solid transparent; border-radius:5px; background:transparent; font-size:var(--size-section); line-height:1.3; text-overflow:ellipsis; }
-  .room-title { display:flex; align-items:center; gap:8px; flex:1; min-width:0; min-height:38px; }
-  .zaid-app .room-title > h3 { min-width:0; margin:0; overflow-wrap:anywhere; font-size:var(--size-section); font-weight:600; line-height:1.3; }
-  .zaid-app .zaid-estimate .room-title > .room-rename { display:grid; place-items:center; flex:none; width:32px; min-width:0; height:32px; min-height:32px; padding:0; border-radius:50%; }
-  [inert] .room-rename { display:none; }
+  .zaid-app .room-head .room-title { flex:1; min-width:0; margin:0; padding:5px 0; overflow-wrap:anywhere; font-size:var(--size-section); font-weight:600; line-height:1.4; }
   .zaid-app .zaid-bid-layout input.room-name:not(.light-doc *):hover { border-color:var(--z-control); }
   .zaid-app .zaid-bid-layout input.room-name:not(.light-doc *):focus { border-color:var(--z-accent); background:var(--z-canvas); }
   .room-price { flex:none; margin:0; font-size:var(--size-section); line-height:38px; }
@@ -119,6 +116,8 @@
   .room-quiet em { padding:1px 6px; border-radius:4px; background:var(--z-soft); font-size:var(--size-note); font-style:normal; font-weight:400; }
   .room-details { padding-top:16px; border-top:1px solid var(--z-line); }
   .room-details > .room-fields { margin:0; }
+  /* A long pick ends in dots before the arrow, not under it */
+  .zaid-app .zaid-bid-layout .room-details .room-panel select:not(.light-doc *) { padding-right:38px; text-overflow:ellipsis; }
   .zaid-app .room-details h3 { margin:0; font-size:var(--size-text); font-weight:600; }
   /* Read-only rooms can't use any of these */
   .takeoff-area[inert] :is(.room-add,.room-details) { display:none; }
@@ -199,7 +198,6 @@
     .zaid-app .zaid-bid-layout .room-fields label > input:not([type=checkbox]) { min-height:44px; font-size:var(--size-lead); }
     .zaid-app .zaid-bid-layout .room-option { min-height:44px; }
     .zaid-app .zaid-bid-layout input.room-name:not(.light-doc *) { font-size:var(--size-section); }
-    .zaid-app .zaid-estimate .room-title > .room-rename { width:44px; height:44px; min-height:44px; }
     .room-price { font-size:var(--size-section); line-height:44px; }
     .zaid-app .zaid-bid-layout .takeoff-area .estimate-items-table td { padding-top:0; padding-bottom:0; }
     .zaid-app .takeoff-area .estimate-items-table tbody tr { padding:14px 0; }
