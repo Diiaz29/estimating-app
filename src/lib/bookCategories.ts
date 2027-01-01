@@ -1,6 +1,6 @@
 import type { ReceiptCategory } from './receiptList'
 
-/** A QuickBooks expense category, spelled exactly as it is there. */
+/** A QuickBooks expense category, spelled as it is there with every word capitalized. */
 export interface BookCategory {
   quickbooks_id: string
   name: string

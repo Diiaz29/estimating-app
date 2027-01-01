@@ -12,7 +12,7 @@ export interface CardCharge {
   amount: number
   note: string | null
   assigned_to: string | null
-  /** exactly as QuickBooks spells it. The form always asks; charges from before it did have none */
+  /** QuickBooks' name, every word capitalized. The form always asks; charges from before it did have none */
   quickbooks_category: string | null
   created_at: string
 }

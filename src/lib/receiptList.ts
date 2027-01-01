@@ -14,7 +14,7 @@ export interface Receipt {
   is_overhead: boolean
   /** the shop's own overhead name, on receipts from before QuickBooks' names */
   overhead_category: string | null
-  /** exactly as QuickBooks spells it; older receipts have none */
+  /** QuickBooks' name, every word capitalized; older receipts have none */
   quickbooks_category?: string | null
   payment_method_id: string | null
   needs_card_review: boolean
