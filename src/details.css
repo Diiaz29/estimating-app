@@ -1,6 +1,6 @@
 /* Bid and job Details page: one titled card per subject. Screen only. */
 @media screen {
-  .zaid-app .detail-card { min-width:0; margin:0; padding:20px 24px 24px; border:0; border-radius:8px; background:var(--z-paper); scroll-margin-top:80px; }
+  .zaid-app .detail-card { min-width:0; margin:0; padding:20px 24px 24px; border:0; border-radius:8px; background:var(--z-paper); scroll-margin-top:112px; }
   .zaid-app .zaid-biddetail .detail-card h2 { margin:0; font-size:var(--size-section); font-weight:600; line-height:36px; }
   .detail-head { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:36px; }
   .detail-note { max-width:65ch; margin:0; color:var(--z-muted); font-size:var(--size-text); }

@@ -37,6 +37,6 @@
 .change-list-priority{font-size:var(--size-text);color:var(--z-muted)}
 .change-list-priority.priority-high{color:var(--z-ink);font-weight:700}
 .change-list-copy a{text-decoration:underline;text-underline-offset:3px}
-@media(min-width:1001px){.change-list-compose,.change-list-results{position:sticky;top:88px;max-height:calc(100svh - 112px);overflow-y:auto;scrollbar-gutter:stable}.change-list-results{display:flex;flex-direction:column;overflow:hidden}.change-list-results-scroll{overflow-y:auto;min-height:0;scrollbar-gutter:stable}.change-list-results-toolbar{flex-shrink:0}}
+@media(min-width:1001px){.change-list-compose,.change-list-results{position:sticky;top:112px;max-height:calc(100svh - 136px);overflow-y:auto;scrollbar-gutter:stable}.change-list-results{display:flex;flex-direction:column;overflow:hidden}.change-list-results-scroll{overflow-y:auto;min-height:0;scrollbar-gutter:stable}.change-list-results-toolbar{flex-shrink:0}}
 
 .change-list-undo{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px;border:0; border-radius:5px}.change-list-undo span{flex:1;min-width:140px;overflow-wrap:anywhere}

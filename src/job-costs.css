@@ -29,7 +29,7 @@
   .job-add > .index-primary { display:inline-flex; align-items:center; justify-content:center; white-space:nowrap; cursor:pointer; }
   .job-add > p { grid-column:1 / -1; }
   .job-costs-body { display:grid; grid-template-columns:232px minmax(0, 1fr); gap:32px; align-items:start; }
-  .job-costs-body > div { position:sticky; top:96px; padding-top:20px; }
+  .job-costs-body > div { position:sticky; top:112px; padding-top:20px; }
   .job-costs .spending-ring { margin:0 auto; }
 
   .job-costs table { width:100%; border-collapse:collapse; font-size:var(--size-text); font-variant-numeric:tabular-nums; }

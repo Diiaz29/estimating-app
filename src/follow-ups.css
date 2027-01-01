@@ -4,7 +4,7 @@
     border:0; 
     border-radius: 7px;
     background: var(--z-paper);
-    scroll-margin-top: 96px;
+    scroll-margin-top:112px;
   }
   .zaid-app .bid-follow-ups h2 { font-size: var(--size-lead); font-weight: 600; }
   .follow-up-title, .follow-up-head, .follow-up-actions, .dashboard-reminder {

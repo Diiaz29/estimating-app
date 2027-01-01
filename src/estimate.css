@@ -8,7 +8,7 @@
   /* The work on the left, the totals beside it from the top of the page. */
   .estimate-layout { display:grid; grid-template-columns:minmax(0,1fr) 288px; gap:20px; align-items:start; }
   .estimate-main { min-width:0; }
-  .estimate-side { display:grid; gap:16px; position:sticky; top:clamp(-70px, calc(100svh - var(--panel-height, 0px) - 20px), 84px); } /* never so high that the bid total is hidden */
+  .estimate-side { display:grid; gap:16px; position:sticky; top:clamp(-55px, calc(100svh - var(--panel-height, 0px) - 20px), 112px); } /* never so high that the bid total is hidden */
   .zaid-app :is(.estimate-summary-panel, .estimate-price-parts) { padding:20px 22px; border-radius:var(--r); background:var(--z-paper); box-shadow:var(--card-shadow); }
   .zaid-app .zaid-estimate :is(section, div) > h2#price-parts, .zaid-app :is(.estimate-summary-panel, .estimate-price-parts) > h2 { margin:0 0 18px; padding:0; font-size:var(--size-lead); font-weight:600; }
   .estimate-section-toolbar { display:flex; align-items:center; gap:12px; }
@@ -21,7 +21,7 @@
   .zaid-app .estimate-shop-rate-toggle { flex:none; white-space:nowrap; }
   .estimate-shop-rate-panel:not([hidden]), .estimate-room, .estimate-empty { border-radius:var(--r); background:var(--z-paper); box-shadow:var(--card-shadow); }
   .estimate-shop-rate-panel:not([hidden]) { padding:20px; }
-  .estimate-room { position:relative; scroll-margin-top:84px; }
+  .estimate-room { position:relative; scroll-margin-top:112px; }
   .estimate-room:not(.is-open) > .room-toggle { display:flex; align-items:center; gap:12px; width:100%; min-height:64px; padding:10px 20px; border-radius:var(--r); color:var(--z-ink); text-align:left; }
   .estimate-room:not(.is-open) > .room-toggle:hover { background:color-mix(in oklab, var(--z-soft) 60%, transparent); }
   .room-toggle > .ui-icon { color:var(--z-muted); }
@@ -89,7 +89,7 @@
   .estimate-empty button { margin-top:10px; }
 
   /* Totals */
-  .estimate-summary-panel { scroll-margin-top:80px; }
+  .estimate-summary-panel { scroll-margin-top:112px; }
   .estimate-summary-private { margin:0 0 12px; padding-top:14px; color:var(--z-muted); font-size:var(--size-note); }
   .zaid-app .estimate-summary-panel .estimate-math-link { display:flex; margin-top:4px; }
 

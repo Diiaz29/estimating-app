@@ -1,6 +1,6 @@
 /* Card charges waiting for a receipt, on the Receipts page. Screen only. */
 @media screen {
-  .zaid-app .card-charges { border:0; border-radius:8px; background:var(--z-paper); padding:0; scroll-margin-top:84px; }
+  .zaid-app .card-charges { border:0; border-radius:8px; background:var(--z-paper); padding:0; scroll-margin-top:112px; }
   .zaid-app .zaid-receipts > .card-charges { margin-bottom:20px; }
   .card-charges > header { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:18px 20px; }
   .zaid-app .card-charges h2 { margin:0; color:var(--z-ink); font-size:var(--size-section); font-weight:600; line-height:1.3; }

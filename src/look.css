@@ -68,8 +68,8 @@
   .zaid-app.workspace-shell .workspace-context { background:transparent; }
   /* The page's own color, so there is no bar to see: what scrolls up fades out behind the title. It runs on behind the menu, so it has no left edge either. */
   .zaid-app.workspace-shell .workspace-context::before {
-    content:''; position:absolute; inset:0 0 -28px -100vw; z-index:-1; pointer-events:none; background:var(--z-canvas);
-    --fade:linear-gradient(180deg, #000 0%, #000 52%, rgb(0 0 0 / .92) 62%, rgb(0 0 0 / .7) 72%, rgb(0 0 0 / .36) 84%, rgb(0 0 0 / .1) 94%, transparent 100%);
+    content:''; position:absolute; inset:0 0 -60px -100vw; z-index:-1; pointer-events:none; background:var(--z-canvas);
+    --fade:linear-gradient(180deg, #000 0%, #000 36%, rgb(0 0 0 / .94) 45%, rgb(0 0 0 / .78) 55%, rgb(0 0 0 / .52) 66%, rgb(0 0 0 / .27) 77%, rgb(0 0 0 / .09) 88%, transparent 100%);
     -webkit-mask-image:var(--fade); mask-image:var(--fade);
   }
   .zaid-app.phone-untitled .workspace-context::before { display:none; }

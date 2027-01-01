@@ -21,7 +21,7 @@
   .receipt-check { display:inline-grid; place-items:center; width:40px; height:40px; cursor:pointer; }
 
   /* Checking a new receipt: the picture, then its fields. */
-  .construction-receipt-intake { display:grid; grid-template-columns:200px minmax(0, 1fr); gap:24px; padding:20px; border-radius:var(--r); background:var(--z-paper); box-shadow:var(--card-shadow); scroll-margin-top:84px; }
+  .construction-receipt-intake { display:grid; grid-template-columns:200px minmax(0, 1fr); gap:24px; padding:20px; border-radius:var(--r); background:var(--z-paper); box-shadow:var(--card-shadow); scroll-margin-top:112px; }
   .receipt-picture { display:grid; height:260px; border-radius:12px; overflow:hidden; background:var(--z-soft); }
   .receipt-picture img { width:100%; height:100%; min-height:0; object-fit:cover; object-position:top; }
   .receipt-picture span { place-self:center; text-align:center; color:var(--z-ink); font-size:var(--size-section); font-weight:600; }
