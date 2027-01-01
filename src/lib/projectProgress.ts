@@ -42,6 +42,8 @@ export function stageMove(bid: Pick<Bid, 'status' | 'completed_at'>, review: Rev
 
 export interface NextStep {
   text: string
+  /** what the step is about, such as the material to order */
+  detail?: string
   /** "Since Dec 22", "2 days late", "Starts Mon" */
   when?: string
   due?: boolean
@@ -61,11 +63,11 @@ function describe(todo: Todo, bid: Bid, canEdit: boolean): NextStep {
   if (todo.kind === 'price') {
     // The heading already shows the due date.
     if (!canEdit) return { text: 'Waiting on the estimate' }
-    return { to: step.to, action: step.action, text: bid.status === 'received' ? 'Start pricing' : 'Finish the estimate and submit it for review' }
+    return { to: step.to, action: step.action, text: bid.status === 'received' ? 'Start pricing' : 'Finish and submit for review' }
   }
   if (todo.kind === 'review') return { ...step, text: todo.action === 'Open proposal' ? 'Sign the approved proposal' : 'Review the submitted estimate' }
   if (todo.kind === 'receipt') return { ...step, text: todo.title }
-  if (todo.kind === 'order') return { ...step, text: `Order materials: ${todo.detail}` }
+  if (todo.kind === 'order') return { ...step, text: 'Order materials', detail: todo.detail }
   return { ...step, text: STEP_TEXT[todo.kind] }
 }
 

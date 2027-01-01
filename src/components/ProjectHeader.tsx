@@ -47,7 +47,7 @@ export default function ProjectHeader({ summary, phone, brief = false, onMoved }
     {!brief && <div className="project-header-progress">
       <ProjectStages summary={summary} onMoved={onMoved} lostSlot={lostSlot} />
       {next && <div className="project-next" role="status">
-        <p><strong>{next.text}</strong>{next.when && <span className={next.due ? 'is-due' : undefined}>{next.when}</span>}</p>
+        <p><strong>{next.text}{next.detail && `: ${next.detail}`}</strong>{next.when && <span className={next.due ? 'is-due' : undefined}>{next.when}</span>}</p>
         {/* The page already on screen has its own button for the step. */}
         {next.to && next.action && canDo && (!here || hash) && <Link className="index-primary" to={next.to}
           onClick={() => { if (here && hash) document.getElementById(hash)?.scrollIntoView({ block: 'center' }) }}>{next.action}</Link>}

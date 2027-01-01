@@ -82,7 +82,7 @@ export default function ProjectList({ kind, title, intro, action, tabs, bids, co
     </th>
   }
 
-  return <section className="project-list">
+  return <section className={`project-list is-${kind}s`}>
     <div className="project-heading">
       <div><h1>{title}</h1><div className="project-list-intro">{intro}</div></div>
       {action}
@@ -150,5 +150,9 @@ function DueDate({ bid }: { bid: Bid }) {
 function Step({ step, bid }: { step: NextStep | null | undefined; bid: Bid }) {
   if (bid.completed_at) return <span className="is-muted">Completed {fmtFollowUp(new Date(bid.completed_at))}</span>
   if (!step) return <span className="is-muted">{bid.status === 'lost' ? bid.lost_reason || 'Lost' : '—'}</span>
-  return <>{step.to ? <Link to={step.to}>{step.text}</Link> : step.text}{step.when && <small className={step.due ? 'is-due' : undefined}>{step.when}</small>}</>
+  return <div className="next-step">
+    {step.to ? <Link to={step.to}>{step.text}</Link> : <span>{step.text}</span>}
+    {step.when && <small className={step.due ? 'is-due' : undefined}>{step.when}</small>}
+    {step.detail && <small className="next-step-detail">{step.detail.replace(/\((\S+) /g, '($1\u00a0')}</small>}
+  </div>
 }

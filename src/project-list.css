@@ -30,12 +30,22 @@
   .project-list td.is-number { white-space:nowrap; color:var(--z-muted); font-variant-numeric:tabular-nums; }
   .project-list td.is-status > * { white-space:nowrap; }
   .project-list td.is-name { min-width:150px; }
+  .project-list td:is(.is-name,.is-contractor) { text-wrap:balance; }
   .project-list .is-name > a { color:var(--z-ink); font-size:var(--size-text); font-weight:600; }
   .project-list tr:hover .is-name > a, .project-list .is-name > a:focus-visible { text-decoration:underline; text-underline-offset:3px; }
   .project-list td.is-due { white-space:nowrap; }
   .project-list td.is-next { min-width:170px; max-width:260px; }
-  .project-list td:is(.is-next,.is-money) a { text-decoration:underline; text-decoration-color:var(--z-control); text-underline-offset:3px; }
-  .project-list td:is(.is-next,.is-money) a:hover { text-decoration-color:currentColor; }
+  /* The step, how long it has waited beside it where it fits, and what it's about underneath. */
+  .next-step { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; }
+  .next-step > :first-child { font-weight:500; color:var(--z-ink); }
+  .next-step > .next-step-detail { flex:1 0 100%; }
+  .zaid-app .next-step > .is-due { margin:0; padding:2px 10px; border-radius:12px; white-space:nowrap; }
+  .is-bids .next-step { flex-direction:column; align-items:flex-start; }
+  .is-jobs td.is-next { min-width:296px; max-width:340px; }
+  .project-list td.is-next a { text-decoration:none; }
+  .project-list td.is-next a:hover { text-decoration:underline; }
+  .project-list td.is-money a { text-decoration:underline; text-decoration-color:var(--z-control); text-underline-offset:3px; }
+  .project-list td.is-money a:hover { text-decoration-color:currentColor; }
   .zaid-app .project-list .is-money { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
   .project-list .is-action { width:1%; white-space:nowrap; }
   .project-list .is-muted { color:var(--z-muted); }

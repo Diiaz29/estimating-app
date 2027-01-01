@@ -65,6 +65,8 @@ describe('next step', () => {
     const ship = { kind: 'build' as const, event_date: '2026-12-28', end_date: '2026-12-28' }
     const install = { kind: 'install' as const, event_date: '2027-01-05', end_date: '2027-01-07' }
     expect(step('admin', won, { awardMissing: true, dates: [ship] })).toMatchObject({ text: 'Record the accepted contract' })
+    expect(step('admin', won, { requests: [{ id: 'r', bid_id: 'b', title: 'Oak laminate', quantity: 14, unit: 'sheets', created_at: new Date(2026, 11, 20).toISOString() }] }))
+      .toMatchObject({ text: 'Order materials', detail: 'Oak laminate (14 sheets)', due: true })
     expect(step('admin', won, { dates: [install, ship] })).toEqual({ text: 'Ready to ship', when: 'Mon', to: '/schedule', action: 'Open calendar' })
     expect(step('viewer', won, { dates: [{ ...ship, event_date: '2026-12-20', end_date: '2026-12-20' }, install] })).toMatchObject({ text: 'Install', when: 'Jan 5' })
   })
