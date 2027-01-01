@@ -133,7 +133,7 @@ function ChargeForm({ cards, people, categories, onClose, onAdded }: { cards: Ca
     const found: Partial<Record<Field, string>> = {}
     if (cards.length && !card) found.card = 'Choose the card.'
     if (!date) found.date = 'Enter the date.'
-    if (!merchant.trim()) found.merchant = 'Enter what the charge was.'
+    if (!merchant.trim()) found.merchant = 'Enter the store or company.'
     if (!amount.trim() || !Number.isFinite(value) || Math.round(value * 100) === 0) found.amount = 'Enter an amount, like 84.10.'
     if (!category) found.category = 'Choose the category.'
     if (!person) found.person = 'Choose who has the receipt.'
@@ -166,7 +166,7 @@ function ChargeForm({ cards, people, categories, onClose, onAdded }: { cards: Ca
     <label>Date
       <input type="date" className="input" {...field('date')} value={date} onChange={e => setDate(e.target.value)} />{problem('date')}
     </label>
-    <label>What was the charge?
+    <label>Store or company
       <input className="input" {...field('merchant')} maxLength={200} autoComplete="off" value={merchant} onChange={e => setMerchant(e.target.value)} />{problem('merchant')}
     </label>
     <label>Amount ($)
@@ -183,7 +183,7 @@ function ChargeForm({ cards, people, categories, onClose, onAdded }: { cards: Ca
       </select>{problem('person')}
       {cannotFile && <span className="card-charge-hint">They can't add receipts in the app. Upload it here once they give it to you.</span>}
     </label>
-    <label className="is-wide">Note (optional)
+    <label className="is-wide">What was bought (optional)
       <input className="input" maxLength={1000} autoComplete="off" value={note} onChange={e => setNote(e.target.value)} />
     </label>
     <div className="card-charge-form-foot">
