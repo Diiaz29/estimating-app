@@ -23,7 +23,7 @@
   /* When the card sits under the rooms it is wide, so the ring goes beside the numbers */
   @media (min-width:640px) and (max-width:1200px) {
     .estimate-total:has(> .spending) { grid-template-columns:200px minmax(0, 1fr); column-gap:32px; }
-    .estimate-total > .spending { grid-row:1 / span 3; align-self:center; }
+    .estimate-total > .spending { grid-row:1 / span 4; align-self:center; }
     .estimate-total:has(> .spending) > :not(.spending) { grid-column:2; }
     .zaid-app .zaid-estimate .estimate-total:has(> .spending) > :is(.bid-review-panel.bid-review-panel, .estimate-breakdown) { grid-column:1 / -1; }
   }
@@ -41,6 +41,16 @@
   .estimate-total-rows dd { margin:0; font-variant-numeric:tabular-nums; }
   .estimate-total-rows + .estimate-total-rows { padding-top:16px; border-top:1px solid var(--z-line); }
   .estimate-total-rows + .estimate-total-rows dd { font-weight:600; }
+  .estimate-total-hours { display:flex; justify-content:space-between; gap:12px; margin:0; padding-top:16px; border-top:1px solid var(--z-line); }
+  .estimate-total-hours dt { color:var(--z-muted); font-size:var(--size-note); white-space:nowrap; }
+  .estimate-total-hours dd { margin:2px 0 0; font-size:var(--size-text); font-weight:600; font-variant-numeric:tabular-nums; }
+  .estimate-total-hours > :last-child { text-align:right; }
+  .estimate-hours { width:100%; font-variant-numeric:tabular-nums; }
+  .zaid-app .zaid-estimate .estimate-hours :is(th, td):not(.light-doc *) { height:auto; padding:5px 0; border:0; background:none; color:var(--z-ink); font-size:var(--size-text); font-weight:400; text-align:left; }
+  .zaid-app .zaid-estimate .estimate-hours tbody th:not(.light-doc *) { color:var(--z-muted); overflow-wrap:anywhere; }
+  .zaid-app .zaid-estimate .estimate-hours thead th:not(.light-doc *) { padding-top:0; color:var(--z-muted); font-size:var(--size-note); }
+  .zaid-app .zaid-estimate .estimate-hours thead th:first-child:not(.light-doc *) { color:var(--z-ink); font-size:var(--size-text); font-weight:600; }
+  .zaid-app .zaid-estimate .estimate-hours :is(td, thead th + th):not(.light-doc *) { padding-left:12px; text-align:right; white-space:nowrap; }
   .estimate-total-rows > .is-bad dd { color:#b91c1c; } .estimate-total-rows > .is-warn dd { color:#8a4500; }
   .dark .estimate-total-rows > .is-bad dd { color:#fca5a5; } .dark .estimate-total-rows > .is-warn dd { color:#eab178; }
   .zaid-app .estimate-total-more, .zaid-app .room-quiet { display:inline-flex; align-items:center; gap:6px; width:fit-content; min-height:36px; padding:0 10px; border-radius:18px; color:var(--z-muted); font-size:var(--size-text); font-weight:500; white-space:nowrap; }

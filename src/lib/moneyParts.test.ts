@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { creditNote, jobCostRows, jobSpending, priceParts } from './moneyParts'
+import { creditNote, jobCostRows, jobSpending, priceParts, roomHours } from './moneyParts'
 import { buildContext, priceBid } from './pricing'
 import type { Area, Assembly, AssemblyMaterial, Bid, LineItem, Material, Setting } from './types'
 
@@ -30,6 +30,14 @@ describe('priceParts', () => {
     expect(get(parts, 'One-off items')).toBeCloseTo(50)
     expect(get(parts, 'Install')).toBeCloseTo(80)
     expect(parts.some(p => p.name === 'Delivery')).toBe(false)
+  })
+  it('splits the hours by room, adding up to the bid and leaving out options', () => {
+    const more = [...areas, area('b'), area('empty')]
+    const withB = new Map([...lines, ['b', [line('b', { quantity: 3 })]]])
+    const pricing = priceBid(bid(), more, withB, ctx), rooms = roomHours(more, withB, ctx)
+    expect(rooms).toEqual([{ id: 'a', name: 'a', shop: 4, install: 2 }, { id: 'b', name: 'b', shop: 3, install: 1.5 }])
+    expect(rooms.reduce((t, r) => t + r.shop, 0)).toBeCloseTo(pricing.costBreakdown.shopHours)
+    expect(rooms.reduce((t, r) => t + r.install, 0)).toBeCloseTo(pricing.installHours)
   })
   it('shares a typed-in rate between materials and labor', () => {
     const parts = priceParts(areas, lines, ctx, { adders: [] })

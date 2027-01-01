@@ -32,6 +32,18 @@ export function priceParts(areas: Area[], linesByArea: ReadonlyMap<string, LineI
   ]
 }
 
+export interface RoomHours { id: string; name: string; shop: number; install: number }
+/** Shop and install hours room by room, without options. Adds up to the hours `priceBid` works out. */
+export function roomHours(areas: Area[], linesByArea: ReadonlyMap<string, LineItem[]>, ctx: PricingContext): RoomHours[] {
+  return areas.filter(area => !area.is_alternate).map(area => {
+    const priced = (linesByArea.get(area.id) ?? []).map(line => priceLine(line, area, ctx))
+    return {
+      id: area.id, name: area.name || 'Unnamed area',
+      shop: priced.reduce((sum, p) => sum + p.shopHours, 0), install: priced.reduce((sum, p) => sum + p.installHours, 0),
+    }
+  }).filter(room => room.shop + room.install > 0)
+}
+
 export type ReceiptKind = 'materials' | 'delivery' | 'travel' | 'subs' | 'other'
 export interface JobCostRow { name: string; estimated: number; /** Null when nothing is recorded yet. */ actual: number | null; from: ReceiptKind | 'shop' | 'install' | 'overhead' }
 /** Every cost of a job, estimated beside so far. Labor comes from hours, the rest from receipts. */

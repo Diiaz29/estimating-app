@@ -4,7 +4,7 @@ import ProductionScopeNotice from '../components/ProductionScopeNotice'
 import SpendingRing from '../components/SpendingRing'
 import EstimateTotal, { type TotalRow } from '../components/EstimateTotal'
 import { spendingParts } from '../lib/finances'
-import { creditNote, priceParts } from '../lib/moneyParts'
+import { creditNote, priceParts, roomHours } from '../lib/moneyParts'
 import { useProductionScope } from '../lib/useProductionScope'
 import AssemblyPicker from '../components/AssemblyPicker'
 import { assemblyLines, type AssemblyPick } from '../lib/assemblyPicker'
@@ -983,11 +983,12 @@ export default function Estimate() {
     ]}
     privateRows={only(isAdmin, { label: 'Profit', value: fmtMoney(revenueProfitAmount), tone: warnTone, title: 'Only admins see this. The contract less materials, labor and overhead.' },
       { label: 'Margin', value: revenueMargin == null ? '—' : `${(revenueMargin * 100).toFixed(1)}%`, tone: warnTone, title: 'Only admins see this.' })}
+    hours={jobPricing && { shop: jobPricing.costBreakdown.shopHours, install: jobPricing.installHours, installPriced: bid.adders.install !== false,
+      rooms: roomHours(won && jobScope ? jobScope.areas : areas, linesByArea, ctx) }}
     more={[
       ...only(isAdmin, { label: won ? 'Production cost' : 'True cost', value: fmtMoney(jobCost), title: 'Only admins see this.' }),
       ...only(won, { label: 'Working estimate', value: fmtMoney(pricing.contractAmount) }),
       ...only(won && revenue.source === 'accepted', { label: 'Accepted original', value: fmtMoney(revenue.original) }, { label: 'Approved change orders', value: fmtMoney(revenue.approvedChanges) }),
-      ...(won && jobPricing ? [{ label: 'Production shop hours', value: jobPricing.costBreakdown.shopHours.toFixed(1) }, { label: 'Production install hours', value: jobPricing.installHours.toFixed(1) }] : []),
     ]}
     note={won ? null : creditNote(priceRows)}
     math={isAdmin && <Link to={`/bids/${bid.id}/math`} className="index-secondary" title="See every calculation behind these numbers">Show the math</Link>}>
