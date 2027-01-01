@@ -4,7 +4,7 @@
 @media screen {
   /* The scrollbar's track stays on short pages too, so nothing shifts sideways when a page gets shorter. */
   html { overflow-y:scroll; }
-  .zaid-app.workspace-shell {
+  .zaid-app:is(.workspace-shell, .zaid-login, .app-lock, .app-colors) {
     /* ZAID brown, sand, and the neutrals used on every page. */
     --z-canvas:#f3f0ee; --z-paper:#fff; --z-soft:#eee6df; --z-hover:#e7dbcf; --z-ink:#1e1a17; --z-muted:#655e56; --z-line:#e1d8cf; --z-control:#8f8173;
     --z-accent:#534741; --z-action-hover:#403831; --z-on-accent:#fff;
@@ -19,7 +19,7 @@
   }
   :root { --hue:50; }
   /* Dark: a near-black page, clearly lighter cards, and the menu in the same brown as by day. */
-  .zaid-app.workspace-shell.dark {
+  .zaid-app:is(.workspace-shell, .zaid-login, .app-lock, .app-colors).dark {
     --z-canvas:#14110f; --z-paper:#2b2723; --z-soft:#40382f; --z-hover:#51483f; --z-ink:#f4efea; --z-muted:#bdb2a7; --z-line:#48423b; --z-control:#9d8c7b;
     --z-accent:#c7b299; --z-action-hover:#dfc8b2; --z-on-accent:#1e1a17;
     --deep-1:#534741; --deep-2:#66594c; --deep-muted:#e4d6c7; --pop:#c7b299; --bar:#7d6e60;
@@ -30,11 +30,11 @@
   :root .zaid-app.dark .dash-actions > .index-primary:hover { background:#dfc8b2; box-shadow:var(--lift-shadow); }
 
   /* Ambient light: an eased fall-off, not a straight two-stop gradient. */
-  .zaid-app.workspace-shell::before {
+  .zaid-app:is(.workspace-shell, .zaid-login, .app-lock)::before {
     content:''; position:absolute; inset:0 0 auto; height:720px; z-index:0; pointer-events:none;
     background:linear-gradient(180deg, var(--sky) 0%, color-mix(in oklab, var(--sky) 88%, var(--sky-2)) 22%, var(--sky-2) 48%, color-mix(in oklab, var(--sky-2) 45%, var(--z-canvas)) 74%, color-mix(in oklab, var(--sky-2) 12%, var(--z-canvas)) 90%, var(--z-canvas) 100%);
   }
-  .zaid-app.workspace-shell { position:relative; }
+  .zaid-app:is(.workspace-shell, .zaid-login) { position:relative; }
   .zaid-app.workspace-shell > .workspace-main { position:relative; z-index:1; }
 
   /* ---- menu ---- */

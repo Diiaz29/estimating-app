@@ -56,7 +56,7 @@ function Lock({ userId, children }: { userId: string; children: ReactNode }) {
     {state !== 'open' && <Cover locked={state === 'locked'} problem={problem} onUnlock={() => void unlock()} />}
     {state === 'open' && <LockOffer userId={userId} onAnswered={lockAnswered} />}
     {/* Outside the page layout, so it carries the colors itself. Kept running while locked, so a tapped alert still opens its page. */}
-    {opened && <div className={`zaid-app ${isDark() ? 'dark' : ''}`}><PhoneAlerts ask={state === 'open' && answered} /></div>}
+    {opened && <div className={`zaid-app app-colors ${isDark() ? 'dark' : ''}`}><PhoneAlerts ask={state === 'open' && answered} /></div>}
   </>
 }
 
@@ -91,7 +91,7 @@ function LockOffer({ userId, onAnswered }: { userId: string; onAnswered: () => v
     setProblem(null)
     try { await askToUnlock(); markUnlocked(); saveLock(userId, 'on'); setName(null); onAnswered() } catch (error) { setProblem(unlockProblem(error)) }
   }
-  return <div className={`zaid-app ${isDark() ? 'dark' : ''}`}><Modal title={`Use ${name} to open the app?`} description="SpotOn Bid will ask when you open it, or come back after a minute away." onClose={decline} className="confirm-modal">
+  return <div className={`zaid-app app-colors ${isDark() ? 'dark' : ''}`}><Modal title={`Use ${name} to open the app?`} description="SpotOn Bid will ask when you open it, or come back after a minute away." onClose={decline} className="confirm-modal">
     {problem && <p role="alert" className="detail-field-error">{problem}</p>}
     <div className="app-modal-actions">
       <button type="button" onClick={decline} className="index-secondary">Not now</button>

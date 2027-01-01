@@ -45,6 +45,8 @@ them by key. When adding a pricing behavior, add a setting — don't inline a co
   Estimate, money spent on a job's Costs. `src/lib/ring.ts` is its tested geometry, `src/lib/moneyParts.ts` splits a price or a job.
 - `src/components/EstimateTotal.tsx` — the one price card beside a bid's rooms: total, profit, breakdown and the review step. Say each number once there;
   a room's less used settings stay behind its Room details button in `Estimate.tsx`.
+- `src/components/FrontDoor.tsx` — the page behind signing in and choosing a first password (`src/front-door.css`). Its colors, and the phone's unlock
+  screen's, come from the same block in `src/look.css` as the rest of the app.
 - `src/components/RollingMoney.tsx` — wraps every large dollar amount (20px and up) so its digits roll into place. Use it for new ones, never on
   customer documents or the total under the Jobs title. `src/lib/rollDigits.ts` is its tested logic.
 - `src/lib/useLiquidTabs.ts` — the blob that carries the highlight between filled-in tabs, on every such row without per-page code. `src/lib/liquid.ts` is its tested shape.
