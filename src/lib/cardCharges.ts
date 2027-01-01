@@ -13,7 +13,7 @@ export interface CardCharge {
   amount: number
   note: string | null
   assigned_to: string | null
-  /** what it was for, if the office knew: a job cost, or one of the shop's overhead categories, never both */
+  /** what it was for: a job cost, or one of the shop's overhead categories, never both. Charges from before this was asked have neither */
   category: ReceiptCategory | null
   overhead_category: string | null
   created_at: string

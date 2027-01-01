@@ -104,7 +104,7 @@ export default function CardCharges<R extends FiledReceipt>({ charges, error, re
   </section>
 }
 
-type Field = 'card' | 'date' | 'merchant' | 'amount' | 'person'
+type Field = 'card' | 'date' | 'merchant' | 'amount' | 'category' | 'person'
 
 /** Stays open after each charge, so a whole statement can be typed in one go. */
 function ChargeForm({ cards, people, overheadCategories, onClose, onAdded }: { cards: Card[]; people: ChargePerson[]; overheadCategories: string[]; onClose: () => void; onAdded: () => void }) {
@@ -135,6 +135,7 @@ function ChargeForm({ cards, people, overheadCategories, onClose, onAdded }: { c
     if (!date) found.date = 'Enter the date.'
     if (!merchant.trim()) found.merchant = 'Enter what the charge was.'
     if (!amount.trim() || !Number.isFinite(value) || Math.round(value * 100) === 0) found.amount = 'Enter an amount, like 84.10.'
+    if (!category) found.category = 'Choose the category.'
     if (!person) found.person = 'Choose who has the receipt.'
     setErrors(found); setMessage(null)
     const first = Object.keys(found)[0] as Field | undefined
@@ -172,12 +173,12 @@ function ChargeForm({ cards, people, overheadCategories, onClose, onAdded }: { c
       <input className="input" {...field('amount')} inputMode="text" autoComplete="off" value={amount} onChange={e => setAmount(e.target.value)}
         onBlur={() => { if (amount.trim() && Number.isFinite(value)) setAmount(value.toFixed(2)) }} />{problem('amount')}
     </label>
-    <label>Category (optional)
-      <select className="input" value={category} onChange={e => setCategory(e.target.value)}>
-        <option value="">Decide with the receipt</option>
+    <label>Category
+      <select className="input" {...field('category')} value={category} onChange={e => setCategory(e.target.value)}>
+        <option value="">Choose a category</option>
         <optgroup label="For a job">{CATEGORIES.map(c => <option key={c} value={`job:${c}`}>{CATEGORY_LABEL[c]}</option>)}</optgroup>
         {overheadCategories.length > 0 && <optgroup label="Overhead">{overheadCategories.map(c => <option key={c} value={`overhead:${c}`}>{capital(c)}</option>)}</optgroup>}
-      </select>
+      </select>{problem('category')}
     </label>
     <label>Who has the receipt?
       <select className="input" {...field('person')} value={person} onChange={e => setPerson(e.target.value)}>

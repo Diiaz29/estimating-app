@@ -300,7 +300,7 @@ export default function Receipts() {
   }
 
   // A receipt for a card charge starts from what the office entered; only the
-  // job (and a category, if nobody knew it) is left to pick, so it is never filed under the wrong one by default.
+  // job is left to pick, so it is never filed under the wrong one by default.
   useEffect(() => {
     const charge = current?.charge
     if (!charge) return
