@@ -2,6 +2,8 @@
    menu, rounded cards, the shop at work beside each project, six text sizes on an 8px grid.
    Screen only; customer documents (.light-doc) keep their own typesetting. */
 @media screen {
+  /* The scrollbar's track stays on short pages too, so nothing shifts sideways when a page gets shorter. */
+  html { overflow-y:scroll; }
   .zaid-app.workspace-shell {
     /* ZAID brown, sand, and the neutrals used on every page. */
     --z-canvas:#f3f0ee; --z-paper:#fff; --z-soft:#eee6df; --z-hover:#e7dbcf; --z-ink:#1e1a17; --z-muted:#655e56; --z-line:#e1d8cf; --z-control:#8f8173;

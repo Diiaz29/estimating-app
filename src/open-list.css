@@ -9,7 +9,7 @@
   .zaid-app .open-list.open-list > .index-tabs button[aria-pressed=true] { background:var(--z-paper); box-shadow:var(--card-shadow); }
   .open-list > :is(.records-tools, .project-list-tools) { flex:1 1 440px; justify-content:flex-end; padding:0; }
   .open-list > :is(.records-tools, .project-list-tools) > p { order:-1; margin:0 auto 0 0; }
-  .zaid-app .open-list.open-list .index-search { flex:0 1 280px; background:var(--z-paper); }
+  .zaid-app .open-list.open-list .index-search { flex:1 1 200px; max-width:280px; background:var(--z-paper); }
   .zaid-app .open-list > .index-tabs + .records-tools:empty { display:none; }
 
   .zaid-app .open-list.open-list.open-list.open-list table { flex:none; border-collapse:separate; border-spacing:0; background:none; }
@@ -33,6 +33,13 @@
   .open-list > .records-more { padding:8px 20px; border:0; }
 
   .zaid-receipts .open-list > .records-tools { flex-basis:100%; }
+  /* Choices keep one width whatever they list, and the total keeps room for a long amount, so a tab never pushes a control onto a second line. */
+  @media (min-width:641px) {
+    .zaid-app .open-list.open-list > :is(.records-tools, .project-list-tools) > select { flex:none; width:210px; max-width:none; }
+    .zaid-app .zaid-receipts .open-list.open-list > .records-tools > select { flex:0 1 160px; width:160px; min-width:120px; }
+    .zaid-app .zaid-receipts .open-list.open-list .index-search { flex:1 1 200px; min-width:150px; max-width:260px; }
+    .zaid-receipts .open-list > .records-tools > p { flex:0 0 190px; }
+  }
   .zaid-app .contact-list table { table-layout:fixed; }
   .contact-list th:nth-child(2) { width:170px; }
   .contact-list th:nth-child(4) { width:34%; }
@@ -42,6 +49,43 @@
     .zaid-app .contact-list table { table-layout:auto; }
     .list-card > tr:first-child > td:has(+ .is-extra:last-child) { border-top-right-radius:var(--r); }
     .list-card > tr:last-child > td:has(+ .is-extra:last-child) { border-bottom-right-radius:var(--r); }
+  }
+
+  /* Columns keep their place whatever rows are showing, so pressing a tab never moves the names above them. The name column takes what is left. */
+  @container (min-width:660.1px) {
+    .zaid-app .records > .receipts-table { table-layout:fixed; }
+    .receipts-table th:nth-child(1) { width:88px; }
+    .receipts-table th:nth-child(3), .receipts-table th:nth-child(4) { width:15%; }
+    .zaid-app .receipts-table .is-name > button { white-space:normal; }
+    .receipts-table th:nth-child(5) { width:13%; }
+    .zaid-app .receipts-table th.is-check { width:140px; }
+    .receipts-table th:last-child { width:84px; }
+  }
+  @container (min-width:860.1px) {
+    .zaid-app :is(.is-bids, .is-jobs, .price-list) table { table-layout:fixed; }
+    .is-jobs th:nth-child(1) { width:10%; }
+    .is-jobs th:nth-child(3) { width:17%; }
+    .is-jobs th:nth-child(4) { width:30%; }
+    .is-jobs th:nth-child(5) { width:11%; }
+    .is-jobs th:nth-child(6) { width:160px; }
+    .is-bids th:nth-child(1) { width:10.5%; }
+    .is-bids th:nth-child(3) { width:14%; }
+    .is-bids th:nth-child(4) { width:11%; }
+    .is-bids th:nth-child(5) { width:13%; }
+    .is-bids th:nth-child(6) { width:20%; }
+    .is-bids th:nth-child(7) { width:12%; }
+    .price-list th:nth-child(2) { width:14%; }
+    .price-list th:nth-child(3) { width:24%; }
+    .price-list th:nth-child(5) { width:76px; }
+  }
+  @container (min-width:900px) {
+    .zaid-app .material-order-list table { table-layout:fixed; }
+    .material-order-list th:nth-child(2) { width:9%; }
+    .material-order-list th:nth-child(3) { width:18%; }
+    .material-order-list th:nth-child(4) { width:12%; }
+    .material-order-list th:nth-child(5) { width:224px; }
+    .material-order-list th:nth-child(6) { width:216px; }
+    .material-order-list .records-buttons { flex-wrap:wrap; }
   }
 
   /* Rows become small stacked blocks where a table doesn't fit (the widths project-list.css and records.css use). */

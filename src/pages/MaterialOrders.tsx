@@ -145,7 +145,7 @@ function Orders() {
     {preview && <p className="records-alert" role="status">Local preview. Requests are saved only in this browser.</p>}
     {moveError && <p className="records-alert material-orders-error" role="alert">{moveError} <button type="button" className="records-quiet" onClick={() => { setMoveError(''); void load() }}>Reload the list</button></p>}
     <p className="sr-only" role="status">{notice}</p>
-    <section className="records open-list" aria-label="Material orders">
+    <section className="records open-list material-order-list" aria-label="Material orders">
       <ListViews label="Which orders to show" views={views} view={view} onChange={status => change({ status })} />
       <div className="records-tools">
         {(!shopPhone || !!search || mine.length > 8) && <ListSearch label="Search orders" placeholder="Item, job or person" value={search} onChange={setSearch} />}
