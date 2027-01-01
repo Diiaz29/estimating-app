@@ -66,11 +66,22 @@
 
   /* ---- top bar and page title ---- */
   .zaid-app.workspace-shell .workspace-context { background:transparent; }
-  @supports (animation-timeline:scroll()) {
-    .zaid-app.workspace-shell .workspace-context::before { content:''; position:absolute; inset:0; z-index:-1; background:var(--glass); -webkit-backdrop-filter:blur(18px) saturate(1.3); backdrop-filter:blur(18px) saturate(1.3); opacity:0; animation:top-glass linear both; animation-timeline:scroll(); animation-range:0 96px; }
-    @keyframes top-glass { to { opacity:1; } }
+  /* The page's own color, so there is no bar to see: what scrolls up fades out behind the title. It runs on behind the menu, so it has no left edge either. */
+  .zaid-app.workspace-shell .workspace-context::before {
+    content:''; position:absolute; inset:0 0 -28px -100vw; z-index:-1; pointer-events:none; background:var(--z-canvas);
+    --fade:linear-gradient(180deg, #000 0%, #000 52%, rgb(0 0 0 / .92) 62%, rgb(0 0 0 / .7) 72%, rgb(0 0 0 / .36) 84%, rgb(0 0 0 / .1) 94%, transparent 100%);
+    -webkit-mask-image:var(--fade); mask-image:var(--fade);
   }
-  @supports not (animation-timeline:scroll()) { .zaid-app.workspace-shell .workspace-context { background:var(--glass); -webkit-backdrop-filter:blur(18px); backdrop-filter:blur(18px); } }
+  .zaid-app.phone-untitled .workspace-context::before { display:none; }
+  @supports (animation-timeline:scroll()) {
+    /* The color follows the page's ambient light, which ends 720px down. A page too short to scroll runs no animation, so it starts unseen. */
+    .zaid-app.workspace-shell .workspace-context::before { opacity:0; animation:top-in linear both, top-color linear both; animation-timeline:scroll(), scroll(); animation-range:0 48px, 0 720px; }
+    @keyframes top-in { from { opacity:0; } to { opacity:1; } }
+    @keyframes top-color {
+      0% { background:var(--sky); } 22% { background:color-mix(in oklab, var(--sky) 88%, var(--sky-2)); } 48% { background:var(--sky-2); }
+      74% { background:color-mix(in oklab, var(--sky-2) 45%, var(--z-canvas)); } 90% { background:color-mix(in oklab, var(--sky-2) 12%, var(--z-canvas)); } 100% { background:var(--z-canvas); }
+    }
+  }
   .zaid-app .workspace-context-inner { padding-inline:32px; }
   .zaid-app .workspace-main { padding:16px 32px 64px; }
   .zaid-app h1.workspace-page-title { font-size:var(--size-title); letter-spacing:-.03em; }
