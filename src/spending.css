@@ -1,0 +1,39 @@
+/* Six steps of the one brown, the biggest category strongest. Every shade is named in the list below the ring. */
+@media screen {
+  .spending { container-type:inline-size; --shade-1:#40362f; --shade-2:#6d5c4f; --shade-3:#94806c; --shade-4:#b49b7d; --shade-5:#cbb698; --shade-6:#ddd1c3; padding:20px 12px 12px; border-radius:var(--r); background:var(--z-paper); box-shadow:var(--card-shadow); }
+  .dark .spending { --shade-1:#f1e4d3; --shade-2:#d3bd9f; --shade-3:#b39b7d; --shade-4:#96826c; --shade-5:#7c6c5d; --shade-6:#645a50; }
+  .spending-ring { position:relative; width:min(100%, 232px); margin:0 auto 12px; }
+  .spending-ring > svg { display:block; width:100%; height:auto; }
+  .spending-ring g > path { fill:currentColor; stroke:currentColor; stroke-linejoin:round; cursor:pointer; }
+  .spending-wipe { fill:none; stroke:#fff; stroke-width:24; stroke-dasharray:100 200; }
+  .spending-ring.has-pick g > path:not(.is-picked) { opacity:.28; }
+  .spending-ring > p { position:absolute; inset:58.1% 15% auto; translate:0 -50%; margin:0; text-align:center; pointer-events:none; }
+  .spending-ring strong { display:block; color:var(--z-ink); font-size:var(--size-title); font-weight:600; line-height:1.2; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
+  .spending-ring span { display:block; color:var(--z-muted); font-size:var(--size-text); line-height:1.35; }
+  .spending ul { list-style:none; margin:0; padding:0; }
+  .spending li > button { display:grid; grid-template-columns:12px minmax(0, 1fr) auto 64px; align-items:center; gap:10px; width:100%; min-height:40px; padding:6px 8px; border-radius:8px; color:var(--z-ink); font-size:var(--size-text); text-align:left; }
+  .spending li > button:hover { background:color-mix(in oklab, var(--z-soft) 60%, transparent); }
+  .spending li > button[aria-pressed=true] { background:var(--z-soft); }
+  .spending li i { width:12px; height:12px; border-radius:4px; }
+  .spending li b { font-weight:600; font-variant-numeric:tabular-nums; }
+  .spending li em { color:var(--z-muted); font-style:normal; text-align:right; font-variant-numeric:tabular-nums; }
+  .spending-inside { margin:8px; color:var(--z-muted); font-size:var(--size-text); line-height:1.5; }
+  @media (max-width:640px) { .spending li > button { min-height:44px; } }
+
+  /* Beside a bid's totals there is room for a name and its share; pressing it shows the dollars. */
+  @container (max-width:280px) {
+    .spending li > button { position:relative; grid-template-columns:12px minmax(0, 1fr) auto; min-height:32px; padding-block:4px; }
+    .spending li b { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  }
+  .estimate-price-parts .spending { padding:0; border-radius:0; background:none; box-shadow:none; }
+  .estimate-price-parts .spending-ring > p { inset-inline:24%; }
+  .estimate-price-parts .spending ul { margin-inline:-8px; }
+  .estimate-price-parts > p { margin:10px 0 0; color:var(--z-muted); font-size:var(--size-text); line-height:1.5; }
+
+  @media (prefers-reduced-motion:no-preference) {
+    @keyframes ring-wipe { from { stroke-dasharray:0 200; } }
+    .spending-wipe { animation:ring-wipe 1200ms var(--z-ease) 400ms backwards; }
+    .spending-ring g > path { transition:opacity 200ms var(--z-ease); }
+    .spending li > button { transition:background-color 160ms var(--z-ease); }
+  }
+}

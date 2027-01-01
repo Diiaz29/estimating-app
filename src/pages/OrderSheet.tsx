@@ -1,8 +1,11 @@
+import RollingMoney from '../components/RollingMoney'
 import Loading from '../components/Loading'
 import { orderCoverage, sheetChecks, type OrderCheck } from '../lib/orderCoverage'
 import { loadMaterialRequests, type RequestInput } from '../lib/materialRequests'
 import { loadInventory } from '../lib/shopInventory'
 import { errorMessage } from '../lib/loadResults'
+import Panel from '../components/Panel'
+import { ListGroup } from '../components/ListBits'
 import SheetRequests from '../components/SheetRequests'
 import ProductionScopeNotice from '../components/ProductionScopeNotice'
 import { useProductionScope } from '../lib/useProductionScope'
@@ -241,101 +244,81 @@ export default function OrderSheet() {
 
   return (
     <div className="zaid-page zaid-ordersheet space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <Link to={`/bids/${bid.id}`} className="print-title text-sm text-slate-500 hover:text-slate-900">
-          <UiIcon name="left" /> <span className="code-text">{bid.job_number}</span>
-        </Link>
-        <h1 className="print-title min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">
-          {bid.name} — order sheet
+      <div>
+        <Link to={`/bids/${bid.id}`} className="page-back print:hidden"><UiIcon name="left" /> {bid.name}</Link>
+        <h1 className="print-title text-xl font-semibold tracking-tight">
+          <span className="mr-2 code-text text-sm text-slate-500">{bid.job_number}</span>{bid.name} — order sheet
         </h1>
-        {staff && !!allRows.length && <button className="index-primary print:hidden" disabled={updating || !!scope.issues.length || !purchases} onClick={() => setRequesting(true)}>Request materials</button>}
-        {!!allRows.length && <span className="font-mono text-xs text-slate-500">
-          {done}/{allRows.length} ordered
-        </span>}
       </div>
-
-      <p className="text-sm text-slate-500">
-        Materials for included production rooms (base scope, accepted options, and approved change orders), from cabinet recipes × quantities. Whole units are rounded up. Unaccepted options, drafts, and one-off items are excluded.
-      </p>
 
       <ProductionScopeNotice scope={scope} bidId={bid.id} awarded={bid.status === "won"} />
       {notice && <p role="status" className="text-sm print:hidden">{notice}</p>}
-      {staff && !!allRows.length && <p className="print:hidden text-xs">Ordered and delivered items update automatically from <Link to={'/material-orders?job=' + bid.id} className="underline">Material orders</Link>. Check off purchases made outside the app.</p>}
       {staff && requesting && <SheetRequests job={bid} rows={coverage} onClose={() => setRequesting(false)} onSave={addRequests} />}
-      {!!warnings.size && <details className="text-sm print:hidden"><summary>Review before ordering ({warnings.size} excluded)</summary>
-        {[...warnings].map(w => <p key={w}>{w}</p>)}
-      </details>}
-      {bid.status === "won" && checks.length > 0 && <p className="text-xs text-slate-500">Verify previously checked items against updated quantities when scope changes.</p>}
-      {groups.length === 0 ? (
-        <div className="empty-with-action rounded-lg border-2 border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
-          <p>Nothing to order yet. Materials show up here once the estimate has cabinets or countertops.</p>
-          <Link className="index-secondary print:hidden" to={`/bids/${bid.id}/estimate`}>Open estimate</Link>
-        </div>
-      ) : (
-        groups.map(([supplier, rows]) => (
-          <section key={supplier}>
-            <h2 className="mb-2 font-mono text-[11px] uppercase tracking-widest text-slate-500">{supplier}</h2>
-            <div className="overflow-x-auto rounded-lg border-2 border-slate-800 bg-white">
-              <table className="phone-cards w-full text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 text-left font-mono text-[10px] uppercase tracking-wider text-slate-400">
-                    <th className="w-10 px-3 py-2"></th>
-                    <th className="px-2 py-2 font-medium">Item</th>
-                    <th className="px-2 py-2 font-medium text-right">Need</th>
-                    <th className="px-2 py-2 font-medium text-right">Buy</th>
-                    <th className="px-2 py-2 font-medium">Unit</th>
-                    <th className="px-2 py-2 font-medium text-right">Unit cost</th>
-                    <th className="px-4 py-2 font-medium text-right">Total</th>
-                  </tr>
-                </thead>
-                <tbody>
+
+      <div className={groups.length ? 'split' : ''}>
+        {groups.length === 0 ? <Panel title="Nothing to order yet">
+          <p className="panel-text">Materials show up here once the estimate has cabinets or countertops.</p>
+          <Link className="index-secondary panel-foot inline-flex print:hidden" to={`/bids/${bid.id}/estimate`}>Open estimate</Link>
+        </Panel> : <section className="open-list order-sheet-list" aria-label="Materials to buy">
+          <table className="phone-cards w-full text-sm">
+            <thead><tr>
+              <th><span className="sr-only">Ordered</span></th><th>Item</th><th className="is-number">Need</th><th className="is-number">Buy</th><th>Unit</th><th className="is-number">Unit cost</th><th className="is-number">Total</th>
+            </tr></thead>
+            {groups.map(([supplier, rows]) => <ListGroup key={supplier} title={supplier} note={fmtMoney(rows.reduce((sum, r) => sum + (r.total ?? 0), 0))} columns={7}>
                   {rows.map((r) => {
                     const info = byKey.get(r.key)
                     const checked = manual.has(r.key)
                     const ordered = info?.fullyOrdered ?? checked
                     const tracked = ordered && !checked
                     return (
-                      <tr key={r.key} className={`border-t border-slate-100 ${ordered ? 'bg-emerald-50/60' : ''}`}>
-                        <td data-label="Ordered" className="px-3 py-1.5">
+                      <tr key={r.key}>
+                        <td data-label="Ordered" className="sheet-check">
                           <input
                             type="checkbox"
                             aria-label={'Ordered ' + r.name}
                             checked={ordered || checked}
                             disabled={tracked || !canSchedule || updating || scope.issues.length > 0}
                             onChange={() => void toggleCheck(r)}
-                            className="h-4 w-4 accent-emerald-600 disabled:opacity-40"
-                            title={tracked ? 'Update this purchase in Material orders' : checked ? 'Clear manual checkmark' : 'Tick when ordered'}
+                                                        title={tracked ? 'Update this purchase in Material orders' : checked ? 'Clear manual checkmark' : 'Tick when ordered'}
                           />
                         </td>
-                        <td className="is-wide px-2 py-1.5">
-                          <span className={ordered ? 'text-slate-400 line-through' : ''}>{r.name}</span>
+                        <td className="is-wide">
+                          <span className={ordered ? 'sheet-done' : ''}>{r.name}</span>
                           {info?.detail && <small className="sheet-detail print:hidden">{info.checkedShort && <strong>Review quantity · </strong>}{info.detail}</small>}
                         </td>
-                        <td data-label="Need" className="px-2 py-1.5 text-right text-xs text-slate-400 tabular-nums">
+                        <td data-label="Need" className="is-number">
                           {Math.round(r.rawQty * 100) / 100}
                         </td>
-                        <td data-label="Buy" className="px-2 py-1.5 text-right font-semibold tabular-nums">{r.buyQty}</td>
-                        <td data-label="Unit" className="px-2 py-1.5 text-xs text-slate-500">{r.unit}</td>
-                        <td data-label="Unit cost" className="px-2 py-1.5 text-right text-xs text-slate-500 tabular-nums">{fmtCost(r.unitCost)}</td>
-                        <td data-label="Total" className="px-4 py-1.5 text-right tabular-nums">{r.total == null ? '—' : fmtMoney(r.total)}</td>
+                        <td data-label="Buy" className="is-number">{r.buyQty}</td>
+                        <td data-label="Unit">{r.unit}</td>
+                        <td data-label="Unit cost" className="is-number">{fmtCost(r.unitCost)}</td>
+                        <td data-label="Total" className="is-number">{r.total == null ? '—' : fmtMoney(r.total)}</td>
                       </tr>
                     )
                   })}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        ))
-      )}
+            </ListGroup>)}
+          </table>
+        </section>}
 
-      {allRows.length > 0 && (
-        <div className="flex items-center justify-end gap-3 rounded-lg border-2 border-slate-800 bg-white px-4 py-3">
-          <span className="font-mono text-[11px] uppercase tracking-widest text-slate-500">
-            Estimated purchase total
-          </span>
-          <span className="text-lg font-semibold tabular-nums">{fmtMoney(grandTotal)}</span>
-        </div>
-      )}
+        {groups.length > 0 && <div className="split-side is-kept">
+          <Panel title="To buy">
+            <dl className="panel-figures">
+              <div><dt>Items ordered</dt><dd>{done} of {allRows.length}</dd></div>
+              <div className="is-total"><dt>Estimated total</dt><dd><RollingMoney>{fmtMoney(grandTotal)}</RollingMoney></dd></div>
+            </dl>
+            {staff && <button type="button" className="index-primary panel-foot print:hidden" disabled={updating || !!scope.issues.length || !purchases} onClick={() => setRequesting(true)}>Request materials</button>}
+            {staff && <p className="panel-text panel-foot print:hidden">Items ordered through <Link to={'/material-orders?job=' + bid.id} className="underline">Material orders</Link> check themselves off. Check off anything you bought another way.</p>}
+          </Panel>
+          {!!warnings.size && <Panel title="Check before ordering" note={warnings.size} className="print:hidden">
+            <p className="panel-text">These are not on the list.</p>
+            <ul className="panel-rows">{[...warnings].map(w => <li key={w} className="panel-row">{w}</li>)}</ul>
+          </Panel>}
+          <details className="panel-text print:hidden"><summary>How this list is made</summary>
+            <p>It takes the materials in each cabinet times how many you’re building, and rounds whole items up. It counts the base rooms, accepted options and approved change orders. Drafts, options nobody accepted and one-off items are left out.</p>
+            {bid.status === 'won' && checks.length > 0 && <p>If the job changes, look at the items you already checked, because the amounts may be different.</p>}
+          </details>
+        </div>}
+      </div>
     </div>
   )
 }

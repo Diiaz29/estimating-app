@@ -2,43 +2,39 @@
 @media screen {
   .award-card { border:0; border-radius:8px; background:var(--z-paper); }
   .zaid-app .award-contract, .zaid-app .award-documents { min-width:0; margin:0; padding:20px 24px 24px; }
-  .award-contract { scroll-margin-top:80px; }
+  .award-contract { scroll-margin-top:112px; }
   .award-head { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:36px; }
-  .zaid-app .award-head h2 { margin:0; font-size:18px; font-weight:600; line-height:1.3; }
-  .award-note { max-width:60ch; margin:4px 0 0; color:var(--z-muted); font-size:14px; }
-  .award-current { margin:4px 0 14px; color:var(--z-muted); font-size:14px; }
-  .award-current strong { margin-right:4px; color:var(--z-ink); font-size:30px; font-weight:600; line-height:1.3; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
-  .award-lines { margin:0; font-size:14px; }
+  .zaid-app .award-head h2 { margin:0; font-size:var(--size-section); font-weight:600; line-height:1.3; }
+  .award-note { max-width:60ch; margin:4px 0 0; color:var(--z-muted); font-size:var(--size-text); }
+  .award-current { margin:4px 0 14px; color:var(--z-muted); font-size:var(--size-text); }
+  .award-current strong { margin-right:4px; color:var(--z-ink); font-size:var(--size-title); font-weight:600; line-height:1.3; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+  .award-lines { margin:0; font-size:var(--size-text); }
   .award-lines > div { display:flex; justify-content:space-between; gap:16px; padding:8px 0; border-top:1px solid var(--z-line); }
   .award-lines dt { min-width:0; color:var(--z-muted); overflow-wrap:anywhere; }
   .award-lines dd { flex:none; margin:0; font-variant-numeric:tabular-nums; }
-  .award-saved { margin:10px 0 0; color:#4c3e30; font-size:14px; }
+  .award-saved { margin:10px 0 0; color:#4c3e30; font-size:var(--size-text); }
   .dark .award-saved { color:#bdab98; }
 
   .award-form { display:grid; gap:16px; min-width:0; margin:14px 0 0; padding:0; border:0; }
-  .award-field { display:grid; gap:6px; font-size:14px; }
+  .award-field { display:grid; gap:6px; font-size:var(--size-text); }
   .zaid-app .award-field > .input { margin:0; }
-  .award-options { min-width:0; margin:0; padding:0; border:0; font-size:14px; }
+  .award-options { min-width:0; margin:0; padding:0; border:0; font-size:var(--size-text); }
   .award-options legend { margin-bottom:4px; padding:0; }
   .award-options label { display:flex; align-items:center; gap:10px; min-height:44px; border-bottom:1px solid var(--z-line); cursor:pointer; }
   .award-options label > span:first-of-type { flex:1; min-width:0; overflow-wrap:anywhere; }
-  .award-options p { margin:8px 0 0; color:var(--z-muted); font-size:13px; }
-  .award-check { display:flex; align-items:center; gap:10px; min-height:44px; font-size:14px; cursor:pointer; }
-  .zaid-app :is(.award-options,.award-check) input[type=checkbox] { flex:none; width:18px; height:18px; min-height:0; margin:0; accent-color:var(--z-accent); }
+  .award-options p { margin:8px 0 0; color:var(--z-muted); font-size:var(--size-text); }
+  .award-check { display:flex; align-items:center; gap:10px; min-height:44px; font-size:var(--size-text); cursor:pointer; }
+  .zaid-app :is(.award-options,.award-check) input[type=checkbox] { margin:0; }
   .award-negotiated { margin:4px 0 0 28px; }
-  .award-total { display:flex; align-items:baseline; justify-content:space-between; gap:16px; margin:0; padding-top:14px; border-top:1px solid var(--z-line); font-size:14px; font-weight:600; }
-  .award-total small { color:var(--z-muted); font-size:13px; font-weight:400; }
-  .award-total strong { font-size:20px; font-variant-numeric:tabular-nums; }
+  .award-total { display:flex; align-items:baseline; justify-content:space-between; gap:16px; margin:0; padding-top:14px; border-top:1px solid var(--z-line); font-size:var(--size-text); font-weight:600; }
+  .award-total small { color:var(--z-muted); font-size:var(--size-text); font-weight:400; }
+  .award-total strong { font-size:var(--size-section); font-variant-numeric:tabular-nums; }
   .award-actions { display:flex; flex-wrap:wrap; gap:10px; }
 
-  .award-contract + .award-documents { }
-  .zaid-app .award-documents h2 { margin:0; font-family:inherit; font-size:15px; font-weight:600; letter-spacing:0; line-height:36px; text-transform:none; }
-  .zaid-app .award-documents > div:first-child { margin:0 0 6px; }
-  .zaid-app .award-documents > div:last-child:not(.border-emerald-600) { padding:0; border-color:transparent; background:transparent; }
-  .zaid-app .zaid-bid-layout .award-documents label.cursor-pointer { flex:none; border:1px solid var(--z-control); background:var(--z-paper); color:var(--z-ink); }
-  .zaid-app .zaid-bid-layout .award-documents label.cursor-pointer:hover { background:var(--z-soft); }
+  .zaid-app .award-documents > .panel:not(.light-doc *) { padding:0; border-radius:0; background:none; box-shadow:none; }
+  .zaid-app .zaid-page .award-documents .panel-head h2:not(.light-doc *) { font-size:var(--size-text); }
+  .zaid-app .award-documents h2 { margin:0; font-family:inherit; font-size:var(--size-text); font-weight:600; letter-spacing:0; line-height:36px; text-transform:none; }
   /* The file name gets its own line, so a narrow column never cuts it off. */
-  .award-documents .divide-y > div > button:first-child { flex-basis:100%; }
 
   @media(min-width:1000px) {
     .award-card:has(> .award-contract) { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); }

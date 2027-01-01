@@ -12,6 +12,8 @@ export interface CardCharge {
   amount: number
   note: string | null
   assigned_to: string | null
+  /** QuickBooks' name, every word capitalized. The form always asks; charges from before it did have none */
+  quickbooks_category: string | null
   created_at: string
 }
 export type NewCardCharge = Omit<CardCharge, 'id' | 'created_at'>
@@ -54,7 +56,7 @@ const isPreview = async () => import.meta.env.DEV
 export async function loadOpenCharges(): Promise<{ charges: CardCharge[]; preview: boolean }> {
   if (await isPreview()) return { charges: previewCharges(), preview: true }
   const rows = await readAll<CardCharge & { receipts: unknown }>((a, b) => supabase!.from('card_charges')
-    .select('id,payment_method_id,charged_on,merchant,amount,note,assigned_to,created_at,receipts(id)')
+    .select('id,payment_method_id,charged_on,merchant,amount,note,assigned_to,quickbooks_category,created_at,receipts(id)')
     .is('receipts', null).order('charged_on').order('created_at').order('id').range(a, b))
   return { charges: rows.map(({ receipts: _none, ...charge }) => charge), preview: false }
 }

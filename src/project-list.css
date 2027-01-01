@@ -1,21 +1,21 @@
 /* Bids and Jobs lists. A table where there is room, compact cards where there isn't. Screen only. */
 @media screen {
   .zaid-app .project-list .project-heading { margin-bottom:20px; }
-  .project-list-intro { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 14px; color:var(--z-muted); font-size:14px; }
-  .project-list-intro > strong { color:var(--z-ink); font-size:18px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .project-list-intro { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 14px; color:var(--z-muted); font-size:var(--size-text); }
+  .project-list-intro > strong { color:var(--z-ink); font-size:var(--size-section); font-weight:600; font-variant-numeric:tabular-nums; }
   .project-list-card { container-type:inline-size; background:var(--z-paper); border:0; border-radius:8px; overflow:hidden; }
   .zaid-app .project-list .index-tabs { gap:0 24px; margin:0; padding:0 20px; }
   .zaid-app .project-list .index-tabs button { min-height:50px; padding:10px 0; }
   .project-list-tools { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:14px 20px; }
   .zaid-app .project-list .index-search { flex:1 1 260px; max-width:380px; min-height:42px; }
-  .zaid-app .project-list-tools > select { height:42px; min-width:0; max-width:240px; padding:0 12px; appearance:auto; border:1px solid var(--z-control); border-radius:4px; background:var(--z-paper); color:var(--z-ink); font-size:14px; }
+  .zaid-app .project-list-tools > select { height:42px; min-width:0; max-width:240px; padding:0 12px; appearance:auto; border:1px solid var(--z-control); border-radius:4px; background:var(--z-paper); color:var(--z-ink); font-size:var(--size-text); }
   .zaid-app .project-list-tools > button { min-height:42px; }
-  .project-list-tools > p { margin:0 0 0 auto; color:var(--z-muted); font-size:14px; }
+  .project-list-tools > p { margin:0 0 0 auto; color:var(--z-muted); font-size:var(--size-text); }
   .zaid-app .project-list-tools > .project-list-sort { display:none; }
-  .project-list-alert { margin:0; padding:0 20px 14px; font-size:14px; }
+  .project-list-alert { margin:0; padding:0 20px 14px; font-size:var(--size-text); }
 
-  .zaid-app .project-list table { width:100%; border-collapse:collapse; font-size:14px; }
-  .zaid-app .project-list th { padding:10px 8px; background:var(--z-canvas); color:var(--z-muted); font-size:13px; font-weight:600; text-align:left; white-space:nowrap; }
+  .zaid-app .project-list table { width:100%; border-collapse:collapse; font-size:var(--size-text); }
+  .zaid-app .project-list th { padding:10px 8px; background:var(--z-canvas); color:var(--z-muted); font-size:var(--size-note); font-weight:600; text-align:left; white-space:nowrap; }
   .project-list th button { display:inline-flex; align-items:center; gap:4px; padding:0; color:inherit; font-weight:inherit; }
   .project-list th svg { width:13px; height:13px; }
   .project-list th[aria-sort=none] svg { opacity:.55; }
@@ -26,30 +26,39 @@
   .zaid-app .project-list :is(th,td):last-child { padding-right:20px; }
   .project-list tbody tr { cursor:pointer; }
   .project-list tbody tr:hover { background:var(--z-canvas); }
-  .project-list td small { display:block; color:var(--z-muted); font-size:13px; }
+  .project-list td small { display:block; color:var(--z-muted); font-size:var(--size-text); }
   .project-list td.is-number { white-space:nowrap; color:var(--z-muted); font-variant-numeric:tabular-nums; }
   .project-list td.is-status > * { white-space:nowrap; }
   .project-list td.is-name { min-width:150px; }
-  .project-list .is-name > a { color:var(--z-ink); font-size:15px; font-weight:600; }
+  .project-list td:is(.is-name,.is-contractor) { text-wrap:balance; }
+  .project-list .is-name > a { color:var(--z-ink); font-size:var(--size-text); font-weight:600; }
   .project-list tr:hover .is-name > a, .project-list .is-name > a:focus-visible { text-decoration:underline; text-underline-offset:3px; }
   .project-list td.is-due { white-space:nowrap; }
   .project-list td.is-next { min-width:170px; max-width:260px; }
-  .project-list td:is(.is-next,.is-money) a { text-decoration:underline; text-decoration-color:var(--z-control); text-underline-offset:3px; }
-  .project-list td:is(.is-next,.is-money) a:hover { text-decoration-color:currentColor; }
+  /* The step, how long it has waited beside it where it fits, and what it's about underneath. */
+  .next-step { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; }
+  .next-step > :first-child { font-weight:500; color:var(--z-ink); }
+  .next-step > .next-step-detail { flex:1 0 100%; }
+  .zaid-app .next-step > .is-due { margin:0; padding:2px 10px; border-radius:12px; white-space:nowrap; }
+  .is-bids .next-step { flex-direction:column; align-items:flex-start; }
+  .is-jobs td.is-next { min-width:296px; max-width:340px; }
+  .project-list td.is-next a { text-decoration:none; }
+  .project-list td.is-next a:hover { text-decoration:underline; }
+  .project-list td.is-money a { text-decoration:underline; text-decoration-color:var(--z-control); text-underline-offset:3px; }
+  .project-list td.is-money a:hover { text-decoration-color:currentColor; }
   .zaid-app .project-list .is-money { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
   .project-list .is-action { width:1%; white-space:nowrap; }
   .project-list .is-muted { color:var(--z-muted); }
   .project-list .follow-up-last { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; margin:2px 0 0; }
   .project-list-wait { display:inline-block; width:80px; height:12px; border-radius:4px; background:var(--z-soft); }
   .project-list-empty { display:flex; flex-direction:column; align-items:center; gap:8px; padding:48px 20px; text-align:center; }
-  .zaid-app .project-list-empty h2 { margin:0; font-size:18px; font-weight:600; }
-  .project-list-empty p { margin:0 0 8px; color:var(--z-muted); font-size:14px; }
+  .zaid-app .project-list-empty h2 { margin:0; font-size:var(--size-section); font-weight:600; }
+  .project-list-empty p { margin:0 0 8px; color:var(--z-muted); font-size:var(--size-text); }
 
   @container (max-width:860px) {
     .zaid-app .project-list-tools > .project-list-sort { display:block; }
     .project-list thead { display:none; }
     .zaid-app .project-list :is(table,tbody) { display:block; }
-    .zaid-app .project-list tbody { }
     .zaid-app .project-list tbody tr { display:grid; grid-template-columns:auto minmax(0,1fr) auto; column-gap:12px; row-gap:4px; padding:14px 20px; border-bottom:1px solid var(--z-line); }
     .zaid-app .project-list tbody tr:last-child { border-bottom:0; }
     .zaid-app .project-list tbody tr > td:is(:first-child,:last-child,*) { display:block; width:auto; min-width:0; max-width:none; height:auto; padding:0; border:0; }
@@ -70,8 +79,8 @@
     .zaid-app .project-list .index-tabs { gap:0 20px; padding:0 16px; }
     .project-list-tools { padding:12px 16px; }
     .zaid-app .project-list .index-search { flex-basis:100%; max-width:none; min-height:44px; }
-    .zaid-app .project-list-tools > select { flex:1 1 120px; height:44px; font-size:16px; }
-    .zaid-app .project-list .index-search input { font-size:16px; }
+    .zaid-app .project-list-tools > select { flex:1 1 120px; height:44px; font-size:var(--size-lead); }
+    .zaid-app .project-list .index-search input { font-size:var(--size-lead); }
     .zaid-app .project-list-tools > button, .zaid-app .project-list .is-action button { min-height:44px; }
     .project-list-tools > p { width:100%; margin:0; }
     .zaid-app .project-list tbody tr { padding:14px 16px; }

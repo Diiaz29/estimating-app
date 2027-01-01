@@ -8,16 +8,16 @@
   .app-modal::backdrop { background:rgb(30 26 23 / .64); }
   .zaid-app .confirm-modal { max-width:420px; }
   .app-modal-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:16px 20px; }
-  .app-modal-heading h2 { margin:0; font-size:20px; }
+  .app-modal-heading h2 { margin:0; font-size:var(--size-section); }
   .app-modal .modal-close { display:grid; place-items:center; width:44px; height:44px; flex:none; border:1px solid var(--z-control); border-radius:5px; }
   .app-modal-description { padding:20px 20px 0; line-height:1.6; }
   .app-modal-actions { display:flex; justify-content:flex-end; gap:12px; padding:20px; }
-  .app-modal .modal-quiet { min-height:42px; padding:0 4px; font-size:14px; font-weight:600; text-decoration:underline; text-decoration-color:var(--z-control); text-underline-offset:3px; }
+  .app-modal .modal-quiet { min-height:42px; padding:0 4px; font-size:var(--size-text); font-weight:600; text-decoration:underline; text-decoration-color:var(--z-control); text-underline-offset:3px; }
   .app-modal .modal-quiet-danger { color:#b32727; }
   .dark .app-modal .modal-quiet-danger { color:#fca5a5; }
   .app-modal .modal-danger { background:#b91c1c; color:white; padding:10px 16px; min-height:44px; border-radius:5px; }
   .app-modal button:focus-visible, .app-modal input:focus-visible { outline:2px solid var(--z-accent); outline-offset:3px; }
-  .zaid-app .save-feedback { margin:12px 0; font-size:13px; line-height:1.6; color:var(--z-muted); }
+  .zaid-app .save-feedback { margin:12px 0; font-size:var(--size-text); line-height:1.6; color:var(--z-muted); }
   .save-feedback > span { display:block; }
   .zaid-app .save-failed { display:flex; align-items:center; flex-wrap:wrap; gap:16px; padding:16px; background:var(--z-paper); border:1px solid #b45e09; color:var(--z-ink); border-radius:8px; }
   .save-failed > div { flex:1; min-width:180px; }
@@ -29,7 +29,7 @@
   .mobile-app-pages, .bid-mobile-pages, .mobile-estimate-section { display:none; }
   @media(max-width:800px) {
     .zaid-app .mobile-app-pages { display:block; padding:0 16px; }
-    .mobile-app-pages > summary, .bid-mobile-pages > summary { min-height:44px; padding:12px 0; cursor:pointer; color:var(--z-ink); font-size:14px; }
+    .mobile-app-pages > summary, .bid-mobile-pages > summary { min-height:44px; padding:12px 0; cursor:pointer; color:var(--z-ink); font-size:var(--size-text); }
     .zaid-app .mobile-app-pages .zaid-mobile-nav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); overflow:visible; border:0; padding:0 0 12px; }
     .zaid-app .mobile-app-pages .zaid-mobile-nav a { min-height:44px; padding:12px; }
   }
@@ -41,15 +41,15 @@
     .bid-mobile-pages a[aria-current='page'] { background:var(--z-soft); font-weight:600; }
     .zaid-app .estimate-section-tabs { display:none; }
     .zaid-app .mobile-estimate-section { display:flex; gap:12px; align-items:center; margin:18px 0; color:var(--z-muted); }
-    .mobile-estimate-section select { flex:1; min-width:0; min-height:44px; padding:10px 12px; border:1px solid var(--z-control); border-radius:5px; background:var(--z-paper); color:var(--z-ink); font-size:16px; }
+    .mobile-estimate-section select { flex:1; min-width:0; min-height:44px; padding:10px 12px; border:1px solid var(--z-control); border-radius:5px; background:var(--z-paper); color:var(--z-ink); font-size:var(--size-lead); }
     .zaid-app .index-project-entry { padding-bottom:16px; }
     .zaid-app .index-row-action { display:inline-flex; margin:0 16px; min-height:44px; }
     .zaid-app .zaid-bid-layout input[type="number"]:not(.light-doc *),
-    .zaid-app .zaid-bid-layout .estimate-workspace :is(input,select,textarea):not(.light-doc *),
-    .zaid-app .app-modal :is(input,select,textarea) { font-size:16px; min-height:44px; }
+    .zaid-app .zaid-bid-layout .estimate-sections :is(input,select,textarea):not(.light-doc *),
+    .zaid-app .app-modal :is(input,select,textarea) { font-size:var(--size-lead); min-height:44px; }
     .zaid-app .zaid-bid-layout .takeoff-area button:not(.light-doc *),
     .zaid-app .app-modal button { min-height:44px; min-width:44px; }
-    .zaid-app .save-feedback { font-size:14px; }
+    .zaid-app .save-feedback { font-size:var(--size-text); }
     .save-failed > button { width:100%; }
   }
 }

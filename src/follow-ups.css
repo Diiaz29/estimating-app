@@ -4,9 +4,9 @@
     border:0; 
     border-radius: 7px;
     background: var(--z-paper);
-    scroll-margin-top: 96px;
+    scroll-margin-top:112px;
   }
-  .zaid-app .bid-follow-ups h2 { font-size: 16px; font-weight: 600; }
+  .zaid-app .bid-follow-ups h2 { font-size: var(--size-lead); font-weight: 600; }
   .follow-up-title, .follow-up-head, .follow-up-actions, .dashboard-reminder {
     display: flex;
     flex-wrap: wrap;
@@ -16,14 +16,14 @@
   }
   .follow-up-title { margin-bottom: 12px; }
   .zaid-app .construction-overview section .follow-up-title h2 { margin: 0; }
-  .follow-up-title a { color: var(--z-accent); font-size: 13px; }
+  .follow-up-title a { color: var(--z-accent); font-size: var(--size-text); }
   .follow-up-reminder, .follow-up-title a { display: inline-flex; align-items: center; gap: 6px; }
-  .follow-up-reminder { color: var(--z-muted); font-size: 13px; font-weight: 500; }
+  .follow-up-reminder { color: var(--z-muted); font-size: var(--size-text); font-weight: 500; }
   .follow-up-reminder svg { width: 15px; height: 15px; }
   .follow-up-last {
     min-width: 0;
     overflow-wrap: anywhere;
-    font-size: 13px;
+    font-size: var(--size-text);
     margin: 8px 0;
     color: var(--z-muted);
   }
@@ -36,23 +36,23 @@
   }
   .zaid-followups .follow-up-last { flex-basis: 100%; order: 4; margin: 3px 0; }
   .dashboard-reminder { order: 5; flex-basis: 100%; margin-top: 5px; }
-  .zaid-app .dashboard-reminder .index-secondary { min-height: 32px; padding: 5px 10px; font-size: 12px; }
+  .zaid-app .dashboard-reminder .index-secondary { min-height: 32px; padding: 5px 10px; font-size: var(--size-note); }
   .bid-follow-ups .follow-up-head ~ details { margin-top: 12px; padding-top: 12px; }
-  .bid-follow-ups summary { cursor: pointer; font-size: 13px; font-weight: 600; }
+  .bid-follow-ups summary { cursor: pointer; font-size: var(--size-text); font-weight: 600; }
   .bid-follow-ups summary span { font-weight: 400; color: var(--z-muted); }
   .bid-follow-ups ol { max-height: 310px; overflow-y: auto; margin-top: 10px; }
   .bid-follow-ups li { display: grid; grid-template-columns: 165px minmax(0, 1fr); gap: 12px; padding: 12px 0; }
   .bid-follow-ups li + li { border-top: 1px solid var(--z-line); }
   .bid-follow-ups li p { white-space: pre-wrap; overflow-wrap: anywhere; }
-  .bid-follow-ups li :is(time,small) { color: var(--z-muted); font-size: 12px; }
+  .bid-follow-ups li :is(time,small) { color: var(--z-muted); font-size: var(--size-note); }
   .zaid-app .app-modal.follow-up-dialog { width: min(480px, calc(100vw - 28px)); }
   .follow-up-form { display: grid; gap: 16px; padding: 20px; overflow-wrap: anywhere; }
   .follow-up-form label { display: block; min-width: 0; font-weight: 600; }
   .follow-up-form label span, .follow-up-form p, .follow-up-form small { font-weight: 400; color: var(--z-muted); }
-  .follow-up-form small { font-size: 13px; margin-top: -10px; }
+  .follow-up-form small { font-size: var(--size-text); margin-top: -10px; }
   .follow-up-form label .input { display: block; width: 100%; margin-top: 6px; min-width: 0; font-weight: 400; }
   .follow-up-form textarea { resize: vertical; }
-  .follow-up-form p[role=alert], .follow-up-error { color: #b91c1c; font-size: 13px; }
+  .follow-up-form p[role=alert], .follow-up-error { color: #b91c1c; font-size: var(--size-text); }
   .dark .follow-up-form p[role=alert], .dark .follow-up-error { color: #fca5a5; }
   .follow-up-dialog .app-modal-actions { flex-wrap: wrap; padding-top: 16px; }
   @media (max-width: 640px) {

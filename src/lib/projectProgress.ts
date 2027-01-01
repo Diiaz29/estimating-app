@@ -15,8 +15,35 @@ export function projectStage(bid: Pick<Bid, 'status' | 'completed_at'>, review: 
   return bid.status === 'working' || review ? 1 : 0
 }
 
+/** What moving the dot on the stage bar to another stage would do. Review and
+ * Complete are not statuses, so a stage that can't simply be set says why. */
+export type StageMove =
+  | { kind: 'status'; status: 'received' | 'working' | 'sent' }
+  | { kind: 'win' }
+  | { kind: 'complete' }
+  | { kind: 'reopen' }
+  | { kind: 'blocked'; why: string; proposal?: boolean }
+
+export function stageMove(bid: Pick<Bid, 'status' | 'completed_at'>, review: ReviewStage | null, archived: boolean, target: number): StageMove | null {
+  if (target === projectStage(bid, review)) return null
+  if (bid.status === 'won' && bid.completed_at) {
+    return target === 4 ? { kind: 'reopen' } : { kind: 'blocked', why: 'This job is complete. Move it back to Won first.' }
+  }
+  if (target === 5) return bid.status === 'won' ? { kind: 'complete' } : { kind: 'blocked', why: 'Mark this bid won before you complete it.' }
+  if (target === 4) return archived ? { kind: 'blocked', why: 'Restore this archived bid before marking it won.' } : { kind: 'win' }
+  if (target === 3) return { kind: 'status', status: 'sent' }
+  const status = target === 0 ? 'received' : 'working'
+  // The review decides the stage too, so only offer a move that would land where the dot was dropped.
+  if (projectStage({ status, completed_at: null }, review) === target) return { kind: 'status', status }
+  if (target === 2) return { kind: 'blocked', why: 'A bid moves to Review when its estimate is submitted.', proposal: true }
+  if (target === 1) return { kind: 'blocked', why: 'This estimate was submitted for review. It goes back to Pricing when changes are requested.', proposal: true }
+  return { kind: 'blocked', why: 'This estimate was already submitted for review, so the bid can’t go back to Received.' }
+}
+
 export interface NextStep {
   text: string
+  /** what the step is about, such as the material to order */
+  detail?: string
   /** "Since Dec 22", "2 days late", "Starts Mon" */
   when?: string
   due?: boolean
@@ -36,11 +63,11 @@ function describe(todo: Todo, bid: Bid, canEdit: boolean): NextStep {
   if (todo.kind === 'price') {
     // The heading already shows the due date.
     if (!canEdit) return { text: 'Waiting on the estimate' }
-    return { to: step.to, action: step.action, text: bid.status === 'received' ? 'Start pricing' : 'Finish the estimate and submit it for review' }
+    return { to: step.to, action: step.action, text: bid.status === 'received' ? 'Start pricing' : 'Finish and submit for review' }
   }
   if (todo.kind === 'review') return { ...step, text: todo.action === 'Open proposal' ? 'Sign the approved proposal' : 'Review the submitted estimate' }
   if (todo.kind === 'receipt') return { ...step, text: todo.title }
-  if (todo.kind === 'order') return { ...step, text: `Order materials: ${todo.detail}` }
+  if (todo.kind === 'order') return { ...step, text: 'Order materials', detail: todo.detail }
   return { ...step, text: STEP_TEXT[todo.kind] }
 }
 
@@ -75,7 +102,7 @@ export function projectNextStep(input: ProjectStepInput): NextStep | null {
   if (bid.status === 'sent') {
     const { next } = followUpSummary(bid, input.history.get(bid.id) ?? [], input.followupDays)
     return { text: 'Waiting on the customer', when: next && daysUntil(next, today) > 0 ? `Follow up ${whenLabel(next, today)}` : undefined,
-      ...(role.canManageBids ? { to: `/bids/${bid.id}#project-status`, action: 'Record the answer' } : {}) }
+      ...(role.canManageBids ? { to: `/bids/${bid.id}#customer-answer`, action: 'Record the answer' } : {}) }
   }
   // Jobs run on the shared calendar. With nothing coming up there is no step to
   // show, because a past date says nothing about what is left to do.

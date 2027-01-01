@@ -1,21 +1,24 @@
-export type MenuIcon = 'more' | 'home' | 'register' | 'briefcase' | 'calendar' | 'clock' | 'receipt' | 'cart' | 'building' | 'truck'
+export type MenuIcon = 'more' | 'home' | 'register' | 'briefcase' | 'calendar' | 'clock' | 'receipt' | 'cart' | 'building' | 'truck' | 'chart'
 export interface MenuPage { to: string; label: string }
-export interface MenuItem { label: string; icon: MenuIcon; pages: MenuPage[] }
+/** `group` starts a titled section of the side menu. */
+export interface MenuItem { label: string; icon: MenuIcon; pages: MenuPage[]; group?: string }
 
 /** The main menu. An item with several pages opens the first one and shows the rest as tabs. */
 export function mainMenu({ isAdmin, isOffice, changeList }: { isAdmin: boolean; isOffice: boolean; changeList: boolean }): MenuItem[] {
   return [
-    { label: 'Today', icon: 'home', pages: [{ to: '/', label: 'Today' }] },
-    { label: 'Bids', icon: 'register', pages: [{ to: '/bids', label: 'Bids' }] },
+    { label: 'Dashboard', icon: 'home', pages: [{ to: '/', label: 'Dashboard' }] },
+    { label: 'Bids', group: 'Work', icon: 'register', pages: [{ to: '/bids', label: 'Bids' }] },
     { label: 'Jobs', icon: 'briefcase', pages: [{ to: '/jobs', label: 'Jobs' }] },
     { label: 'Calendar', icon: 'calendar', pages: [{ to: '/schedule', label: 'Calendar' }] },
     { label: 'Time', icon: 'clock', pages: [{ to: '/time', label: 'Time' }] },
-    { label: 'Receipts', icon: 'receipt', pages: [{ to: '/receipts', label: 'Receipts' }] },
+    // Cash, profit and what customers owe are for admins only.
+    ...(isAdmin ? [{ label: 'Accounting', group: 'Financials', icon: 'chart' as const, pages: [{ to: '/finances', label: 'Accounting' }] }] : []),
+    { label: 'Receipts', ...(isAdmin ? {} : { group: 'Financials' }), icon: 'receipt', pages: [{ to: '/receipts', label: 'Receipts' }] },
     { label: 'Purchasing', icon: 'cart', pages: [
       { to: '/material-orders', label: 'Material orders' },
       { to: '/material-orders?section=inventory', label: 'Shop inventory' },
     ] },
-    { label: 'Company', icon: 'building', pages: [
+    { label: 'Company', group: 'Office', icon: 'building', pages: [
       { to: '/contractors', label: 'Contractors' },
       // office never touches the pricing libraries
       ...(isOffice ? [] : [{ to: '/libraries', label: 'Libraries' }]),
@@ -74,15 +77,16 @@ export function projectTabs({ base, pathname, isJob, isAdmin, isOffice }: { base
 }
 
 /** The phone's bottom bar. Everything else someone needs on the go is under More. */
-export function phoneMenu({ changeList }: { changeList: boolean }): MenuItem[] {
+export function phoneMenu({ changeList, isAdmin = false }: { changeList: boolean; isAdmin?: boolean }): MenuItem[] {
   return [
-    { label: 'Today', icon: 'home', pages: [{ to: '/', label: 'Today' }] },
+    { label: 'Dashboard', icon: 'home', pages: [{ to: '/', label: 'Dashboard' }] },
     { label: 'Jobs', icon: 'briefcase', pages: [{ to: '/jobs', label: 'Jobs' }, { to: '/bids', label: 'Bids' }] },
     { label: 'Calendar', icon: 'calendar', pages: [{ to: '/schedule', label: 'Calendar' }] },
     { label: 'Time', icon: 'clock', pages: [{ to: '/time', label: 'Time' }] },
     { label: 'Receipts', icon: 'receipt', pages: [{ to: '/receipts', label: 'Receipts' }] },
     { label: 'More', icon: 'more', pages: [
       { to: '/more', label: 'More' },
+      ...(isAdmin ? [{ to: '/finances', label: 'Accounting' }] : []),
       { to: '/material-orders', label: 'Material orders' },
       { to: '/contractors', label: 'Contractors' },
       ...(changeList ? [{ to: '/changes', label: 'Notes & plans' }] : []),

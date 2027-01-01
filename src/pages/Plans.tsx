@@ -6,6 +6,7 @@ import { useAuth } from '../lib/auth'
 import { usePhone } from '../lib/phone'
 import { checkedWrite } from '../lib/saveQueue'
 import { useAutosave } from '../lib/useAutosave'
+import Panel from '../components/Panel'
 import PlansSection from '../components/PlansSection'
 import { JOB_BASICS, priceFree, type JobBasics } from '../lib/priceFree'
 
@@ -51,33 +52,22 @@ export default function Plans() {
   return (
     <div className="zaid-page zaid-plans max-w-3xl space-y-5">
       <div>
-        <h1 className="print-title text-lg font-semibold tracking-tight">
+        <h1 className="print-title text-xl font-semibold tracking-tight">
           <span className="mr-2 code-text text-sm text-slate-500">{bid.job_number}</span>
           {bid.name} — plans
         </h1>
       </div>
 
-      <label className="block max-w-xs" hidden={phone}>
-        <span className="font-mono text-[11px] uppercase tracking-widest text-slate-500">
-          Architect drawings dated
-        </span>
-        <span className="flex items-center gap-2">
-          <input
-            type="date"
-            value={bid.drawings_date ?? ''}
-            onChange={(e) => saveDrawingsDate(e.target.value)}
-            onBlur={() => saver.leave()}
-            disabled={!canEdit}
-            className="input"
-          />
-        </span>
-        {invalid.drawings_date && <small className="detail-field-error" role="alert">{invalid.drawings_date}</small>}
-        <span className="mt-1 block text-xs text-slate-500">
-          Cited on the proposal so everyone knows which drawing set was priced.
-        </span>
-      </label>
-
-      <PlansSection bidId={bid.id} />
+      <div className="split">
+        <PlansSection bidId={bid.id} />
+        {!phone && <Panel title="Drawings date">
+          <label className="panel-field">Architect drawings dated
+            <input type="date" value={bid.drawings_date ?? ''} onChange={(e) => saveDrawingsDate(e.target.value)} onBlur={() => saver.leave()} disabled={!canEdit} className="input" />
+          </label>
+          {invalid.drawings_date && <small className="detail-field-error" role="alert">{invalid.drawings_date}</small>}
+          <p className="panel-text panel-foot">Printed on the proposal, so everyone knows which drawings were priced.</p>
+        </Panel>}
+      </div>
     </div>
   )
 }

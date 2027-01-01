@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from './supabase'
 import { notifyReviewChanged, type ReviewAction, type ReviewContext } from './bidReview'
 
@@ -12,9 +12,18 @@ export function useBidReview(bidId: string | undefined, enabled: boolean) {
   const [context, setContext] = useState<ReviewContext | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // Editing a submitted estimate sends it back to Pricing, so the heading has to hear about a new stage too.
+  const seen = useRef<{ bidId: string; stage: string | null } | null>(null)
   const reload = useCallback(async () => {
     if (!bidId || !enabled) return
-    try { setContext(await fetchReviewContext(bidId)); setError(null) }
+    try {
+      const next = await fetchReviewContext(bidId)
+      const stage = next.review?.stage ?? null
+      const moved = seen.current?.bidId === bidId && seen.current.stage !== stage
+      seen.current = { bidId, stage }
+      setContext(next); setError(null)
+      if (moved) notifyReviewChanged()
+    }
     catch (e) { setError(e instanceof Error ? e.message : 'Could not load the review status.') }
   }, [bidId, enabled])
   useEffect(() => {
@@ -39,6 +48,7 @@ export function useBidReview(bidId: string | undefined, enabled: boolean) {
       })
       if (writeError) throw new Error(writeError.message)
       if (!data?.fingerprint) throw new Error('The review action was not confirmed saved. Reload and check its status.')
+      seen.current = { bidId, stage: (data as ReviewContext).review?.stage ?? null }
       setContext(data as ReviewContext)
       notifyReviewChanged()
     } catch (e) {

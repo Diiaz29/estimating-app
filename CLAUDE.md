@@ -33,6 +33,21 @@ them by key. When adding a pricing behavior, add a setting — don't inline a co
 - `src/pages/PlanRoom.tsx` — the plan viewer. `src/components/PlanViewer.tsx` draws and moves one sheet, `src/lib/planView.ts`
   is its tested maths, `src/lib/planMarks.ts` saves scales and measurements (in the sheet's own units, before turning or
   zooming), and `src/lib/pdf.ts` is the only place that sets up pdf.js.
+- `src/pages/Finances.tsx` — the page named "Accounting" on screen, admin-only, read from QuickBooks. `src/lib/finances.ts` is its tested maths. It calls a
+  `read-books` server function that doesn't exist yet, so for now it says QuickBooks isn't connected.
+  `src/lib/bookLinks.ts` matches QuickBooks jobs to SpotOn jobs by id (`quickbooks_job_links`, admins only); a job's Costs page
+  (`Actuals.tsx`) is `JobMoney.tsx` (contract, paid, spent, profit; admins only) above `JobCosts.tsx` (one list of costs that opens to receipts and hours).
+- `src/pages/Receipts.tsx` — adding receipts and the expense report. The rows are `src/components/ReceiptList.tsx`, editing one is
+  `ReceiptDetails.tsx` (each field saves by itself), and `src/lib/receiptList.ts` is the tested filtering and grouping.
+- `src/lib/bookCategories.ts` and `CategorySelect.tsx` — receipts and card charges are filed under QuickBooks' own category names, from the
+  `quickbooks_categories` table. Names are QuickBooks' with every word capitalized; never reword one; its `job_cost` says which line of a job's estimate it counts against.
+- `src/components/SpendingRing.tsx` — the open ring that splits an amount by category: spending on Finances, the price on a bid's
+  Estimate, money spent on a job's Costs. `src/lib/ring.ts` is its tested geometry, `src/lib/moneyParts.ts` splits a price or a job.
+- `src/components/EstimateTotal.tsx` — the one price card beside a bid's rooms: total, profit, breakdown and the review step. Say each number once there;
+  a room's less used settings stay behind its Room details button in `Estimate.tsx`.
+- `src/components/RollingMoney.tsx` — wraps every large dollar amount (20px and up) so its digits roll into place. Use it for new ones, never on
+  customer documents or the total under the Jobs title. `src/lib/rollDigits.ts` is its tested logic.
+- `src/lib/useLiquidTabs.ts` — the blob that carries the highlight between filled-in tabs, on every such row without per-page code. `src/lib/liquid.ts` is its tested shape.
 - `src/pages/*` — one file per screen; `src/pages/libraries/*` for the library screens.
 - `src/components/*` — shared UI (Layout, LibraryBits with staleness badges, ConfirmDialog, etc.).
 - `supabase/migrations/*` — ordered SQL (0001–0017). Each adds tables + RLS. Add new migrations,
@@ -90,6 +105,13 @@ can open, read those tables through `priceFree()` (`src/lib/priceFree.ts`) and n
 ## Conventions
 
 - TypeScript strict is on; keep it clean (no new `any`, handle nulls). `tsc -b` must pass.
+- Text on screen uses six sizes only, set as `--size-*` in `src/base.css` (12, 14, 16, 20, 28 and one extra-large). Don't add a new
+  pixel size. Customer documents (`.light-doc`) keep their own.
+- Hover effects go only on things that do something when clicked, never on plain cards or table rows.
+- A page is never one big card. Long lists use `open-list` with `ListGroup` (`src/components/ListBits.tsx`): tabs, search and column names sit on
+  the page and each group of rows is a card. Other pages use `Panel` cards laid out with `split` (`src/panels.css`).
+- Every checkbox is a plain `<input type="checkbox">`, drawn once in `src/look.css`. Don't size or color one on its page.
+- New buttons use `index-primary` or `index-secondary`, so they share the same colors, hover lift and press as the rest. Don't style one from scratch.
 - Pricing/schedule/format logic goes in `src/lib` as pure functions **with tests** — that's the
   tested core. Components stay thin.
 - Money is handled in dollars (numbers); format only at display via `fmtMoney`/`fmtCost`.

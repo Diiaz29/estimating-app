@@ -5,11 +5,11 @@ import { usePhone } from '../lib/phone'
 import { supabase } from '../lib/supabase'
 import { errorMessage } from '../lib/loadResults'
 import { orderNote } from '../lib/orderCoverage'
-import { daysAgo, daysLate, localDay, sortOrders } from '../lib/orderList'
+import { daysAgo, daysLate, groupOrders, localDay, sortOrders } from '../lib/orderList'
 import { shortDay, toDay } from '../lib/schedule'
 import { loadMaterialRequests, receiveMaterialRequest, saveMaterialRequest, ORDER_STATUSES, type MaterialRequest, type OrderStatus } from '../lib/materialRequests'
 import { useAutosave } from '../lib/useAutosave'
-import { ListEmpty, ListSearch, ListViews } from '../components/ListBits'
+import { ListEmpty, ListGroup, ListSearch, ListViews } from '../components/ListBits'
 import Loading from '../components/Loading'
 import LoadError from '../components/LoadError'
 import RequestForm, { jobLabel, type OrderJob } from '../components/RequestForm'
@@ -145,7 +145,7 @@ function Orders() {
     {preview && <p className="records-alert" role="status">Local preview. Requests are saved only in this browser.</p>}
     {moveError && <p className="records-alert material-orders-error" role="alert">{moveError} <button type="button" className="records-quiet" onClick={() => { setMoveError(''); void load() }}>Reload the list</button></p>}
     <p className="sr-only" role="status">{notice}</p>
-    <section className="records" aria-label="Material orders">
+    <section className="records open-list material-order-list" aria-label="Material orders">
       <ListViews label="Which orders to show" views={views} view={view} onChange={status => change({ status })} />
       <div className="records-tools">
         {(!shopPhone || !!search || mine.length > 8) && <ListSearch label="Search orders" placeholder="Item, job or person" value={search} onChange={setSearch} />}
@@ -163,7 +163,7 @@ function Orders() {
           <th scope="col">Item</th><th scope="col" className="is-number">Quantity</th><th scope="col">Job</th><th scope="col" className="is-extra">Requested by</th><th scope="col">Status</th>
           {canReceive && <th scope="col"><span className="sr-only">Actions</span></th>}
         </tr></thead>
-        <tbody>{shown.map(row => {
+        {groupOrders(shown).map(group => <ListGroup key={group.title} columns={canReceive ? 6 : 5} title={group.title} note={group.rows.length}>{group.rows.map(row => {
           const job = row.bid_id ? jobMap.get(row.bid_id) : undefined
           const moved = before.get(row.id)
           return <tr key={row.id}>
@@ -183,7 +183,7 @@ function Orders() {
               {canSchedule && <button type="button" className="records-pen" title="Edit order" aria-label={`Edit ${row.title}`} onClick={() => setEditing(row)}><UiIcon name="pen" /></button>}
             </div></td>}
           </tr>
-        })}</tbody>
+        })}</ListGroup>)}
       </table>}
     </section>
     {editing && <RequestForm key={editing === 'new' ? 'new' : editing.id} existing={editing === 'new' ? undefined : editing} job={jobFilter} jobs={jobs} onClose={() => setEditing(null)} onSave={async input => {

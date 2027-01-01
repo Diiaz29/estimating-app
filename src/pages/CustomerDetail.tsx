@@ -1,4 +1,5 @@
 import Loading from '../components/Loading'
+import Panel from '../components/Panel'
 import UiIcon from '../components/UiIcon'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -81,104 +82,60 @@ export default function CustomerDetail() {
     <div className="zaid-page zaid-customerdetail space-y-5" onBlur={() => saver.leave()}>
       {!canEdit && <ViewOnlyBanner />}
       {problem && <ActionError title="This contractor was not deleted." detail={problem} onDismiss={() => setProblem(null)} />}
-      <div className="flex items-center gap-3">
-        <Link to="/contractors" className="text-sm text-slate-500 hover:text-slate-900">
-          <UiIcon name="left" /> Contractors
-        </Link>
-      </div>
+      <Link to="/contractors" className="page-back"><UiIcon name="left" /> Contractors</Link>
 
       <div>
-      <input
-        aria-label="Company name"
-        aria-invalid={!!invalid.company}
-        readOnly={!canEdit}
-        value={customer.company}
-        onChange={(e) => patch({ company: e.target.value })}
-        className="w-full border-0 border-b-2 border-slate-300 bg-transparent px-0 py-1 text-2xl font-semibold tracking-tight focus:border-slate-900 focus:ring-0"
-      />
-      {invalid.company && <p className="detail-field-error" role="alert">{invalid.company}</p>}
-      </div>
-
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <Field label="Type">
-          <select
-            value={customer.type}
-            disabled={!canEdit}
-            onChange={(e) => patch({ type: e.target.value as CustomerType })}
-            className="input"
-          >
-            <option value="GC">General contractor</option>
-            <option value="direct">Direct client</option>
-            <option value="architect">Architect</option>
-          </select>
-        </Field>
-        <Field label="Phone">
-          <input
-            value={customer.phone ?? ''}
-            readOnly={!canEdit}
-            onChange={(e) => patch({ phone: formatPhone(e.target.value) || null })}
-            placeholder="(000) 000-0000"
-            className="input"
-          />
-        </Field>
-        <Field label="Email">
-          <input
-            value={customer.email ?? ''}
-            readOnly={!canEdit}
-            onChange={(e) => patch({ email: e.target.value.toLowerCase() || null })}
-            className="input"
-          />
-        </Field>
-        <Field label="Address">
-          <input value={customer.address ?? ''} readOnly={!canEdit} onChange={(e) => patch({ address: e.target.value || null })} className="input" />
-        </Field>
-      </div>
-
-      <Field label="Notes (institutional knowledge — 'requires AWI premium', 'always bids tight'…)">
-        <textarea
-          rows={3}
-          value={customer.notes ?? ''}
-          readOnly={!canEdit}
-          onChange={(e) => patch({ notes: e.target.value || null })}
-          className="input"
-        />
-      </Field>
-
-      <ContactsSection customerId={customer.id} contacts={contacts} onChange={() => void load()} />
-
-      <CustomerDocs customerId={customer.id} />
-
-      <section>
-        <h2 className="mb-2 font-mono text-[11px] uppercase tracking-widest text-slate-500">Bid history</h2>
-        {bids.length === 0 ? (
-          <p className="rounded-lg border-2 border-dashed border-slate-300 bg-white p-4 text-sm text-slate-500">
-            No bids with this contractor yet.
-          </p>
-        ) : (
-          <div className="overflow-hidden rounded-lg border-2 border-slate-800 bg-white">
-            {bids.map((b, i) => (
-              <Link
-                key={b.id}
-                to={`/bids/${b.id}`}
-                className={`flex items-center gap-3 px-4 py-3 hover:bg-slate-50 ${i > 0 ? 'border-t border-slate-200' : ''}`}
-              >
-                <span className="code-text text-xs text-slate-500">{b.job_number}</span>
-                <span className="min-w-0 flex-1 truncate text-sm font-medium">{b.name}</span>
-                <StatusBadge status={b.status} />
-                <span className="hidden sm:block text-xs text-slate-500 tabular-nums">{fmtDueDate(b.due_at)}</span>
-              </Link>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {isAdmin && (
-        <div className="border-t border-slate-200 pt-4">
-          <button onClick={() => setConfirmDelete(true)} className="text-xs text-red-700 hover:text-red-700 hover:underline">
-            Delete this contractor
-          </button>
+        <div className="contractor-top">
+          <input aria-label="Company name" aria-invalid={!!invalid.company} readOnly={!canEdit} value={customer.company} onChange={(e) => patch({ company: e.target.value })} />
+          <p>{bids.length ? <>{bids.length} {bids.length === 1 ? 'bid or job' : 'bids and jobs'}, {bids.filter(b => b.status === 'won').length} won</> : 'Nothing bid with them yet'}</p>
         </div>
-      )}
+        {invalid.company && <p className="detail-field-error" role="alert">{invalid.company}</p>}
+      </div>
+
+      <div className="split">
+        <div className="split-main">
+          <Panel title="Details">
+            <div className="panel-fields">
+              <label>Type
+                <select value={customer.type} disabled={!canEdit} onChange={(e) => patch({ type: e.target.value as CustomerType })} className="input">
+                  <option value="GC">General contractor</option>
+                  <option value="direct">Direct client</option>
+                  <option value="architect">Architect</option>
+                </select>
+              </label>
+              <label>Phone
+                <input value={customer.phone ?? ''} readOnly={!canEdit} onChange={(e) => patch({ phone: formatPhone(e.target.value) || null })} placeholder="(000) 000-0000" className="input" />
+              </label>
+              <label>Email
+                <input value={customer.email ?? ''} readOnly={!canEdit} onChange={(e) => patch({ email: e.target.value.toLowerCase() || null })} className="input" />
+              </label>
+              <label className="is-wide">Address
+                <input value={customer.address ?? ''} readOnly={!canEdit} onChange={(e) => patch({ address: e.target.value || null })} className="input" />
+              </label>
+              <label className="is-wide">Good to know
+                <textarea rows={3} value={customer.notes ?? ''} readOnly={!canEdit} placeholder="Requires AWI premium, always bids tight…" onChange={(e) => patch({ notes: e.target.value || null })} className="input" />
+              </label>
+            </div>
+          </Panel>
+
+          <Panel title="Bids and jobs" note={bids.length || undefined}>
+            {bids.length === 0 ? <p className="panel-text">No bids with this contractor yet.</p> : <div>
+              {bids.map(b => <Link key={b.id} to={`/bids/${b.id}`} className="panel-row">
+                <span className="code-text is-quiet">{b.job_number}</span>
+                <strong className="is-main">{b.name}</strong>
+                <StatusBadge status={b.status} />
+                <span className="is-quiet tabular-nums">{b.due_at ? fmtDueDate(b.due_at).split(' · ')[0] : 'No due date'}</span>
+              </Link>)}
+            </div>}
+          </Panel>
+        </div>
+        <div className="split-side">
+          <ContactsSection customerId={customer.id} contacts={contacts} onChange={() => void load()} />
+          <CustomerDocs customerId={customer.id} />
+        </div>
+      </div>
+
+      {isAdmin && <button type="button" onClick={() => setConfirmDelete(true)} className="text-sm text-red-700 hover:underline">Delete this contractor</button>}
 
       {confirmDelete && (
         <ConfirmDialog
@@ -242,68 +199,30 @@ function ContactsSection({
   }
 
   return (
-    <section>
-      <div className="mb-2 flex items-center">
-        <h2 className="font-mono text-[11px] uppercase tracking-widest text-slate-500">People</h2>
-        {canManageBids && <button
-          onClick={() => setAdding((v) => !v)}
-          className="ml-auto rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100"
-        >
-          {adding ? 'Cancel' : '+ Add person'}
-        </button>}
-      </div>
-
+    <Panel title="People" action={canManageBids && <button type="button" className="index-secondary" onClick={() => setAdding((v) => !v)}>{adding ? 'Cancel' : 'Add person'}</button>}>
       {adding && (
-        <form onSubmit={handleAdd} className="mb-3 grid grid-cols-2 gap-2 rounded-lg border-2 border-slate-800 bg-white p-3 sm:grid-cols-5">
-          <input placeholder="Name *" required value={name} onChange={(e) => setName(e.target.value)} className="input mt-0" />
-          <input placeholder="Role (PM, super…)" value={role} onChange={(e) => setRole(e.target.value)} className="input mt-0" />
-          <input placeholder="Phone" value={phone} onChange={(e) => setPhone(formatPhone(e.target.value))} className="input mt-0" />
-          <input placeholder="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value.toLowerCase())} className="input mt-0" />
-          <button type="submit" className="rounded-md bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-700">
-            Add
-          </button>
-          {addError && <p role="alert" className="detail-field-error col-span-full">This person was not added. {addError}</p>}
+        <form onSubmit={handleAdd} className="panel-fields contact-form">
+          <input aria-label="Name" placeholder="Name" required value={name} onChange={(e) => setName(e.target.value)} className="input mt-0" autoFocus />
+          <input aria-label="Role" placeholder="Role (PM, super…)" value={role} onChange={(e) => setRole(e.target.value)} className="input mt-0" />
+          <input aria-label="Phone" placeholder="Phone" value={phone} onChange={(e) => setPhone(formatPhone(e.target.value))} className="input mt-0" />
+          <input aria-label="Email" placeholder="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value.toLowerCase())} className="input mt-0" />
+          <button type="submit" className="index-primary">Add</button>
+          {addError && <p role="alert" className="detail-field-error is-wide">This person was not added. {addError}</p>}
         </form>
       )}
 
       {problem && <ActionError title="This person was not removed." detail={problem} onDismiss={() => setProblem(null)} />}
-      {contacts.length === 0 && !adding ? (
-        <p className="rounded-lg border-2 border-dashed border-slate-300 bg-white p-4 text-sm text-slate-500">
-          No people saved for this company yet.
-        </p>
-      ) : (
-        contacts.length > 0 && (
-          <div className="overflow-hidden rounded-lg border-2 border-slate-800 bg-white">
-            {contacts.map((c, i) =>
-              editingId === c.id ? (
-                <ContactEditRow
-                  key={c.id}
-                  contact={c}
-                  first={i === 0}
-                  onDone={() => {
-                    setEditingId(null)
-                    onChange()
-                  }}
-                />
-              ) : (
-                <div key={c.id} className={`flex flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-2.5 ${i > 0 ? 'border-t border-slate-200' : ''}`}>
-                  <span className="text-sm font-medium">{c.name}</span>
-                  {c.role && <span className="rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-slate-500">{c.role}</span>}
-                  <span className="text-xs text-slate-500">{[c.phone, c.email].filter(Boolean).join(' · ')}</span>
-                  <span className="ml-auto flex items-center gap-3">
-                    {canManageBids && <button onClick={() => setEditingId(c.id)} className="text-xs text-slate-400 hover:text-slate-900">
-                      edit
-                    </button>}
-                    {canRemove && <button onClick={() => setRemoving(c)} className="text-xs text-slate-400 hover:text-red-600">
-                      remove
-                    </button>}
-                  </span>
-                </div>
-              ),
-            )}
-          </div>
-        )
-      )}
+      {contacts.length === 0 && !adding && <p className="panel-text">No people saved for this company yet.</p>}
+      {contacts.length > 0 && <div className="panel-rows">
+        {contacts.map(c => editingId === c.id
+          ? <ContactEditRow key={c.id} contact={c} onDone={() => { setEditingId(null); onChange() }} />
+          : <div key={c.id} className="panel-row">
+            <div className="is-main"><strong>{c.name}</strong>{c.role && <small>{c.role}</small>}
+              {c.phone && <small><a href={`tel:${c.phone}`}>{c.phone}</a></small>}{c.email && <small><a href={`mailto:${c.email}`}>{c.email}</a></small>}</div>
+            {canManageBids && <button type="button" className="records-pen" title="Edit" aria-label={`Edit ${c.name}`} onClick={() => setEditingId(c.id)}><UiIcon name="pen" /></button>}
+            {canRemove && <button type="button" className="panel-remove" title="Remove" aria-label={`Remove ${c.name}`} onClick={() => setRemoving(c)}>×</button>}
+          </div>)}
+      </div>}
 
       {removing && (
         <ConfirmDialog
@@ -314,17 +233,15 @@ function ContactsSection({
           onCancel={() => setRemoving(null)}
         />
       )}
-    </section>
+    </Panel>
   )
 }
 
 function ContactEditRow({
   contact,
-  first,
   onDone,
 }: {
   contact: Contact
-  first: boolean
   onDone: () => void
 }) {
   const { saver, invalid } = useAutosave(`contact:${contact.id}`, {
@@ -343,27 +260,18 @@ function ContactEditRow({
   return (
     <form
       onSubmit={async (e: FormEvent) => { e.preventDefault(); if (await saver.flush()) onDone() }}
-      className={`grid grid-cols-2 gap-2 bg-slate-50 px-4 py-3 sm:grid-cols-5 ${first ? '' : 'border-t border-slate-200'}`}
+      className="panel-fields contact-form"
     >
       <input placeholder="Name *" aria-label="Name" aria-invalid={!!invalid.name} value={values.name} onChange={(e) => change('name', e.target.value)} className="input mt-0" autoFocus />
       <input placeholder="Role" aria-label="Role" value={values.role} onChange={(e) => change('role', e.target.value)} className="input mt-0" />
       <input placeholder="Phone" aria-label="Phone" value={values.phone} onChange={(e) => change('phone', formatPhone(e.target.value))} className="input mt-0" />
       <input placeholder="Email" aria-label="Email" value={values.email} onChange={(e) => change('email', e.target.value.toLowerCase())} className="input mt-0" />
-      <button type="submit" className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100">
+      <button type="submit" className="index-secondary">
         Done
       </button>
-      {invalid.name && <p className="detail-field-error col-span-full" role="alert">{invalid.name}</p>}
+      {invalid.name && <p className="detail-field-error is-wide" role="alert">{invalid.name}</p>}
     </form>
   )
 }
 
 const asTyped = (contact: Contact) => ({ name: contact.name ?? '', role: contact.role ?? '', phone: contact.phone ?? '', email: contact.email ?? '' })
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <label className="block">
-      <span className="font-mono text-[11px] uppercase tracking-widest text-slate-500">{label}</span>
-      {children}
-    </label>
-  )
-}

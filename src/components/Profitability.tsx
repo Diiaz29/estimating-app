@@ -1,3 +1,4 @@
+import RollingMoney from './RollingMoney'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { fmtMoney } from '../lib/format'
@@ -228,7 +229,7 @@ export default function Profitability() {
         <dl className="plan-metrics">
           <div><dt>Completed jobs</dt><dd>{rows.length}</dd><small>{missing} with missing data</small></div>
           <div><dt>Avg. estimated margin</dt><dd>{percent(totals.averageEstimate)}</dd><small>Saved proposals</small></div>
-          <div><dt>Costs recorded</dt><dd>{fmtMoney(totals.recordedCosts)}</dd><small>{rows.some(j => !j.costsComplete && j.recordedCost != null) ? 'Includes partial costs' : 'Labor and receipts'}</small></div>
+          <div><dt>Costs recorded</dt><dd><RollingMoney>{fmtMoney(totals.recordedCosts)}</RollingMoney></dd><small>{rows.some(j => !j.costsComplete && j.recordedCost != null) ? 'Includes partial costs' : 'Labor and receipts'}</small></div>
           <div><dt>{totals.provisional ? 'Profit incl. provisional' : 'Confirmed profit'}</dt>
             <dd className={(totals.profit ?? 0) < 0 ? 'plan-negative' : ''}>{fmtMoney(totals.profit)}</dd>
             <small>{totals.count} of {rows.length} jobs counted</small>
