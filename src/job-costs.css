@@ -57,7 +57,7 @@
   .job-hours > .records-quiet { padding-left:0; }
   .job-add label.is-busy { opacity:.6; }
   .job-receipts { list-style:none; display:grid; gap:8px; margin:0; padding:0; }
-  .job-receipts > li { display:grid; grid-template-columns:minmax(120px, 1fr) 146px 104px minmax(150px, 210px) auto; gap:8px; align-items:center; }
+  .job-receipts > li { display:grid; grid-template-columns:minmax(120px, 1fr) 146px 104px minmax(150px, 236px) auto; gap:8px; align-items:center; }
   .zaid-app .job-receipts select.input { text-overflow:ellipsis; }
   .zaid-app .job-receipts .input { width:100%; min-width:0; height:40px; margin:0; padding:0 10px; background:var(--z-paper); font-size:var(--size-text); }
   .job-receipts > li > span { display:flex; gap:8px; }
