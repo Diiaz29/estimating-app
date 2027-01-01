@@ -1,9 +1,11 @@
 import '../receipts.css'
 import Modal from '../components/Modal'
 import { ListEmpty, ListSearch, ListViews } from '../components/ListBits'
+import CategorySelect from '../components/CategorySelect'
 import ReceiptDetails from '../components/ReceiptDetails'
 import ReceiptList from '../components/ReceiptList'
-import { CATEGORIES, CATEGORY_LABEL, inReceiptView, matchesReceipt, newestFirst, parseMoney, receiptName, sumReceipts, type Receipt, type ReceiptGrouping, type ReceiptView } from '../lib/receiptList'
+import { filedUnder, type BookCategory } from '../lib/bookCategories'
+import { categoryName, inReceiptView, matchesReceipt, newestFirst, parseMoney, receiptName, sumReceipts, type Receipt, type ReceiptGrouping, type ReceiptView } from '../lib/receiptList'
 import CardCharges, { type ChargePerson } from '../components/CardCharges'
 import { loadOpenCharges, type CardCharge } from '../lib/cardCharges'
 import { profileName } from '../lib/profileName'
@@ -54,11 +56,6 @@ interface PaymentMethod {
   owner_id: string | null
 }
 
-interface OverheadCategory {
-  id: string
-  name: string
-  sort_order: number
-}
 /** A receipt file that's uploaded and read but not saved yet */
 interface Pending {
   key: string
@@ -111,8 +108,7 @@ export default function Receipts() {
   const [removing, setRemoving] = useState<Receipt | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
   const [addingCharge, setAddingCharge] = useState(false)
-  const [ohCats, setOhCats] = useState<OverheadCategory[]>([])
-  const [managingCats, setManagingCats] = useState(false)
+  const [categories, setCategories] = useState<BookCategory[]>([])
   const [methods, setMethods] = useState<PaymentMethod[]>([])
   const [view, setView] = useState<ReceiptView>('all')
   const [grouping, setGrouping] = useState<ReceiptGrouping>('date')
@@ -143,10 +139,9 @@ export default function Receipts() {
   const [jobId, setJobId] = useState('')
   const jobGuessed = useRef(false)
   const [isOverhead, setIsOverhead] = useState(false)
-  const [overheadCat, setOverheadCat] = useState('')
   const [methodId, setMethodId] = useState('')
   const [personId, setPersonId] = useState('') // who the receipt is for (office/admin choose)
-  const [category, setCategory] = useState<Receipt['category']>('materials')
+  const [category, setCategory] = useState('') // a QuickBooks name
   const [amount, setAmount] = useState('')
   const [note, setNote] = useState('')
   const [date, setDate] = useState(() => toDay(new Date()))
@@ -176,7 +171,7 @@ export default function Receipts() {
       const [jobRes, recRes, catRes, pmRes] = await Promise.all([
         supabase!.from('bids').select('*').eq('status', 'won').order('job_number'),
         supabase!.from('receipts').select('*').order('receipt_date', { ascending: false }).order('created_at', { ascending: false }),
-        supabase!.from('overhead_categories').select('*').order('sort_order').order('name'),
+        supabase!.from('quickbooks_categories').select('*').order('sort_order'),
         supabase!.from('payment_methods').select('*').order('sort_order').order('name'),
       ])
       requireLoaded({ jobs: jobRes, receipts: recRes, categories: catRes, cards: pmRes })
@@ -186,16 +181,13 @@ export default function Receipts() {
       if (!jobGuessed.current) setJobId(rows.find((j) => !j.completed_at)?.id || rows[0]?.id || '')
       jobGuessed.current = true
       setReceipts((recRes.data ?? []) as Receipt[])
-      const cats = (catRes.data ?? []) as OverheadCategory[]
-      setOhCats(cats)
-      setOverheadCat((cur) => (cur && cats.some((c) => c.name === cur) ? cur : cats[0]?.name ?? ''))
+      setCategories((catRes.data ?? []) as BookCategory[])
       setMethods((pmRes.data ?? []) as PaymentMethod[])
       const { data: co } = await supabase!.from('text_settings').select('key, value').eq('group_name', 'Company')
       if (co) setCompany(Object.fromEntries((co as { key: string; value: string }[]).map((t) => [t.key, t.value])))
     } catch (e) { setLoadError(errorMessage(e)) } finally { setLoading(false) }
   }
 
-  const catNames = ohCats.map((c) => c.name)
   const activeMethods = methods.filter((m) => m.active)
   const methodName = (id: string | null) => methods.find((m) => m.id === id)?.name ?? null
 
@@ -304,9 +296,8 @@ export default function Receipts() {
   useEffect(() => {
     const charge = current?.charge
     if (!charge) return
-    setIsOverhead(!!charge.overhead_category)
-    if (charge.overhead_category) setOverheadCat(charge.overhead_category)
-    else setCategory(charge.category ?? 'materials')
+    setCategory(charge.quickbooks_category ?? '')
+    setIsOverhead(categories.some((c) => c.name === charge.quickbooks_category && c.usually_overhead))
     setJobId('')
     setAmount(Number(charge.amount).toFixed(2))
     setNote([charge.merchant, charge.note].filter(Boolean).join(', '))
@@ -335,6 +326,7 @@ export default function Receipts() {
   }, [current?.key, current?.read.state])
 
   function resetForm() {
+    setCategory('')
     setAmount('')
     setNote('')
     setMethodId(myCards.length === 1 ? myCards[0].id : '')
@@ -351,7 +343,7 @@ export default function Receipts() {
 
   // Step 2: the uploader checked the numbers → file the receipt for real.
   async function saveCurrent() {
-    if (!current || savingReceipt || saves.pending || (!isOverhead && !jobId) || !person) return
+    if (!current || savingReceipt || saves.pending || (!isOverhead && !jobId) || !category || !person) return
     const parsedAmount = parseMoney(amount)
     if (parsedAmount != null && !Number.isFinite(parsedAmount)) { setError('Enter a valid receipt amount.'); return }
     setSavingReceipt(true)
@@ -360,13 +352,12 @@ export default function Receipts() {
       const { error } = await supabase!.from('receipts').insert({
         bid_id: isOverhead ? null : jobId,
         is_overhead: isOverhead,
-        overhead_category: isOverhead ? overheadCat : null,
+        ...filedUnder(categories, category, isOverhead),
         payment_method_id: methodId || null,
         // no card on file for this person → office needs to sort out which card
         needs_card_review: !methodId && noCard,
         file_path: current.path,
         amount: (() => { const v = parseMoney(amount); return v == null || Number.isNaN(v) ? null : v })(),
-        category: isOverhead ? 'other' : category,
         note: note.trim() || null,
         receipt_date: date || null,
         uploaded_by: session?.user.email ?? null,
@@ -548,7 +539,7 @@ export default function Receipts() {
   // the job name may belong to a finished job, or the receipt to no job at all
   const placeOf = (r: Receipt) => r.is_overhead ? 'overhead' : jobById.get(r.bid_id ?? '')?.name ?? 'another job'
   const cardCharges = <CardCharges charges={charges} error={chargesError} retry={() => void loadCharges()} preview={chargesPreview}
-    receipts={receipts} cards={methods} people={people} overheadCategories={catNames} placeOf={placeOf} canAdd={reconciles} adding={addingCharge} onAdding={setAddingCharge} canUpload={canSchedule || isOffice} uploading={uploading}
+    receipts={receipts} cards={methods} people={people} categories={categories} placeOf={placeOf} canAdd={reconciles} adding={addingCharge} onAdding={setAddingCharge} canUpload={canSchedule || isOffice} uploading={uploading}
     onFile={(charge, file) => void stageFiles([file], charge)} onUse={settleCharge} />
   // the total printed on the receipt, when it is not what the card was charged
   const chargeDiffers = current?.charge && current.found?.total != null && Math.round(current.found.total * 100) !== Math.round(Number(current.charge.amount) * 100)
@@ -627,56 +618,39 @@ export default function Receipts() {
           {current.read.state === 'reading' && <p role="status">Reading the receipt…</p>}
           {current.read.state === 'read' && <p>Read: {current.read.detail}</p>}
           {current.read.state === 'failed' && <p title={current.read.detail}>Couldn't read this one. Fill in the fields by hand.</p>}
-          {current.charge && <p>For the {current.charge.merchant} charge of {fmtMoney(Number(current.charge.amount))}. {current.charge.overhead_category ? 'Check it, then save.' : 'Pick the job, then save.'}</p>}
+          {current.charge && <p>For the {current.charge.merchant} charge of {fmtMoney(Number(current.charge.amount))}. {isOverhead ? 'Check it, then save.' : 'Pick the job, then save.'}</p>}
           {chargeDiffers && <p className="receipt-hint">This receipt says {fmtMoney(current.found!.total!)}, not {fmtMoney(Number(current.charge!.amount))}. Check that it is the right one.</p>}
           {noCard && <p>No card is on file for you. Save it anyway, and the office will sort out which card it went on.</p>}
           {pending.length > 1 && <p>{pending.length - 1} more waiting after this one</p>}
         </div>
         <fieldset disabled={savingReceipt} className="receipt-fields">
           <legend className="sr-only">Receipt details</legend>
-          {isOverhead ? (
-            <div className="is-wide">
-              <label>Overhead category
-                <select value={overheadCat} onChange={(e) => setOverheadCat(e.target.value)} className="input">
-                  {(overheadCat && !catNames.includes(overheadCat) ? [...catNames, overheadCat] : catNames).map((c) => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
-              </label>
-              {!phone && <button type="button" className="records-quiet" onClick={() => setManagingCats(true)}>Edit categories</button>}
-            </div>
-          ) : jobs.length === 0 ? (
+          {!isOverhead && (jobs.length === 0 ? (
             <p className="is-wide">No won jobs yet. Check the box below to file this as overhead.</p>
           ) : (
-            <>
-              <label className="is-wide">Job
-                <select value={jobId} onChange={(e) => setJobId(e.target.value)} className="input">
-                  {!jobId && <option value="">Choose the job</option>}
-                  {jobs.filter((j) => !j.completed_at).map((j) => (
-                    <option key={j.id} value={j.id}>
-                      {j.job_number} — {j.name}
-                    </option>
-                  ))}
-                  {jobs.some((j) => j.completed_at) && (
-                    <optgroup label="Completed jobs">
-                      {jobs.filter((j) => j.completed_at).map((j) => (
-                        <option key={j.id} value={j.id}>
-                          {j.job_number} — {j.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                </select>
-              </label>
-              <label>Category
-                <select value={category} onChange={(e) => setCategory(e.target.value as Receipt['category'])} className="input">
-                  {CATEGORIES.map((c) => (
-                    <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>
-                  ))}
-                </select>
-              </label>
-            </>
-          )}
+            <label className="is-wide">Job
+              <select value={jobId} onChange={(e) => setJobId(e.target.value)} className="input">
+                {!jobId && <option value="">Choose the job</option>}
+                {jobs.filter((j) => !j.completed_at).map((j) => (
+                  <option key={j.id} value={j.id}>
+                    {j.job_number} — {j.name}
+                  </option>
+                ))}
+                {jobs.some((j) => j.completed_at) && (
+                  <optgroup label="Completed jobs">
+                    {jobs.filter((j) => j.completed_at).map((j) => (
+                      <option key={j.id} value={j.id}>
+                        {j.job_number} — {j.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+              </select>
+            </label>
+          ))}
+          <label>Category
+            <CategorySelect categories={categories} value={category} onPick={setCategory} />
+          </label>
           <label>Amount
             <input
               type="text"
@@ -732,7 +706,7 @@ export default function Receipts() {
         </fieldset>
         <div className="receipt-save">
           <button type="button" className="index-primary" onClick={() => void saveCurrent()}
-            disabled={savingReceipt || saves.pending > 0 || current.read.state === 'reading' || (!isOverhead && !jobId) || !person}>
+            disabled={savingReceipt || saves.pending > 0 || current.read.state === 'reading' || (!isOverhead && !jobId) || !category || !person}>
             {savingReceipt ? 'Saving…' : current.read.state === 'reading' ? 'Reading…' : 'Save receipt'}
           </button>
           <button type="button" className="index-secondary" disabled={savingReceipt} onClick={() => void discardCurrent()}>Discard</button>
@@ -841,8 +815,8 @@ export default function Receipts() {
                             {r.receipt_date ? fmtDay(r.receipt_date) : '—'}
                           </td>
                           <td className="py-0.5 pr-2">{r.note ?? r.file_path.split('/').pop()?.replace(/^\d+_/, '')}</td>
-                          <td className="w-20 py-0.5 pr-2 font-mono text-[9px] uppercase text-slate-400">
-                            {r.is_overhead ? r.overhead_category ?? 'other' : r.category}
+                          <td className="w-44 py-0.5 pr-2 text-slate-500">
+                            {categoryName(r)}
                           </td>
                           <td className="hidden w-24 truncate py-0.5 pr-2 text-slate-500 sm:table-cell">{personOf(r).split('@')[0]}</td>
                           <td className="hidden w-28 truncate py-0.5 pr-2 text-slate-500 sm:table-cell">{methodName(r.payment_method_id) ?? ''}</td>
@@ -886,7 +860,7 @@ export default function Receipts() {
           key={opened.id}
           receipt={opened}
           place={opened.is_overhead ? 'Overhead' : <Link to={`/bids/${opened.bid_id}/actuals`}>{jobById.get(opened.bid_id ?? '')?.name ?? 'Job'}</Link>}
-          overheadCategories={catNames}
+          categories={categories}
           cards={reconciles ? methods.filter((m) => m.active || m.id === opened.payment_method_id) : undefined}
           people={reconciles ? people.map((p) => ({ id: p.id, name: profileName(p) })) : undefined}
           personId={holderOf(opened)}
@@ -897,24 +871,6 @@ export default function Receipts() {
           onDownload={() => void download(opened)}
           onDelete={() => { setOpenId(null); setRemoving(opened) }}
           onClose={() => setOpenId(null)}
-        />
-      )}
-      {managingCats && (
-        <ListManager
-          title="Overhead categories"
-          table="overhead_categories"
-          items={ohCats.map((c) => ({ id: c.id, name: c.name, sort_order: c.sort_order, inUse: receipts.some((r) => r.is_overhead && r.overhead_category === c.name) }))}
-          placeholder="new category…"
-          help="Click a name to rename it — filed receipts follow the new name. Categories with receipts can't be deleted."
-          onClose={() => setManagingCats(false)}
-          onChanged={() => void load()}
-          onRenamed={(from, to) => {
-            // keep filed receipts pointing at the renamed bucket
-            void supabase!.from('receipts').update({ overhead_category: to }).eq('overhead_category', from).then(({ error }) => {
-              if (error) setError(`The category is renamed, but its receipts still say "${from}". Rename it back and try again. (${error.message})`)
-              void load()
-            })
-          }}
         />
       )}
       {removing && (
@@ -929,129 +885,6 @@ export default function Receipts() {
   )
 }
 
-
-/** Add / rename / delete (or retire) rows of a simple named list — overhead
- *  categories and payment methods share this. Rows still in use can't be deleted. */
-function ListManager({
-  title, table, items, placeholder, help, canRetire, onClose, onChanged, onRenamed,
-}: {
-  title: string
-  table: 'overhead_categories' | 'payment_methods'
-  items: { id: string; name: string; sort_order: number; inUse: boolean; retired?: boolean }[]
-  placeholder: string
-  help: string
-  canRetire?: boolean
-  onClose: () => void
-  onChanged: () => void
-  onRenamed?: (from: string, to: string) => void
-}) {
-  const [newName, setNewName] = useState('')
-  const [err, setErr] = useState<string | null>(null)
-  const dupMsg = (m: string) => (m.includes('duplicate') ? 'That name already exists.' : m)
-
-  async function add() {
-    const name = newName.trim()
-    if (!name) return
-    const { error } = await supabase!
-      .from(table)
-      .insert({ name, sort_order: (items[items.length - 1]?.sort_order ?? 0) + 10 })
-    if (error) setErr(dupMsg(error.message))
-    else {
-      setNewName('')
-      setErr(null)
-      onChanged()
-    }
-  }
-
-  async function rename(item: { id: string; name: string }, raw: string) {
-    const name = raw.trim()
-    if (!name || name === item.name) return
-    const { error } = await supabase!.from(table).update({ name }).eq('id', item.id)
-    if (error) setErr(dupMsg(error.message))
-    else {
-      setErr(null)
-      if (onRenamed) onRenamed(item.name, name)
-      else onChanged()
-    }
-  }
-
-  async function remove(item: { id: string }) {
-    const { error } = await supabase!.from(table).delete().eq('id', item.id)
-    if (error) setErr(error.message)
-    else onChanged()
-  }
-
-  async function setRetired(item: { id: string }, retired: boolean) {
-    const { error } = await supabase!.from(table).update({ active: !retired }).eq('id', item.id)
-    if (error) setErr(error.message)
-    else onChanged()
-  }
-
-  return (
-    <div className="fixed inset-0 z-30 flex items-end justify-center bg-slate-900/40 p-0 sm:items-center sm:p-6">
-      <div className="w-full max-w-md rounded-t-xl border-2 border-slate-800 bg-white sm:rounded-xl">
-        <div className="flex items-center justify-between border-b-2 border-slate-800 px-5 py-3">
-          <h2 className="font-semibold">{title}</h2>
-          <button onClick={onClose} className="text-xl leading-none text-slate-400 hover:text-slate-700">×</button>
-        </div>
-        <div className="max-h-[60svh] overflow-y-auto p-3">
-          {items.map((item) => (
-            <div key={item.id} className={`flex items-center gap-2 px-2 py-1.5 ${item.retired ? 'opacity-50' : ''}`}>
-              <input
-                defaultValue={item.name}
-                onBlur={(e) => void rename(item, e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-                className="min-w-0 flex-1 rounded border border-transparent px-2 py-1.5 text-sm hover:border-slate-200 focus:border-slate-800"
-              />
-              {canRetire && (
-                <button
-                  onClick={() => void setRetired(item, !item.retired)}
-                  className="text-xs text-slate-400 hover:text-slate-900"
-                  title={item.retired ? 'Bring this back into the picker' : 'Hide from the picker; old receipts keep it'}
-                >
-                  {item.retired ? 'unretire' : 'retire'}
-                </button>
-              )}
-              <button
-                onClick={() => void remove(item)}
-                disabled={item.inUse}
-                title={item.inUse ? 'Receipts use this — can’t delete' : 'Delete'}
-                className="px-2 text-xl leading-none text-slate-300 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:text-slate-300"
-              >
-                ×
-              </button>
-            </div>
-          ))}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              void add()
-            }}
-            className="mt-2 flex items-center gap-2 border-t border-slate-200 px-2 pt-3"
-          >
-            <input
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder={placeholder}
-              className="input mt-0 min-w-0 flex-1 py-1.5"
-            />
-            <button type="submit" disabled={!newName.trim()} className="rounded-md bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-40">
-              + Add
-            </button>
-          </form>
-          {err && <p className="mt-2 px-2 text-sm text-red-600">{err}</p>}
-          <p className="mt-2 px-2 text-xs text-slate-500">{help}</p>
-        </div>
-        <div className="flex justify-end border-t border-slate-200 px-5 py-3">
-          <button onClick={onClose} className="rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">
-            Done
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
 /** On a phone the page is for adding receipts, so the rest is a short list to check they arrived. */
 function PhoneReceipts({ receipts, jobs }: { receipts: Receipt[]; jobs: Bid[] }) {
   const latest = [...receipts].sort(newestFirst).slice(0, 8)
@@ -1059,7 +892,7 @@ function PhoneReceipts({ receipts, jobs }: { receipts: Receipt[]; jobs: Bid[] })
   return <section className="phone-estimate" aria-labelledby="latest-receipts">
     <h2 id="latest-receipts">Latest receipts</h2>
     <dl>{latest.map(r => <div key={r.id}>
-      <dt>{r.note || CATEGORY_LABEL[r.category]}<small>{r.is_overhead ? 'Overhead' : jobs.find(job => job.id === r.bid_id)?.name ?? 'No job'}{r.receipt_date && `, ${fmtDay(r.receipt_date).replace(`, ${new Date().getFullYear()}`, '')}`}</small></dt>
+      <dt>{r.note || categoryName(r)}<small>{r.is_overhead ? 'Overhead' : jobs.find(job => job.id === r.bid_id)?.name ?? 'No job'}{r.receipt_date && `, ${fmtDay(r.receipt_date).replace(`, ${new Date().getFullYear()}`, '')}`}</small></dt>
       <dd>{r.amount == null ? 'No amount' : fmtMoney(Number(r.amount))}</dd>
     </div>)}</dl>
   </section>

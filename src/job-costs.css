@@ -24,7 +24,7 @@
   .dark .job-costs { --shade-1:#f1e4d3; --shade-2:#d3bd9f; --shade-3:#b39b7d; --shade-4:#96826c; --shade-5:#7c6c5d; --shade-6:#645a50; }
   .job-costs.is-dropping { outline:2px dashed var(--z-ink); outline-offset:-2px; }
   .job-costs > header { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:8px; }
-  .job-add { display:grid; grid-template-columns:150px 130px minmax(0, 1fr) auto; align-items:end; gap:12px; margin:8px 0 16px; padding:16px; border-radius:16px; background:var(--z-soft); }
+  .job-add { display:grid; grid-template-columns:250px 130px minmax(0, 1fr) auto; align-items:end; gap:12px; margin:8px 0 16px; padding:16px; border-radius:16px; background:var(--z-soft); }
   .job-add > label:not(.index-primary) { display:grid; gap:6px; font-size:var(--size-text); font-weight:500; }
   .job-add > .index-primary { display:inline-flex; align-items:center; justify-content:center; white-space:nowrap; cursor:pointer; }
   .job-add > p { grid-column:1 / -1; }
@@ -55,8 +55,10 @@
   .job-hours > label { display:grid; gap:6px; max-width:200px; font-size:var(--size-text); font-weight:500; }
   .job-hours > .job-quiet { margin-top:8px; }
   .job-hours > .records-quiet { padding-left:0; }
+  .job-add label.is-busy { opacity:.6; }
   .job-receipts { list-style:none; display:grid; gap:8px; margin:0; padding:0; }
-  .job-receipts > li { display:grid; grid-template-columns:minmax(120px, 1fr) 146px 104px 136px auto; gap:8px; align-items:center; }
+  .job-receipts > li { display:grid; grid-template-columns:minmax(120px, 1fr) 146px 104px minmax(150px, 210px) auto; gap:8px; align-items:center; }
+  .zaid-app .job-receipts select.input { text-overflow:ellipsis; }
   .zaid-app .job-receipts .input { width:100%; min-width:0; height:40px; margin:0; padding:0 10px; background:var(--z-paper); font-size:var(--size-text); }
   .job-receipts > li > span { display:flex; gap:8px; }
 

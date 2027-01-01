@@ -23,6 +23,7 @@ import { useSaveQueue } from '../lib/useSaveQueue'
 import { writeActualsFields, type ActualsEdit } from '../lib/actualsWrite'
 import ActualsPrintSheet from '../components/ActualsPrintSheet'
 import { jobCostRows } from '../lib/moneyParts'
+import type { BookCategory } from '../lib/bookCategories'
 import JobCosts, { type JobReceipt } from '../components/JobCosts'
 import JobMoney, { BookCosts, useJobBooks } from '../components/JobMoney'
 import { contractBreakdown } from '../lib/contractBreakdown'
@@ -65,6 +66,7 @@ export default function Actuals() {
   const [logged, setLogged] = useState<LoggedHours | null>(null)
   const [timeError, setTimeError] = useState<string | null>(null)
   const [receipts, setReceipts] = useState<JobReceipt[]>([])
+  const [categories, setCategories] = useState<BookCategory[]>([])
   const [error, setError] = useState<string | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [receiptRefreshError, setReceiptRefreshError] = useState<string | null>(null)
@@ -91,7 +93,7 @@ export default function Actuals() {
     setLoadError(null)
     ;(async () => {
       try {
-        const [bidRes, areaRes, asmRes, bomRes, matRes, bfRes, ovrRes, setRes, actRes, recRes, hours, coRes] =
+        const [bidRes, areaRes, asmRes, bomRes, matRes, bfRes, ovrRes, setRes, actRes, recRes, hours, coRes, catRes] =
           await Promise.all([
             supabase!.from('bids').select('*').eq('id', id!).single(),
             supabase!.from('areas').select('*').eq('bid_id', id!).order('sort_order'),
@@ -106,8 +108,9 @@ export default function Actuals() {
             loadLoggedHours(supabase!, id!),
             // only an admin sees what the customer pays
             isAdminRole ? supabase!.from('change_orders').select('*').eq('bid_id', id!).order('co_number') : Promise.resolve({ data: [], error: null }),
+            supabase!.from('quickbooks_categories').select('*').order('sort_order'),
           ])
-        requireLoaded({ Project: bidRes, Areas: areaRes, Assemblies: asmRes, Recipes: bomRes, Materials: matRes, Finishes: bfRes, Overrides: ovrRes, Settings: setRes, 'Actual hours': actRes, Receipts: recRes, 'Change orders': coRes })
+        requireLoaded({ Project: bidRes, Areas: areaRes, Assemblies: asmRes, Recipes: bomRes, Materials: matRes, Finishes: bfRes, Overrides: ovrRes, Settings: setRes, 'Actual hours': actRes, Receipts: recRes, 'Change orders': coRes, Categories: catRes })
         if (cancelled) return
         const loadedBid = await loadChangeOrderCosts(bidRes.data as Bid)
         if (cancelled) return
@@ -137,6 +140,7 @@ export default function Actuals() {
         setLogged(hours)
         setTimeError(null)
         setReceipts((recRes.data ?? []) as JobReceipt[])
+        setCategories((catRes.data ?? []) as BookCategory[])
       } catch (error) { if (!cancelled) setLoadError(errorMessage(error)) }
       finally { if (!cancelled) setLoading(false) }
     })()
@@ -259,7 +263,7 @@ export default function Actuals() {
         note={bid.status === 'won' && !contractLoading && revenue && revenue.source !== 'accepted' ? revenue.note : undefined}
         estimated={{ cost: estTotal, ...estimatedRevenue }} soFar={anyEntered ? { cost: actTotal, ...actualRevenue } : null} />}
 
-      <JobCosts bidId={bid.id} rows={costRows} receipts={receipts} estimated={estTotal} total={anyEntered ? actTotal : null}
+      <JobCosts bidId={bid.id} rows={costRows} receipts={receipts} categories={categories} estimated={estTotal} total={anyEntered ? actTotal : null}
         hours={{ shop: { estimated: cb.shopHours, manual: actuals.shop_hours, logged: logged.shop }, install: { estimated: pricing.installHours, manual: actuals.install_hours, logged: logged.field } }}
         hoursOff={!!timeError} onHours={(which, value) => void save(which === 'shop' ? { shop_hours: value } : { install_hours: value })}
         overheadNote={rates ? `Each recorded hour includes ${fmtMoney(rates.labor)} labor and ${fmtMoney(rates.overhead)} overhead.` : ''}

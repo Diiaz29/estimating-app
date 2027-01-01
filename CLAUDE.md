@@ -39,6 +39,8 @@ them by key. When adding a pricing behavior, add a setting — don't inline a co
   (`Actuals.tsx`) is `JobMoney.tsx` (contract, paid, spent, profit; admins only) above `JobCosts.tsx` (one list of costs that opens to receipts and hours).
 - `src/pages/Receipts.tsx` — adding receipts and the expense report. The rows are `src/components/ReceiptList.tsx`, editing one is
   `ReceiptDetails.tsx` (each field saves by itself), and `src/lib/receiptList.ts` is the tested filtering and grouping.
+- `src/lib/bookCategories.ts` and `CategorySelect.tsx` — receipts and card charges are filed under QuickBooks' own category names, from the
+  `quickbooks_categories` table. Never rename or shorten one; its `job_cost` says which line of a job's estimate it counts against.
 - `src/components/SpendingRing.tsx` — the open ring that splits an amount by category: spending on Finances, the price on a bid's
   Estimate, money spent on a job's Costs. `src/lib/ring.ts` is its tested geometry, `src/lib/moneyParts.ts` splits a price or a job.
 - `src/components/RollingMoney.tsx` — wraps every large dollar amount (20px and up) so its digits roll into place. Use it for new ones, never on

@@ -2,9 +2,11 @@ import { useState, type ReactNode } from 'react'
 import { spendingParts, count } from '../lib/finances'
 import { fmtMoney } from '../lib/format'
 import { creditNote, jobSpending, type JobCostRow, type ReceiptKind } from '../lib/moneyParts'
-import { CATEGORIES, CATEGORY_LABEL } from '../lib/receiptList'
+import { filedUnder, type BookCategory } from '../lib/bookCategories'
+import { categoryName } from '../lib/receiptList'
 import { toDay } from '../lib/schedule'
 import { supabase } from '../lib/supabase'
+import CategorySelect from './CategorySelect'
 import ConfirmDialog from './ConfirmDialog'
 import { Ring } from './SpendingRing'
 import UiIcon from './UiIcon'
@@ -17,6 +19,7 @@ export interface JobReceipt {
   file_path: string
   amount: number | null
   category: ReceiptKind
+  quickbooks_category?: string | null
   note: string | null
   receipt_date: string | null
   uploaded_by: string | null
@@ -27,8 +30,8 @@ export interface JobHours { estimated: number; manual: number | null; logged: nu
 const isReceipts = (from: JobCostRow['from']): from is ReceiptKind => from !== 'shop' && from !== 'install' && from !== 'overhead'
 
 /** Every cost of a job in one list, estimated beside so far. Pressing a cost opens what it is made of: its receipts or its hours. */
-export default function JobCosts({ bidId, rows, receipts, hours, hoursOff, onHours, overheadNote, laborNote, estimated, total, userEmail, onChange, onError, children }: {
-  bidId: string; rows: JobCostRow[]; receipts: JobReceipt[]
+export default function JobCosts({ bidId, rows, receipts, categories, hours, hoursOff, onHours, overheadNote, laborNote, estimated, total, userEmail, onChange, onError, children }: {
+  bidId: string; rows: JobCostRow[]; receipts: JobReceipt[]; categories: BookCategory[]
   hours: { shop: JobHours; install: JobHours }; hoursOff: boolean; onHours: (which: 'shop' | 'install', value: number | null) => void
   overheadNote: string; laborNote: string | null
   estimated: number; /** Null until anything is recorded. */ total: number | null
@@ -38,7 +41,7 @@ export default function JobCosts({ bidId, rows, receipts, hours, hoursOff, onHou
   const [adding, setAdding] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [dragging, setDragging] = useState(false)
-  const [category, setCategory] = useState<ReceiptKind>('materials')
+  const [category, setCategory] = useState('')
   const [amount, setAmount] = useState('')
   const [note, setNote] = useState('')
   const [removing, setRemoving] = useState<JobReceipt | null>(null)
@@ -47,11 +50,13 @@ export default function JobCosts({ bidId, rows, receipts, hours, hoursOff, onHou
   const spent = spendingParts(spentRows)
   const shade = (name: string) => spent.parts.findIndex(p => p.name === name || p.inside?.some(x => x.name === name))
   const press = (name: string) => setOpen(open === name ? null : name)
-  function add(kind: ReceiptKind) { setCategory(kind); setAdding(true) }
+  /** Starts from the category most used for that cost. */
+  function add(kind: ReceiptKind) { setCategory(categories.find(c => c.job_cost === kind)?.name ?? ''); setAdding(true) }
 
   async function uploadFiles(files: File[]) {
     const ok = files.filter((f) => /^image\//.test(f.type) || f.type === 'application/pdf')
     if (ok.length === 0) return
+    if (!category) { setAdding(true); return onError('Choose the category first, then add the file again.') }
     setUploading(true)
     let first = true
     for (const file of ok) {
@@ -66,7 +71,7 @@ export default function JobCosts({ bidId, rows, receipts, hours, hoursOff, onHou
         file_path: path,
         // typed-in amount/note go with the first file; the rest get filled in on the list
         amount: first && amount !== '' ? Number(amount) : null,
-        category,
+        ...filedUnder(categories, category, false),
         note: first && note.trim() ? note.trim() : null,
         receipt_date: toDay(new Date()),
         uploaded_by: userEmail,
@@ -127,7 +132,7 @@ export default function JobCosts({ bidId, rows, receipts, hours, hoursOff, onHou
         const v = e.target.value === '' ? null : Number(e.target.value)
         if (v !== (r.amount == null ? null : Number(r.amount))) void patchReceipt(r, { amount: v })
       }} />
-      <select className="input" aria-label={`Category: ${name}`} value={r.category} onChange={e => void patchReceipt(r, { category: e.target.value as ReceiptKind })}>{CATEGORIES.map(c => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}</select>
+      <CategorySelect aria-label={`Category: ${name}`} categories={categories} value={r.quickbooks_category ?? ''} old={categoryName(r)} onPick={picked => void patchReceipt(r, filedUnder(categories, picked, false))} />
       <span><button type="button" className="records-quiet" aria-label={`View the file: ${name}`} onClick={() => void view(r)}>View</button>
         <button type="button" className="records-quiet" aria-label={`Delete: ${name}`} onClick={() => setRemoving(r)}>Delete</button></span></li> })}</ul>}
       <p className="job-quiet">{mine.length ? '' : `No receipts for ${row.name.toLowerCase()} yet. `}<button type="button" className="records-quiet" onClick={() => add(kind)}>Add {mine.length ? 'another' : 'one'}</button></p></>
@@ -139,12 +144,12 @@ export default function JobCosts({ bidId, rows, receipts, hours, hoursOff, onHou
     <header><h2 id="job-costs">{dragging ? 'Drop to add the receipt' : 'Costs'}</h2>
       <button type="button" className="index-secondary" aria-expanded={adding} onClick={() => setAdding(!adding)}>{adding ? 'Close' : 'Add receipt'}</button></header>
     {adding && <div className="job-add">
-      <label>For<select className="input" value={category} onChange={e => setCategory(e.target.value as ReceiptKind)}>{CATEGORIES.map(c => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}</select></label>
+      <label>Category<CategorySelect categories={categories} value={category} onPick={setCategory} /></label>
       <label>Amount<input className="input" type="number" step="any" min="0" placeholder="0.00" value={amount} onChange={e => setAmount(e.target.value)} /></label>
       <label>What is it<input className="input" value={note} placeholder="McKillican sheet order" onChange={e => setNote(e.target.value)} /></label>
-      <label className="index-primary">{uploading ? 'Uploading…' : 'Choose file'}<input type="file" accept="image/*,application/pdf" multiple className="file-upload-input" disabled={uploading}
+      <label className={`index-primary ${category ? '' : 'is-busy'}`}>{uploading ? 'Uploading…' : 'Choose file'}<input type="file" accept="image/*,application/pdf" multiple className="file-upload-input" disabled={uploading || !category}
         onChange={e => { if (e.target.files?.length) void uploadFiles([...e.target.files]); e.target.value = '' }} /></label>
-      <p className="job-quiet">Choose a photo or PDF, or drop it anywhere on this card.</p>
+      <p className="job-quiet">{category ? 'Choose a photo or PDF, or drop it anywhere on this card.' : 'Choose the category, then the file.'}</p>
     </div>}
     <div className={spent.total > 0 ? 'job-costs-body' : undefined}>
       {spent.total > 0 && <div><Ring parts={spent.parts} total={spent.total} label="spent so far" part={open == null ? undefined : spent.parts[shade(open)]} onPick={p => press(p.inside?.some(x => x.name === open) ? open! : p.inside?.[0].name ?? p.name)} />

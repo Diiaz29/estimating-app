@@ -11,6 +11,7 @@ describe('receipt list', () => {
     expect(receiptName(receipt({ note: null }))).toBe('scan.pdf')
     expect(categoryName(receipt({}))).toBe('Subcontractors')
     expect(categoryName(receipt({ is_overhead: true, overhead_category: 'tools & supplies' }))).toBe('Tools & supplies')
+    expect(categoryName(receipt({ quickbooks_category: 'Contract labor' }))).toBe('Contract labor')
   })
   it('reads typed amounts', () => {
     expect(parseMoney('$1,234.5')).toBe(1234.5)

@@ -53,7 +53,7 @@ describe('today list', () => {
     expect(titles('admin', { ...at_('ready'), reviews: [] })).toEqual([])
   })
   it('asks for missing receipts in one line, and only from whoever has them', () => {
-    const charge = (id: string, assigned_to: string | null, day = 21) => ({ id, assigned_to, merchant: id, amount: 84.1, charged_on: '2026-12-20', note: null, payment_method_id: null, category: null, overhead_category: null, created_at: at(day) })
+    const charge = (id: string, assigned_to: string | null, day = 21) => ({ id, assigned_to, merchant: id, amount: 84.1, charged_on: '2026-12-20', note: null, payment_method_id: null, quickbooks_category: null, created_at: at(day) })
     const charges = [charge('Uline', 'me'), charge('Lowes', 'other'), charge('Nobody', null, 20)]
     expect(titles('pm', { charges })).toEqual(['Upload the receipt for Uline'])
     const [todo] = list('admin', { charges })

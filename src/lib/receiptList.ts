@@ -7,11 +7,15 @@ export interface Receipt {
   bid_id: string | null
   file_path: string
   amount: number | null
+  /** the line of the job's estimate it counts against */
   category: ReceiptCategory
   note: string | null
   receipt_date: string | null
   is_overhead: boolean
+  /** the shop's own overhead name, on receipts from before QuickBooks' names */
   overhead_category: string | null
+  /** exactly as QuickBooks spells it; older receipts have none */
+  quickbooks_category?: string | null
   payment_method_id: string | null
   needs_card_review: boolean
   uploaded_by: string | null
@@ -21,8 +25,7 @@ export interface Receipt {
   created_at: string
 }
 
-export const CATEGORIES: ReceiptCategory[] = ['materials', 'delivery', 'travel', 'subs', 'other']
-export const CATEGORY_LABEL: Record<ReceiptCategory, string> = {
+const CATEGORY_LABEL: Record<ReceiptCategory, string> = {
   materials: 'Materials', delivery: 'Delivery', travel: 'Travel', subs: 'Subcontractors', other: 'Other',
 }
 
@@ -35,8 +38,8 @@ export const parseMoney = (s: string): number | null => {
 export type ReceiptView = 'all' | 'unchecked' | 'card' | 'amount'
 export type ReceiptGrouping = 'date' | 'job' | 'card'
 
-export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
-export const categoryName = (r: Receipt) => r.is_overhead ? capital(r.overhead_category ?? 'other') : CATEGORY_LABEL[r.category]
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+export const categoryName = (r: Pick<Receipt, 'category'> & Partial<Receipt>) => r.quickbooks_category ? r.quickbooks_category : r.is_overhead ? capital(r.overhead_category ?? 'other') : CATEGORY_LABEL[r.category]
 /** What it is, or the uploaded file's own name when nobody said. */
 export const receiptName = (r: Receipt) => r.note || r.file_path.split('/').pop()?.replace(/^\d+_/, '') || 'Receipt'
 export const sumReceipts = (rows: Receipt[]) => rows.reduce((sum, r) => sum + Number(r.amount ?? 0), 0)

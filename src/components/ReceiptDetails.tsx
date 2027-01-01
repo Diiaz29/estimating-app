@@ -1,15 +1,17 @@
 import type { ReactNode } from 'react'
-import { CATEGORIES, CATEGORY_LABEL, parseMoney, receiptName, type Receipt } from '../lib/receiptList'
+import { filedUnder, type BookCategory } from '../lib/bookCategories'
+import { categoryName, parseMoney, receiptName, type Receipt } from '../lib/receiptList'
+import CategorySelect from './CategorySelect'
 import Modal from './Modal'
 
 const shown = (amount: number | null) => amount == null ? '' : Number(amount).toFixed(2)
 
 /** One filed receipt. Every field saves by itself, like the rest of the app. */
-export default function ReceiptDetails({ receipt: r, place, overheadCategories, cards, people, personId, status, canDelete, onChange, onView, onDownload, onDelete, onClose }: {
+export default function ReceiptDetails({ receipt: r, place, categories, cards, people, personId, status, canDelete, onChange, onView, onDownload, onDelete, onClose }: {
   receipt: Receipt
   /** the job or overhead it is filed under */
   place: ReactNode
-  overheadCategories: string[]
+  categories: BookCategory[]
   /** the cards to choose from; left out for people who can't change it */
   cards?: { id: string; name: string }[]
   people?: { id: string; name: string }[]
@@ -41,11 +43,8 @@ export default function ReceiptDetails({ receipt: r, place, overheadCategories, 
         }} /></label>
       <label>Date
         <input className="input" type="date" defaultValue={r.receipt_date ?? ''} onBlur={e => { const day = e.target.value || null; if (day !== r.receipt_date) onChange({ receipt_date: day }) }} /></label>
-      <label>Category{r.is_overhead
-        ? <select className="input" value={r.overhead_category ?? 'other'} onChange={e => onChange({ overhead_category: e.target.value })}>
-          {[...new Set([...overheadCategories, r.overhead_category ?? 'other'])].map(c => <option key={c} value={c}>{c.charAt(0).toUpperCase() + c.slice(1)}</option>)}</select>
-        : <select className="input" value={r.category} onChange={e => onChange({ category: e.target.value as Receipt['category'] })}>
-          {CATEGORIES.map(c => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}</select>}</label>
+      <label>Category
+        <CategorySelect categories={categories} value={r.quickbooks_category ?? ''} old={categoryName(r)} onPick={name => onChange(filedUnder(categories, name, r.is_overhead))} /></label>
       {cards && <label>Paid with
         <select className="input" value={r.payment_method_id ?? ''} onChange={e => onChange({ payment_method_id: e.target.value || null, needs_card_review: false })}>
           <option value="">No card</option>{cards.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
