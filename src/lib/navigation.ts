@@ -6,7 +6,7 @@ export interface MenuItem { label: string; icon: MenuIcon; pages: MenuPage[]; gr
 /** The main menu. An item with several pages opens the first one and shows the rest as tabs. */
 export function mainMenu({ isAdmin, isOffice, changeList }: { isAdmin: boolean; isOffice: boolean; changeList: boolean }): MenuItem[] {
   return [
-    { label: 'Today', icon: 'home', pages: [{ to: '/', label: 'Today' }] },
+    { label: 'Dashboard', icon: 'home', pages: [{ to: '/', label: 'Dashboard' }] },
     { label: 'Bids', group: 'Work', icon: 'register', pages: [{ to: '/bids', label: 'Bids' }] },
     { label: 'Jobs', icon: 'briefcase', pages: [{ to: '/jobs', label: 'Jobs' }] },
     { label: 'Calendar', icon: 'calendar', pages: [{ to: '/schedule', label: 'Calendar' }] },
@@ -79,7 +79,7 @@ export function projectTabs({ base, pathname, isJob, isAdmin, isOffice }: { base
 /** The phone's bottom bar. Everything else someone needs on the go is under More. */
 export function phoneMenu({ changeList, isAdmin = false }: { changeList: boolean; isAdmin?: boolean }): MenuItem[] {
   return [
-    { label: 'Today', icon: 'home', pages: [{ to: '/', label: 'Today' }] },
+    { label: 'Dashboard', icon: 'home', pages: [{ to: '/', label: 'Dashboard' }] },
     { label: 'Jobs', icon: 'briefcase', pages: [{ to: '/jobs', label: 'Jobs' }, { to: '/bids', label: 'Bids' }] },
     { label: 'Calendar', icon: 'calendar', pages: [{ to: '/schedule', label: 'Calendar' }] },
     { label: 'Time', icon: 'clock', pages: [{ to: '/time', label: 'Time' }] },

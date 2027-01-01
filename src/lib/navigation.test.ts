@@ -6,7 +6,7 @@ const company = (items: ReturnType<typeof mainMenu>) => items.find(i => i.label 
 
 describe('main menu', () => {
   it('has the same eight items for everyone, plus Accounting for admins only', () => {
-    const everyone = ['Today', 'Bids', 'Jobs', 'Calendar', 'Time', 'Receipts', 'Purchasing', 'Company']
+    const everyone = ['Dashboard', 'Bids', 'Jobs', 'Calendar', 'Time', 'Receipts', 'Purchasing', 'Company']
     for (const items of [menu(), menu({ isOffice: true })]) expect(items.map(i => i.label)).toEqual(everyone)
     const admin = menu({ isAdmin: true })
     expect(admin.map(i => i.label)).toEqual([...everyone.slice(0, 5), 'Accounting', ...everyone.slice(5)])
@@ -27,7 +27,7 @@ describe('main menu', () => {
   it('finds the item for nested pages, query sections and won projects', () => {
     const items = menu({ isAdmin: true })
     const at = (...args: [string, string?, boolean?]) => { const p = currentPlace(items, ...args); return p && [p.item.label, p.page.label] }
-    expect(at('/')).toEqual(['Today', 'Today'])
+    expect(at('/')).toEqual(['Dashboard', 'Dashboard'])
     expect(at('/libraries/assemblies/12')).toEqual(['Company', 'Libraries'])
     expect(at('/material-orders', '?job=1')).toEqual(['Purchasing', 'Material orders'])
     expect(at('/material-orders', '?section=inventory')).toEqual(['Purchasing', 'Shop inventory'])
@@ -72,7 +72,7 @@ describe('phone version', () => {
   const at = (pathname: string, isJob = false, isOffice = false) => phoneProjectTabs({ base: '/bids/a', pathname, isJob, isOffice })
 
   it('has six places, and every page belongs to one', () => {
-    expect(bar.map(i => i.label)).toEqual(['Today', 'Jobs', 'Calendar', 'Time', 'Receipts', 'More'])
+    expect(bar.map(i => i.label)).toEqual(['Dashboard', 'Jobs', 'Calendar', 'Time', 'Receipts', 'More'])
     expect(currentPlace(bar, '/bids/a')?.page.label).toBe('Bids')
     expect(currentPlace(bar, '/bids/a', '', true)?.page.label).toBe('Jobs')
     expect(currentPlace(bar, '/receipts')?.item.label).toBe('Receipts')

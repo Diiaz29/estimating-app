@@ -22,7 +22,7 @@ import { BidReviewNotificationsProvider, ReviewNotificationBadge } from './BidRe
 import { ProjectNavigationProvider, useProjectNavigation } from './ProjectNavigation'
 
 const pageTitles: Record<string, string> = {
-  '/': 'Today',
+  '/': 'Dashboard',
   '/bids': 'Your bids',
   '/jobs': 'Jobs',
   '/schedule': 'Calendar',
@@ -163,7 +163,7 @@ function WorkspaceLayout() {
             const count = counts[item.label]
             return <Fragment key={item.label}>
               {item.group && <p className="workspace-menu-group">{item.group}</p>}
-              <Link to={item.pages[0].to} aria-current={isActive ? 'page' : undefined} onClick={event => { playIcon(event.currentTarget); setMenuOpen(false) }}><UiIcon name={item.icon} /><span>{item.label}</span>{item.label === 'Today' && <ReviewNotificationBadge />}{count && count.n > 0 && <span className="workspace-menu-count" title={count.what} aria-label={count.what}>{count.n}</span>}</Link>
+              <Link to={item.pages[0].to} aria-current={isActive ? 'page' : undefined} onClick={event => { playIcon(event.currentTarget); setMenuOpen(false) }}><UiIcon name={item.icon} /><span>{item.label}</span>{item.label === 'Dashboard' && <ReviewNotificationBadge />}{count && count.n > 0 && <span className="workspace-menu-count" title={count.what} aria-label={count.what}>{count.n}</span>}</Link>
             </Fragment>
           })}
         </nav>
@@ -225,9 +225,9 @@ function WorkspaceLayout() {
         {detour ? <Navigate to={detour} replace /> : computerOnly && !pathname.startsWith('/bids/') ? <ComputerOnly page={computerOnly} /> : <Outlet context={{ dark, toggleTheme } satisfies ShellContext} />}
         <SaveFailed />
       </main>
-      {phone && <nav className="phone-bar print:hidden" style={{ gridTemplateColumns: `repeat(${menu.length}, minmax(0, 1fr))` }} aria-label="Main pages">
+      {phone && <nav className="phone-bar print:hidden" aria-label="Main pages">
         {menu.map(item => <Link key={item.label} to={item.pages[0].to} aria-current={place?.item === item ? 'page' : undefined} onClick={event => playIcon(event.currentTarget)}>
-          <UiIcon name={item.icon} /><span>{item.label}</span>{item.label === 'Today' && <ReviewNotificationBadge />}
+          <UiIcon name={item.icon} /><span>{item.label}</span>{item.label === 'Dashboard' && <ReviewNotificationBadge />}
         </Link>)}
       </nav>}
     </div>

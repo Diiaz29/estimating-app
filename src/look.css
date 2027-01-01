@@ -316,7 +316,7 @@
   .zaid-app.phone-mode .workspace-main { padding-top:8px; }
   .zaid-app.phone-mode.is-today .workspace-context { min-height:0; height:0; }
   .zaid-app.phone-mode.is-today .workspace-main { padding-top:24px; }
-  .zaid-app .phone-bar { inset:auto 12px max(12px, env(safe-area-inset-bottom)); padding:4px; border-radius:28px; background:var(--glass); box-shadow:0 0 0 1px var(--glass-edge) inset, 0 12px 32px oklch(25% .05 var(--hue) / .22); -webkit-backdrop-filter:blur(22px) saturate(1.5); backdrop-filter:blur(22px) saturate(1.5); }
+  .zaid-app .phone-bar { inset:auto 12px max(12px, env(safe-area-inset-bottom)); padding:4px 10px; border-radius:28px; background:var(--glass); box-shadow:0 0 0 1px var(--glass-edge) inset, 0 12px 32px oklch(25% .05 var(--hue) / .22); -webkit-backdrop-filter:blur(22px) saturate(1.5); backdrop-filter:blur(22px) saturate(1.5); }
   .zaid-app .phone-bar a { min-height:56px; border-radius:24px; color:var(--z-ink); }
   .zaid-app .phone-bar a[aria-current] .ui-icon { background:var(--z-accent); color:var(--z-on-accent); }
   .zaid-app.phone-mode .project-header { margin-top:-8px; padding-top:16px; }
