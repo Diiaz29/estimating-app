@@ -5,6 +5,8 @@
   .fin-top > p { margin:0; padding:0 8px; color:var(--z-muted); font-size:var(--size-text); }
   .app-modal > .fin-quiet { padding:8px 20px 0; }
   .fin-top .records-quiet { margin-left:8px; }
+  .zaid-app .fin-top select { margin-left:12px; padding:4px 28px 4px 12px; }
+  .fin-foot { margin:24px 0 0; padding:0 8px; font-size:var(--size-text); }
   .fin-quiet { margin:0; color:var(--z-muted); font-size:var(--size-text); line-height:1.5; }
   .finances .dash-what > b { display:block; color:var(--z-ink); font-size:var(--size-text); font-weight:600; line-height:1.35; overflow-wrap:anywhere; }
   .finances .fin-stand + .dash-title { margin-top:12px; }

@@ -3,7 +3,7 @@ import { dueDays, gridLines, invoiceHeadline, jobInNote, jobProfits, nextSteps, 
 
 const today = '2026-12-31'
 const books: Books = {
-  asOf: today,
+  asOf: today, year: 2026,
   banks: [{ name: 'Operating', last4: '0001', amount: 9000, operating: true }, { name: 'Payroll', last4: '0002', amount: 20000 }],
   cards: [{ name: 'Card', last4: '0003', amount: 12000 }],
   months: [{ month: '2026-11', income: 40000, profit: -2000 }, { month: '2026-12', income: 60000, profit: 14000 }],
@@ -36,7 +36,7 @@ describe('invoices', () => {
 
 it('shares untagged costs by income, so the estimates add up to the real profit', () => {
   const { jobs, taggedShare } = jobProfits(books)
-  expect(jobs.map(j => [j.cost, j.estimate])).toEqual([[5000, 55000], [0, 20000], [0, 0]])
+  expect(jobs.map(j => [j.cost, j.estimate])).toEqual([[5000, 55000], [0, 20000]])
   expect(taggedShare).toBe(.2)
   expect(jobProfits({ ...books, jobs: [], charges: [] }).taggedShare).toBe(1)
 })
