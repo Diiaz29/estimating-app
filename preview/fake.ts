@@ -53,6 +53,13 @@ window.fetch = async (input, init) => {
   if (review) return answer(review.body, review.status, request.method === 'GET' ? '0-0/*' : undefined)
   if (hit) return answer(hit.b, hit.s, hit.r)
   if (request.method === 'GET' || request.method === 'HEAD') return single ? answer({ code: 'PGRST116', message: 'Not in the preview', details: '0 rows' }, 406) : answer([], 200, '*/0')
+  if (path === 'rpc/set_my_signature') {
+    const { p_data, p_name, p_title } = JSON.parse(text) as Row
+    for (const [k, entry] of saved) if (k.split('|')[1] === 'profiles')
+      for (const row of (Array.isArray(entry.b) ? entry.b : [entry.b]) as Row[]) if (row && 'signature_data' in row && (row.id === user.id || k.includes(user.id)))
+        Object.assign(row, { signature_data: p_data || null, signer_name: p_name || null, signer_title: p_title || null })
+    return answer(null, 204)
+  }
   if (path.startsWith('rpc/')) return answer({ message: 'This is a preview, so nothing is sent or approved here.' }, 400)
 
   const id = url.searchParams.get('id')?.replace(/^eq\./, '')

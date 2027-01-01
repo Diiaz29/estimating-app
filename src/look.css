@@ -124,7 +124,9 @@
   .zaid-app .workspace-main .bg-violet-50:not(.light-doc *) { background-color:var(--z-soft); color:var(--z-ink); }
   .zaid-app .team-calendar-event { border-radius:8px; }
   .zaid-app .team-signature-preview { border-radius:12px; }
-  .zaid-app .workspace-main .team-signature-preview span.text-slate-400:not(.light-doc *) { color:#655e56; }
+  .signature-pad { border:2px dashed #a89c90; border-radius:12px; background:#fff; color:#655e56; }
+  .signature-pad > .signature-line { border-color:#cfc5bb; }
+  .zaid-app .workspace-main .team-signature-preview span.text-slate-400:not(.light-doc *) { color:var(--z-muted); }
   @media (min-width:801px) and (max-width:1720px) { .zaid-app .zaid-team > .overflow-hidden > .team-member-row { grid-template-columns:minmax(200px,1fr) minmax(0,1.4fr) auto 60px; } .zaid-app .zaid-team .team-member-row > .team-role-options { grid-column:1 / 3; grid-row:2; } }
 
   /* Page tabs become one pill row, like the pills in the hero. */

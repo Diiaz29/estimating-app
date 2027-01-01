@@ -62,7 +62,8 @@ export default function SignaturePad({ onChange, height = 180 }: { onChange: (da
 
   return (
     <div>
-      <div className="relative overflow-hidden rounded-md border-2 border-dashed border-slate-400 bg-white">
+      {/* White paper in dark mode too: the ink is saved as drawn and printed on white documents */}
+      <div className="signature-pad relative overflow-hidden">
         <canvas
           ref={canvasRef}
           style={{ height, touchAction: 'none' }}
@@ -74,9 +75,9 @@ export default function SignaturePad({ onChange, height = 180 }: { onChange: (da
           onPointerLeave={(e) => drawing.current && up(e)}
         />
         {/* the line you sign on */}
-        <div className="pointer-events-none absolute inset-x-6 bottom-8 border-t border-slate-300" />
+        <div className="pointer-events-none signature-line absolute inset-x-6 bottom-8 border-t" />
         {!dirty && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-slate-300">
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm">
             sign here
           </div>
         )}
