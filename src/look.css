@@ -41,7 +41,7 @@
     background:linear-gradient(180deg, var(--deep-1) 0%, color-mix(in oklab, var(--deep-1) 82%, var(--deep-2)) 45%, color-mix(in oklab, var(--deep-1) 35%, var(--deep-2)) 80%, var(--deep-2) 100%);
     box-shadow:0 1px 0 oklch(100% 0 0 / .18) inset, 0 16px 40px oklch(35% .06 var(--hue) / .22);
   }
-  .zaid-app .workspace-sidebar .workspace-brand { height:auto; min-height:72px; justify-content:center; padding:20px 20px 12px; background:none; color:#fff; font-size:var(--size-lead); font-weight:600; }
+  .zaid-app .workspace-sidebar .workspace-brand { height:auto; min-height:72px; justify-content:center; padding:28px 20px 12px; background:none; color:#fff; font-size:var(--size-lead); font-weight:600; }
   /* The full logo, straight on the menu; the crop drops the file's empty top and bottom. */
   .zaid-app .workspace-brand img { width:119.34px; height:auto; max-height:none; aspect-ratio:1.9; object-fit:cover; }
   .zaid-app.workspace-shell .workspace-sidebar nav { padding:8px 12px; gap:2px; }
