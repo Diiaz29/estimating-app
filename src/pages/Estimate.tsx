@@ -1864,8 +1864,21 @@ function AreaCard({
 
   const isCo = coNumber != null
   // A room you just added is waiting for its name.
+  const [naming, setNaming] = useState(isNew)
   const nameRef = useRef<HTMLInputElement>(null)
-  useEffect(() => { if (isNew) { nameRef.current?.focus(); nameRef.current?.select() } }, [isNew])
+  const pencilRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => { if (isNew) setNaming(true) }, [isNew])
+  useEffect(() => { if (naming) { nameRef.current?.focus(); nameRef.current?.select() } }, [naming])
+  /** Leaving the box or pressing Enter keeps the name; Escape, or an empty box, puts the old one back. */
+  function endNaming(keep: boolean, refocus: boolean) {
+    const next = name.trim()
+    if (keep && next) {
+      setName(next)
+      if (next !== area.name) onPatch({ name: next })
+    } else setName(area.name)
+    flushSync(() => setNaming(false))
+    if (refocus) pencilRef.current?.focus()
+  }
   return (
     <section
       className={`rounded-lg border-2 bg-white ${
@@ -1874,15 +1887,23 @@ function AreaCard({
     >
       <div className="room-head">
         <div className="room-head-title flex items-start gap-3">
-          <input
-            ref={nameRef}
-            value={name}
-            aria-label="Room name"
-            onChange={(e) => setName(e.target.value)}
-            onBlur={() => name !== area.name && onPatch({ name })}
-            onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-            className="room-name min-w-0 flex-1 font-semibold"
-          />
+          {naming
+            ? <input
+                ref={nameRef}
+                value={name}
+                aria-label="Room name"
+                onChange={(e) => setName(e.target.value)}
+                onBlur={() => endNaming(true, false)}
+                onKeyDown={(e) => {
+                  if (e.nativeEvent.isComposing) return
+                  if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); endNaming(e.key === 'Enter', true) }
+                }}
+                className="room-name min-w-0 flex-1 font-semibold"
+              />
+            : <div className="room-title">
+                <h3>{name || 'Unnamed area'}</h3>
+                <button ref={pencilRef} type="button" className="index-secondary room-rename print:hidden" aria-label={`Rename ${name || 'room'}`} title="Rename room" onClick={() => setNaming(true)}><UiIcon name="pen" /></button>
+              </div>}
           <p className="room-price text-right font-semibold tabular-nums">
             <RollingMoney>{fmtMoney(areaTotal)}</RollingMoney>
             {area.is_alternate && optionAllIn != null && (

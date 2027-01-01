@@ -1,6 +1,7 @@
 @media screen {
   .zaid-app .zaid-estimate details.estimate-warnings {
-    padding: 0;
+    /* The same inset open or closed, so the line stays put and its highlight never touches the card's edge */
+    padding: 8px;
     background: var(--z-paper);
     color: var(--z-ink);
     border:0; 
@@ -11,17 +12,17 @@
   /* One quiet line until it is opened, then a card */
   .zaid-app .zaid-estimate details.estimate-warnings:not([open]) { background:none; box-shadow:none; }
   .estimate-warnings summary { display:flex; align-items:center; gap:8px; width:fit-content; min-height:36px; padding:0 12px; border-radius:18px; color:#8a4500; font-weight:500; list-style:none; cursor:pointer; }
-  .estimate-warnings[open] summary { margin:8px; }
   .estimate-warnings summary::-webkit-details-marker { display:none; }
   .estimate-warnings summary:hover { background:var(--z-soft); }
   .estimate-warnings summary > .is-missing { font-weight:600; }
   .dark .estimate-warnings summary { color:#eab178; }
-  .estimate-warnings section { padding: 16px; border-top: 1px solid var(--z-line); }
+  .estimate-warnings section { padding: 8px 12px 12px; }
+  .estimate-warnings section + section { margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--z-line); }
   .estimate-warnings .warning-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
   .estimate-warnings h3 { font-weight: 600; font-size: var(--size-text); }
-  .estimate-warnings p { font-size: var(--size-text); color: var(--z-muted); margin: 4px 0 12px; }
-  .estimate-warnings li { padding-top: 10px; border-top: 1px solid var(--z-line); }
-  .estimate-warnings li + li { margin-top: 8px; }
+  .estimate-warnings p { font-size: var(--size-text); color: var(--z-muted); margin: 0 0 12px; }
+  .estimate-warnings li { padding-top: 12px; border-top: 1px solid var(--z-line); }
+  .estimate-warnings li + li { margin-top: 12px; }
   .estimate-warnings .warning-locations { display: flex; flex-wrap: wrap; gap: 2px 16px; }
   .zaid-app .estimate-warnings .warning-locations button {
     font-size: var(--size-text); padding: 6px 0; text-align: left; text-decoration: underline; text-underline-offset: 3px;

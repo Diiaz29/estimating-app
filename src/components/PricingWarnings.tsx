@@ -37,7 +37,8 @@ export default function PricingWarnings({ groups, canEdit, disabled, onJump, onR
     {([['Missing prices, quotes or selections', missing], ['Older prices', stale]] as const).map(([title, issues]) => issues.length > 0 &&
       <section key={title} aria-label={title}>
         <div className="warning-heading">
-          <h3>{title}</h3>
+          {/* The line above already says it when there is only one kind */}
+          <h3 className={missing.length && stale.length ? undefined : 'sr-only'}>{title}</h3>
           {issues === stale && canEdit && refs.length > 1 &&
             <button type="button" className="index-secondary" disabled={busy || disabled} onClick={() => void confirm(refs)}>Confirm all {refs.length} prices</button>}
         </div>
