@@ -34,7 +34,7 @@ const pageTitles: Record<string, string> = {
   '/libraries/hardware': 'Libraries',
   '/libraries/finishes': 'Libraries',
   '/libraries/assemblies': 'Libraries',
-  '/finances': 'Finances',
+  '/finances': 'Accounting',
   '/reports': 'Reports',
   '/settings': 'Settings',
   '/team': 'Team',

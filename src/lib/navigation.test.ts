@@ -5,14 +5,14 @@ const menu = (role: Partial<Parameters<typeof mainMenu>[0]> = {}) => mainMenu({ 
 const company = (items: ReturnType<typeof mainMenu>) => items.find(i => i.label === 'Company')!.pages.map(p => p.label)
 
 describe('main menu', () => {
-  it('has the same eight items for everyone, plus Finances for admins only', () => {
+  it('has the same eight items for everyone, plus Accounting for admins only', () => {
     const everyone = ['Today', 'Bids', 'Jobs', 'Calendar', 'Time', 'Receipts', 'Purchasing', 'Company']
     for (const items of [menu(), menu({ isOffice: true })]) expect(items.map(i => i.label)).toEqual(everyone)
     const admin = menu({ isAdmin: true })
-    expect(admin.map(i => i.label)).toEqual([...everyone.slice(0, 5), 'Finances', ...everyone.slice(5)])
-    for (const items of [menu(), admin]) expect(items.filter(i => i.group === 'Money')).toHaveLength(1)
+    expect(admin.map(i => i.label)).toEqual([...everyone.slice(0, 5), 'Accounting', ...everyone.slice(5)])
+    for (const items of [menu(), admin]) expect(items.filter(i => i.group === 'Financials')).toHaveLength(1)
   })
-  it('offers Finances on an admin phone and to nobody else', () => {
+  it('offers Accounting on an admin phone and to nobody else', () => {
     const pages = (isAdmin?: boolean) => phoneMenu({ changeList: false, isAdmin }).flatMap(i => i.pages.map(p => p.to))
     expect(pages(true)).toContain('/finances')
     expect(pages()).not.toContain('/finances')

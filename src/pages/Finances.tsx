@@ -61,7 +61,7 @@ export default function Finances() {
 
   return <>
     <div className="fin-top">
-      <nav className="workspace-section-tabs" aria-label="Finances pages">
+      <nav className="workspace-section-tabs" aria-label="Accounting pages">
         {VIEWS.map(v => <Link key={v.key} to={at(v.key)} aria-current={v.key === view ? 'page' : undefined}>{phone ? v.short : v.label}</Link>)}
       </nav>
       <p role="status">{loading ? 'Checking QuickBooks…' : failed ? `QuickBooks didn’t answer. Showing ${shortDay(books.asOf)}` : `From QuickBooks, ${shortDay(books.asOf)}`} <button className="records-quiet" disabled={loading} onClick={refresh}>Refresh</button></p>
