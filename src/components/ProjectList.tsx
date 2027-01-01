@@ -11,6 +11,7 @@ import { LastContact } from './FollowUps'
 import { ListGroup } from './ListBits'
 import StatusBadge from './StatusBadge'
 import UiIcon from './UiIcon'
+import Found from './Found'
 import '../project-list.css'
 
 export interface ListTab { label: string; count: number | null; active: boolean; params: { status?: string; view?: string }; disabled?: boolean }
@@ -121,9 +122,9 @@ export default function ProjectList({ kind, title, intro, action, tabs, bids, co
           const step = next.steps.get(b.id)
           const last = next.lastContact.get(b.id)
           return <tr key={b.id} className="is-link" onClick={event => openRow(event, b.id)}>
-            <td className="is-number"><span className="code-text">{b.job_number}</span></td>
-            <td className="is-name"><Link to={`/bids/${b.id}`}>{b.name}</Link></td>
-            <td className="is-contractor">{labelFor(b.id) ?? <span className="is-muted">No contractor yet</span>}</td>
+            <td className="is-number"><span className="code-text"><Found query={query} words>{b.job_number}</Found></span></td>
+            <td className="is-name"><Link to={`/bids/${b.id}`}><Found query={query} words>{b.name}</Found></Link></td>
+            <td className="is-contractor">{labelFor(b.id) ? <Found query={query} words>{labelFor(b.id)}</Found> : <span className="is-muted">No contractor yet</span>}</td>
             {kind === 'bid' && <><td className="is-status"><StatusBadge status={b.status} /></td><td className="is-due"><DueDate bid={b} /></td></>}
             <td className="is-next">{next.loading ? <i className="project-list-wait" aria-label="Loading" /> : <Step step={step} bid={b} />}{last && <LastContact last={last} />}</td>
             {seesMoney && <td className="is-money">{value.of(b) == null ? value.loading ? <i className="project-list-wait" aria-label="Loading" /> : '—' : fmtMoney(value.of(b))}{value.note?.(b)}</td>}

@@ -20,9 +20,6 @@
   .plan-drop-status { display:flex; align-items:flex-start; gap:10px; margin:0; font-size:var(--size-text); line-height:1.5; }
   .plan-drop-status:not(:empty) { margin-top:12px; }
   .plan-drop-status > svg { flex:none; margin-top:3px; }
-  .plan-drop-status > i { flex:none; width:16px; height:16px; margin-top:2px; border:2px solid var(--z-control); border-top-color:var(--z-accent); border-radius:50%; animation:plan-reading 900ms linear infinite; }
-  @keyframes plan-reading { to { transform:rotate(1turn); } }
-  @media(prefers-reduced-motion:reduce) { .plan-drop-status > i { animation:none; } }
 
   .zaid-app .contractor-picker-button { display:flex; align-items:center; gap:12px; text-align:left; cursor:pointer; }
   .contractor-picker-button > span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

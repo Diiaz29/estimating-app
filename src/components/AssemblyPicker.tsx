@@ -3,6 +3,7 @@ import { assemblyCategory, assemblyProductNumber } from '../lib/assemblySearch'
 import { filterCatalog, pickerCatalog, validQuantity, type AssemblyPick } from '../lib/assemblyPicker'
 import type { Assembly } from '../lib/types'
 import Modal from './Modal'
+import Found from './Found'
 import '../assembly-picker.css'
 
 export default function AssemblyPicker({ assemblies, room, onAdd, onClose }: {
@@ -21,6 +22,7 @@ export default function AssemblyPicker({ assemblies, room, onAdd, onClose }: {
   const valid = selected.every(a => validQuantity(quantities[a.id]))
   const reviewing = review && selected.length > 0
   const visible = reviewing ? selected : filterCatalog(catalog, category, search)
+  const find = reviewing ? '' : search
   function setQty(id: string, value?: string) {
     const next = { ...quantities }
     if (value === undefined) {
@@ -59,7 +61,7 @@ export default function AssemblyPicker({ assemblies, room, onAdd, onClose }: {
         return <div className="assembly-choice" key={a.id} data-selected={picked}>
           <label>
             <input type="checkbox" checked={picked} onChange={e => setQty(a.id, e.target.checked ? '1' : undefined)} />
-            <span>{a.name}<small>{[number, assemblyCategory(a)].filter(Boolean).join(' · ')}</small></span>
+            <span><Found query={find} words>{a.name}</Found><small><Found query={find} words>{[number, assemblyCategory(a)].filter(Boolean).join(' · ')}</Found></small></span>
           </label>
           <input type="number" className="input" min="0" step="any" placeholder="Qty" aria-label={'Quantity for ' + label}
             aria-invalid={picked && !validQuantity(qty)} value={qty ?? ''}

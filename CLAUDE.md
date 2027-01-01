@@ -49,6 +49,8 @@ them by key. When adding a pricing behavior, add a setting — don't inline a co
   screen's, come from the same block in `src/look.css` as the rest of the app.
 - `src/components/RollingMoney.tsx` — wraps every large dollar amount (20px and up) so its digits roll into place. Use it for new ones, never on
   customer documents or the total under the Jobs title. `src/lib/rollDigits.ts` is its tested logic.
+- `src/text-effects.css` — the few text effects: `Found.tsx` highlights what was searched for (use it in every searchable list), `CopyButton.tsx` says
+  "Copied" on itself, and `src/lib/useOpenUp.ts` opens text at `--size-huge` once. Don't add one that only decorates.
 - `src/lib/useLiquidTabs.ts` — the blob that carries the highlight between filled-in tabs, on every such row without per-page code. `src/lib/liquid.ts` is its tested shape.
 - `src/pages/*` — one file per screen; `src/pages/libraries/*` for the library screens.
 - `src/components/*` — shared UI (Layout, LibraryBits with staleness badges, ConfirmDialog, etc.).

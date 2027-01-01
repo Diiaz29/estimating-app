@@ -70,7 +70,6 @@
   .zaid-app .order-sheet-list thead th { color:var(--z-muted); font-size:var(--size-note); font-weight:500; text-align:left; }
   .zaid-app .order-sheet-list .is-number { text-align:right; font-variant-numeric:tabular-nums; }
   .zaid-app .order-sheet-list .list-card > tr + tr > td { border-top:1px solid var(--z-line); }
-  .order-sheet-list .sheet-done { color:var(--z-muted); text-decoration:line-through; }
   .zaid-ordersheet details > summary { cursor:pointer; color:var(--z-ink); font-weight:500; }
   .zaid-ordersheet details > p { margin-top:8px; }
 

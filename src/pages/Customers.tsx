@@ -7,6 +7,7 @@ import { savesSettled } from '../lib/autosave'
 import { useAuth } from '../lib/auth'
 import type { Customer, CustomerType } from '../lib/types'
 import { ListEmpty, ListGroup, ListSearch, ListViews } from '../components/ListBits'
+import Found from '../components/Found'
 
 type View = CustomerType | 'all'
 const GROUP_LABEL: Record<CustomerType, string> = { GC: 'General contractors', direct: 'Direct clients', architect: 'Architects' }
@@ -76,9 +77,9 @@ export default function Customers() {
           <thead><tr><th scope="col">Company</th><th scope="col">Phone</th><th scope="col">Email</th><th scope="col" className="is-extra">Notes</th></tr></thead>
           {TYPES.map(type => [type, visible.filter(c => c.type === type)] as const).filter(([, list]) => list.length).map(([type, list]) => <ListGroup key={type} columns={4} title={GROUP_LABEL[type]} note={list.length}>
             {list.map(c => <tr key={c.id} className="is-link" onClick={event => openRow(event, c.id)}>
-              <td className="is-name"><Link to={`/contractors/${c.id}`}>{c.company}</Link></td>
-              <td data-label="Phone">{c.phone ? <a href={`tel:${c.phone}`}>{c.phone}</a> : <span className="is-muted">No phone yet</span>}</td>
-              <td data-label="Email">{c.email ? <a href={`mailto:${c.email}`}>{c.email}</a> : <span className="is-muted">No email yet</span>}</td>
+              <td className="is-name"><Link to={`/contractors/${c.id}`}><Found query={search}>{c.company}</Found></Link></td>
+              <td data-label="Phone">{c.phone ? <a href={`tel:${c.phone}`}><Found query={search}>{c.phone}</Found></a> : <span className="is-muted">No phone yet</span>}</td>
+              <td data-label="Email">{c.email ? <a href={`mailto:${c.email}`}><Found query={search}>{c.email}</Found></a> : <span className="is-muted">No email yet</span>}</td>
               <td data-label="Notes" className="is-extra is-muted">{c.notes && <span className="records-note">{c.notes}</span>}</td>
             </tr>)}
           </ListGroup>)}

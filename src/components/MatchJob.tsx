@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ListSearch } from './ListBits'
 import Modal from './Modal'
+import Found from './Found'
 import '../finances.css'
 
 export interface MatchChoice { id: string; name: string; about: string; /** Already matched to something else, so it can't be chosen here. */ taken?: string }
@@ -16,7 +17,7 @@ export default function MatchJob({ title, description, choices, current, saving,
   return <Modal title={title} description={description} onClose={onClose} className="match-job">
     <ListSearch label="Find a job" placeholder="Find a job" value={text} onChange={setText} />
     {shown.length ? <ul>{shown.map(c => <li key={c.id}><button type="button" disabled={saving || !!c.taken} aria-pressed={c.id === current} onClick={() => onPick(c.id)}>
-      <b>{c.name}</b><span>{c.taken ? `Already matched to ${c.taken}` : c.id === current ? `${c.about}, matched now` : c.about}</span></button></li>)}</ul> : <p className="fin-quiet">No job matches that name.</p>}
+      <b><Found query={text}>{c.name}</Found></b><span>{c.taken ? `Already matched to ${c.taken}` : c.id === current ? `${c.about}, matched now` : c.about}</span></button></li>)}</ul> : <p className="fin-quiet">No job matches that name.</p>}
     {error && <p className="fin-quiet" role="alert">{error}</p>}
     <div className="app-modal-actions">{onNone && <button type="button" className="index-secondary" disabled={saving} onClick={onNone}>{noneLabel}</button>}
       <button type="button" className="index-secondary" onClick={onClose}>Close</button></div>

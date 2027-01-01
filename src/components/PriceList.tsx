@@ -3,6 +3,7 @@ import { fmtCost } from '../lib/format'
 import { checkedAgo, priceState, sentenceCase, unitWords, type Priced } from '../lib/libraryPrices'
 import { ListEmpty, ListGroup, ListSearch, ListViews } from './ListBits'
 import UiIcon from './UiIcon'
+import Found from './Found'
 import '../libraries.css'
 
 export interface PriceItem extends Priced { id: string; name: string; unit: string }
@@ -77,7 +78,7 @@ export default function PriceList<T extends PriceItem>({ kind, items, staleDays,
             const state = stateOf(item)
             const more = detail(item)
             return <tr key={item.id}>
-              <td className="is-name"><strong>{item.name}</strong>{more && <small>{more}</small>}</td>
+              <td className="is-name"><strong><Found query={search} words>{item.name}</Found></strong>{more && <small>{typeof more === 'string' ? <Found query={search} words>{more}</Found> : more}</small>}</td>
               <td className="is-number is-end">{canEdit ? <CostCell label={`Price of ${item.name}`} value={item.cost} onSave={cost => { keep(item); onCost(item, cost) }} /> : fmtCost(item.cost)}<small>{unitWords(item.unit)}</small></td>
               <td data-label={extra.label} className="is-muted">{extra.of(item)}</td>
               <td data-label="Last checked"><span className="price-age"><span className={state === 'old' ? 'is-due' : 'is-muted'}>{state === 'missing' ? 'Never priced' : checkedAgo(item.cost_updated_at)}</span>

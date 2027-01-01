@@ -18,6 +18,9 @@ import { supabase } from '../lib/supabase'
 import { useBooks } from '../lib/useBooks'
 import { useJobLinks } from '../lib/useJobLinks'
 import { useWonJobContracts } from '../lib/useWonJobContracts'
+import Found from '../components/Found'
+import CopyButton from '../components/CopyButton'
+import Headline from '../components/Headline'
 import '../finances.css'
 import '../records.css'
 import '../today.css'
@@ -110,7 +113,7 @@ function Overview({ books, today, remind }: { books: Books; today: string; remin
   return <>
     <header className="dash-head">
       <div><p className="dash-date">{parseDay(today).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
-        <h2 className="dash-headline">{lead} <span>{more}</span></h2></div>
+        <Headline lead={lead}>{more}</Headline></div>
       <div className="dash-actions">
         <Link className={late.length ? 'index-secondary' : 'index-primary'} to={at('coming-in')}>See invoices</Link>
         {late.length > 0 && <button className="index-primary" onClick={() => remind(late[0])}>Write reminder</button>}
@@ -246,7 +249,7 @@ function Jobs({ books, matches }: { books: Books; matches: Matches }) {
         <select aria-label="Customer" value={customer} onChange={e => setCustomer(e.target.value)}><option value="">All customers</option>{[...new Set(jobs.map(j => j.customer))].sort().map(c => <option key={c}>{c}</option>)}</select></div>
       {shown.length ? <table><thead><tr>{COLUMNS.map(c => { const on = sort.key === c.key; return <th key={c.key} scope="col" className={c.key === 'name' ? undefined : c.key === 'profit' ? 'is-number is-extra' : 'is-number'} aria-sort={on ? sort.down ? 'descending' : 'ascending' : 'none'}>
         <button type="button" onClick={() => setSort({ key: c.key, down: on ? !sort.down : c.key !== 'name' })}>{c.label} <UiIcon name={on ? sort.down ? 'down' : 'up' : 'sort'} /></button></th> })}</tr></thead>
-        <tbody>{shown.map(j => { const bid = bidOf(j.id), asked = price(j.id), left = asked == null ? 0 : asked - j.invoiced; return <tr key={j.id}><td className="is-name">{bid ? <Link to={jobPage(bid.id, phone)}>{j.name}</Link> : <strong>{j.name}</strong>}<small>{bid?.job_number ? `${bid.job_number}, ` : ''}{j.customer}</small></td>
+        <tbody>{shown.map(j => { const bid = bidOf(j.id), asked = price(j.id), left = asked == null ? 0 : asked - j.invoiced; return <tr key={j.id}><td className="is-name">{bid ? <Link to={jobPage(bid.id, phone)}><Found query={text}>{j.name}</Found></Link> : <strong><Found query={text}>{j.name}</Found></strong>}<small><Found query={text}>{`${bid?.job_number ? `${bid.job_number}, ` : ''}${j.customer}`}</Found></small></td>
           <td className="is-number" data-label="Bid price">{bid ? asked == null ? '\u2014' : wholeDollars(asked) : links && <button type="button" className="records-quiet" aria-label={`Match ${j.name} to a SpotOn job`} onClick={() => setChoosing(j.id)}>{links.some(l => l.quickbooks_job_id === j.id) ? 'Not in SpotOn' : 'Match job'}</button>}</td>
           <td className="is-number" data-label="Income">{wholeDollars(j.income)}{left > .5 && <small>{wholeDollars(left)} left to invoice</small>}</td><td className="is-number" data-label="Costs tagged">{j.cost > .5 ? wholeDollars(j.cost) : 'None yet'}</td>
           <td className="is-number is-extra" data-label="As booked">{wholeDollars(j.profit)}</td><td className="is-number is-end"><strong>{wholeDollars(j.estimate)}</strong>{j.estimate < 0 && <small>Losing money</small>}</td></tr> })}</tbody></table>
@@ -280,8 +283,8 @@ function Charges({ books }: { books: Books }) {
         <select aria-label="Sort by" value={byDate ? 'date' : 'amount'} onChange={e => setByDate(e.target.value === 'date')}><option value="amount">Largest first</option><option value="date">Newest first</option></select></div>
       <p className="fin-about">{find ? `${count(found.length, 'charge')} in all three groups, ${wholeDollars(total(found, c => c.amount))}` : group.about}</p>
       {shown.length ? <table><thead><tr><th scope="col">Paid to</th><th scope="col">Note</th><th scope="col">Account</th><th scope="col" className="is-number">Amount</th></tr></thead>
-        <tbody>{shown.map(c => <tr key={c.id}><td className="is-name"><strong>{c.vendor || 'No vendor name'}</strong><small>{shortDay(c.date)}</small></td>
-          <td>{c.note || 'No note'}{c.job && <small>Looks like <b>{c.job}</b></small>}</td><td data-label="Account">{c.account}</td><td className="is-number is-end"><strong>{fmtMoney(c.amount)}</strong></td></tr>)}</tbody></table>
+        <tbody>{shown.map(c => <tr key={c.id}><td className="is-name"><strong><Found query={text}>{c.vendor || 'No vendor name'}</Found></strong><small>{shortDay(c.date)}</small></td>
+          <td><Found query={text}>{c.note || 'No note'}</Found>{c.job && <small>Looks like <b><Found query={text}>{c.job}</Found></b></small>}</td><td data-label="Account"><Found query={text}>{c.account}</Found></td><td className="is-number is-end"><strong>{fmtMoney(c.amount)}</strong></td></tr>)}</tbody></table>
         : <ListEmpty title={find ? 'No charge matches' : 'Nothing here'}>{find ? 'Try a vendor, a word from the note or an amount.' : 'Every charge in this group is on a job.'}</ListEmpty>}
       {found.length > FIRST && <div className="records-more"><button className="index-secondary" onClick={() => setAll(!all)}>{all ? `Show the first ${FIRST}` : `Show all ${found.length} charges`}</button></div>}
     </section>
@@ -290,14 +293,8 @@ function Charges({ books }: { books: Books }) {
 
 function Reminder({ invoice, company, onClose }: { invoice: OpenInvoice; company: string; onClose: () => void }) {
   const [text, setText] = useState(() => reminder(invoice, company))
-  const [note, setNote] = useState('')
-  async function copy() {
-    try { await navigator.clipboard.writeText(text); setNote('Copied. Paste it into your email.') }
-    catch { document.querySelector<HTMLTextAreaElement>('#fin-message')?.select(); setNote('The message is selected. Press Ctrl and C to copy it.') }
-  }
   return <Modal title="Payment reminder" description="Change what you like, copy it, and send it yourself. Nothing is sent from here." onClose={onClose}>
-    <textarea id="fin-message" className="input fin-message" aria-label="Reminder message" value={text} onChange={e => { setText(e.target.value); setNote('') }} />
-    <p className="fin-quiet" role="status">{note}</p>
-    <div className="app-modal-actions"><button type="button" className="index-secondary" onClick={onClose}>Close</button><button type="button" className="index-primary" onClick={() => void copy()}>Copy message</button></div>
+    <textarea id="fin-message" className="input fin-message" aria-label="Reminder message" value={text} onChange={e => setText(e.target.value)} />
+    <div className="app-modal-actions"><button type="button" className="index-secondary" onClick={onClose}>Close</button><CopyButton text={text} label="Copy message" className="index-primary" done="Copied. Paste it into your email." failed="The message is selected. Press Ctrl and C to copy it." onFail={() => document.querySelector<HTMLTextAreaElement>('#fin-message')?.select()} /></div>
   </Modal>
 }
