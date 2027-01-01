@@ -65,9 +65,9 @@
     .zaid-app :is(.is-bids, .is-jobs, .price-list) table { table-layout:fixed; }
     .is-jobs th:nth-child(1) { width:10%; }
     .is-jobs th:nth-child(3) { width:17%; }
-    .is-jobs th:nth-child(4) { width:30%; }
-    .is-jobs th:nth-child(5) { width:11%; }
-    .is-jobs th:nth-child(6) { width:160px; }
+    .is-jobs th:nth-child(4) { width:29%; }
+    .is-jobs th:nth-child(5) { width:13%; }
+    .is-jobs th:nth-child(6) { width:156px; }
     .is-bids th:nth-child(1) { width:10.5%; }
     .is-bids th:nth-child(3) { width:14%; }
     .is-bids th:nth-child(4) { width:11%; }
