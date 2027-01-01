@@ -1,5 +1,5 @@
 /* Amounts whose digits roll into place (RollingMoney.tsx). The real digit keeps its place, unseen, while a strip rolls over it. */
-.roll { white-space:nowrap; font-variant-numeric:tabular-nums; font-kerning:none; }
+.roll.roll.roll { display:inline; margin:0; color:inherit; font:inherit; line-height:inherit; letter-spacing:inherit; white-space:nowrap; font-variant-numeric:tabular-nums; font-kerning:none; }
 .roll.roll.roll :not(.sr-only) { display:inline; margin:0; color:inherit; font:inherit; font-variant-numeric:inherit; font-kerning:inherit; line-height:inherit; letter-spacing:inherit; }
 .roll.roll.roll.roll .roll-digit { position:relative; display:inline-block; -webkit-text-fill-color:transparent; }
 .roll.roll.roll.roll .roll-window { position:absolute; inset:0; overflow:hidden; -webkit-text-fill-color:currentColor;

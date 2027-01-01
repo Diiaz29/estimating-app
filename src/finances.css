@@ -30,6 +30,20 @@
   .fin-stand > div { padding:14px 0; }
   .fin-stand > div + div { border-top:1px solid var(--z-line); }
   .fin-stand :is(dt, dd) { margin:0; color:var(--z-muted); font-size:var(--size-text); }
+  /* Three cards across with the spending card under all of them, or two and two where there is less room. */
+  .fin-overview { container-type:inline-size; }
+  .dash-columns > .fin-spent { --in:410ms; }
+  @container (min-width:640px) { .fin-overview > .dash-columns { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+  @container (min-width:1020px) {
+    .fin-overview > .dash-columns { grid-template-columns:repeat(3, minmax(0, 1fr)); }
+    .dash-columns > .fin-spent { grid-column:1 / -1; }
+    .fin-spent > .spending { display:grid; grid-template-columns:minmax(232px, 1fr) minmax(0, 2fr); align-items:center; gap:12px 24px; padding:24px 24px 16px; }
+    .fin-spent .spending-ring { margin:0 auto; }
+    .fin-spent .spending-inside { grid-column:2; margin:0 8px; }
+  }
+  @container (min-width:940px) {
+    .fin-spent .spending ul { display:grid; grid-template-rows:repeat(3, auto); grid-auto-flow:column; grid-auto-columns:minmax(0, 1fr); gap:8px 24px; }
+  }
   .fin-stand strong { display:block; color:var(--z-ink); font-size:var(--size-title); line-height:1.25; font-weight:600; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
 
   .fin-split { display:grid; grid-template-columns:minmax(0, 5fr) minmax(0, 7fr); gap:24px; align-items:start; }

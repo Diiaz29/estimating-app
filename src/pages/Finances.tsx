@@ -125,7 +125,7 @@ function Overview({ books, today, remind }: { books: Books; today: string; remin
       </li>)}</ol>
     </section>
 
-    <div className="dash-columns">
+    <div className="fin-overview"><div className="dash-columns">
       <section aria-labelledby="fin-next"><div className="dash-title"><h2 id="fin-next">Do these next</h2></div>
         {steps.length ? <ul className="dash-list">{steps.map(step => <Row key={step.key} icon={STEP_ICON[step.key]} title={<Link to={at(step.view, step.group)}>{step.title}</Link>}
           end={<Link className="index-secondary" aria-label={`${step.action}: ${step.title}`} to={at(step.view, step.group)}>{step.action}</Link>}><p>{step.detail}</p></Row>)}</ul>
@@ -137,13 +137,14 @@ function Overview({ books, today, remind }: { books: Books; today: string; remin
           <div><dt>Paid in {monthOf(s.month)}</dt><dd><strong><RollingMoney>{wholeDollars(s.paid)}</RollingMoney></strong>{wholeDollars(s.paidLast)} in {monthOf(s.last)}</dd></div>
           <div><dt>Profit this year</dt><dd><strong><RollingMoney>{wholeDollars(s.profit)}</RollingMoney></strong>{s.income ? `${Math.round(s.profit / s.income * 100)}% of ${wholeDollars(s.income)} income` : 'No income yet'}</dd></div>
         </dl>
-        {spent.parts.length > 0 && <><div className="dash-title"><h2>Where the money goes</h2><p>{today.slice(0, 4)}</p></div>
-          <SpendingRing parts={spent.parts} total={spent.total} label="spent this year" /></>}
       </section>
       <section aria-labelledby="fin-paid"><div className="dash-title"><h2 id="fin-paid">Latest payments</h2><Link to={at('coming-in')}>See more</Link></div>
         <Payments payments={newest(books.payments).slice(0, 4)} />
       </section>
-    </div>
+      {spent.parts.length > 0 && <section className="fin-spent" aria-labelledby="fin-spent"><div className="dash-title"><h2 id="fin-spent">Where the money goes</h2><p>{today.slice(0, 4)}</p></div>
+        <SpendingRing parts={spent.parts} total={spent.total} label="spent this year" />
+      </section>}
+    </div></div>
   </>
 }
 
