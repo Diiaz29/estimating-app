@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import RollingMoney from './RollingMoney'
 import { jobBooks, suggestLinks } from '../lib/bookLinks'
 import type { ContractRow } from '../lib/contractBreakdown'
 import { count, openInvoices, wholeDollars } from '../lib/finances'
@@ -39,7 +40,7 @@ export default function JobMoney({ bidId, contract, loading, note, estimated, so
   const next = books && job && openInvoices(books, toDay(new Date())).find(i => i.job === job.name)
   const due = next && (next.days < 0 ? `${count(-next.days, 'day')} late` : next.days === 0 ? 'due today' : `due ${day(next.due)}`)
   const takenBy = (id: string) => { const other = links?.find(l => l.quickbooks_job_id === id && l.bid_id && l.bid_id !== bidId); return other && (bids.find(b => b.id === other.bid_id)?.name ?? 'another job') }
-  const figure = (label: string, amount: string, about: string) => <div><dt>{label}</dt><dd><strong>{amount}</strong>{about}</dd></div>
+  const figure = (label: string, amount: string, about: string) => <div><dt>{label}</dt><dd><strong><RollingMoney>{amount}</RollingMoney></strong>{about}</dd></div>
 
   return <section className="job-card job-money" aria-label="Money on this job">
     <dl>

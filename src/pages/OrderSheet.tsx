@@ -1,3 +1,4 @@
+import RollingMoney from '../components/RollingMoney'
 import Loading from '../components/Loading'
 import { orderCoverage, sheetChecks, type OrderCheck } from '../lib/orderCoverage'
 import { loadMaterialRequests, type RequestInput } from '../lib/materialRequests'
@@ -303,7 +304,7 @@ export default function OrderSheet() {
           <Panel title="To buy">
             <dl className="panel-figures">
               <div><dt>Items ordered</dt><dd>{done} of {allRows.length}</dd></div>
-              <div className="is-total"><dt>Estimated total</dt><dd>{fmtMoney(grandTotal)}</dd></div>
+              <div className="is-total"><dt>Estimated total</dt><dd><RollingMoney>{fmtMoney(grandTotal)}</RollingMoney></dd></div>
             </dl>
             {staff && <button type="button" className="index-primary panel-foot print:hidden" disabled={updating || !!scope.issues.length || !purchases} onClick={() => setRequesting(true)}>Request materials</button>}
             {staff && <p className="panel-text panel-foot print:hidden">Items ordered through <Link to={'/material-orders?job=' + bid.id} className="underline">Material orders</Link> check themselves off. Check off anything you bought another way.</p>}

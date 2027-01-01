@@ -1,3 +1,4 @@
+import RollingMoney from '../components/RollingMoney'
 import Loading from '../components/Loading'
 import Panel from '../components/Panel'
 import ProductionScopeNotice from '../components/ProductionScopeNotice'
@@ -130,7 +131,7 @@ export default function MathView() {
       {/* Per line */}
       {areas.map((area) => (
         <Panel key={area.id} title={area.name} note={[area.is_alternate && 'Option, not in the base bid', Number(area.multiplier) > 1 && `everything × ${Number(area.multiplier)}`].filter(Boolean).join(', ') || undefined}
-          action={<strong className="math-total">{fmtMoney((linesByArea.get(area.id) ?? []).reduce((sum, line) => sum + priceLine(line, area, ctx).linePrice, 0))}</strong>}>
+          action={<strong className="math-total"><RollingMoney>{fmtMoney((linesByArea.get(area.id) ?? []).reduce((sum, line) => sum + priceLine(line, area, ctx).linePrice, 0))}</RollingMoney></strong>}>
           {!linesByArea.get(area.id)?.length && <p className="panel-text">Nothing in this room yet.</p>}
           {(linesByArea.get(area.id) ?? []).map((line) => {
             const p = priceLine(line, area, ctx)
@@ -251,7 +252,7 @@ export default function MathView() {
       ))}
 
       {/* Adders */}
-      <Panel title="Added costs" action={<strong className="math-total">{fmtMoney(pricing.addersTotal)}</strong>}>
+      <Panel title="Added costs" action={<strong className="math-total"><RollingMoney>{fmtMoney(pricing.addersTotal)}</RollingMoney></strong>}>
         <div className="math-steps">
           <MathStep label="Job facts the added costs use" muted>
             {n(pricing.baseAdderFacts.installHours)} install hrs · {n(pricing.baseAdderFacts.lfTotal)} LF · {n(Number(bid.distance_miles ?? 0))} miles ·{' '}

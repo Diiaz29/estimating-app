@@ -1,3 +1,4 @@
+import RollingMoney from '../components/RollingMoney'
 import Loading from '../components/Loading'
 import ProductionScopeNotice from '../components/ProductionScopeNotice'
 import SpendingRing from '../components/SpendingRing'
@@ -1262,7 +1263,7 @@ export default function Estimate() {
               </div>
               <div className="text-right">
                 <p className="text-xs text-slate-500">Change order total · before tax</p>
-                <p className="text-xl font-semibold tabular-nums">{fmtMoney(selectedCo.status === 'approved' ? Number(selectedCo.amount ?? 0) : coDelta(selectedCo))}</p>
+                <p className="text-xl font-semibold tabular-nums"><RollingMoney>{fmtMoney(selectedCo.status === 'approved' ? Number(selectedCo.amount ?? 0) : coDelta(selectedCo))}</RollingMoney></p>
               </div>
             </div>
             {coHours && (
@@ -1667,7 +1668,7 @@ function TotalCell({
   return (
     <div className={`flex min-w-fit flex-1 flex-col whitespace-nowrap px-3 py-2 sm:min-w-[7.5rem] ${muted ? 'bg-slate-50' : ''}`} title={title}>
       <span className="text-xs uppercase tracking-widest text-slate-400">{label}</span>
-      <span className={`tabular-nums ${strong ? 'text-xl font-semibold' : 'text-sm'} ${toneCls}`}>{value}</span>
+      <span className={`tabular-nums ${strong ? 'text-xl font-semibold' : 'text-sm'} ${toneCls}`}>{strong ? <RollingMoney>{value}</RollingMoney> : value}</span>
     </div>
   )
 }
@@ -1870,7 +1871,7 @@ function AreaCard({
             className="room-name min-w-0 flex-1 font-semibold"
           />
           <p className="room-price text-right font-semibold tabular-nums">
-            {fmtMoney(areaTotal)}
+            <RollingMoney>{fmtMoney(areaTotal)}</RollingMoney>
             {Number(area.multiplier) > 1 && <small>for {Number(area.multiplier)} rooms</small>}
             {area.is_alternate && optionAllIn != null && (
               <small title="What the contract rises by if this is accepted: cabinets plus this room's share of install, delivery and added costs.">

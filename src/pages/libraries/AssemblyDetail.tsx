@@ -1,3 +1,4 @@
+import RollingMoney from '../../components/RollingMoney'
 import Loading from '../../components/Loading'
 import { assemblyCategory, assemblyProductNumber } from '../../lib/assemblySearch'
 import Panel from '../../components/Panel'
@@ -170,7 +171,7 @@ export default function AssemblyDetail() {
           <dl className="panel-figures">
             <div><dt>Building</dt><dd>{Number(assembly.build_minutes)} min</dd></div>
             <div><dt>Installing</dt><dd>{Number(assembly.install_minutes)} min</dd></div>
-            <div className="is-total"><dt>Materials</dt><dd>{fmtCost(knownCost)}</dd></div>
+            <div className="is-total"><dt>Materials</dt><dd><RollingMoney>{fmtCost(knownCost)}</RollingMoney></dd></div>
           </dl>
           {hasSlots && <p className="panel-text panel-foot">Plus the finishes each job picks.</p>}
         </Panel>

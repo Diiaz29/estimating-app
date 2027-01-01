@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import RollingMoney from './RollingMoney'
 import { wholeDollars, type SpendingPart } from '../lib/finances'
 import { RING_LINE, ringPieces } from '../lib/ring'
 import '../spending.css'
@@ -15,7 +16,7 @@ export function Ring({ parts, total, label, part, onPick }: { parts: SpendingPar
       <g mask={`url(#${wipe})`}>{pieces.map(({ path, corner }, i) => <path key={parts[i].name} className={parts[i] === part ? 'is-picked' : undefined} d={path}
         style={{ color: `var(--shade-${i + 1})`, strokeWidth: corner * 2 }} onClick={() => onPick(parts[i])} />)}</g>
     </svg>
-    <p role="status"><strong>{wholeDollars(part?.amount ?? total)}</strong><span>{part?.name ?? label}</span></p>
+    <p role="status"><strong><RollingMoney>{wholeDollars(part?.amount ?? total)}</RollingMoney></strong><span>{part?.name ?? label}</span></p>
   </div>
 }
 

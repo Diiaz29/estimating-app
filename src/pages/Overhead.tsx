@@ -1,3 +1,4 @@
+import RollingMoney from '../components/RollingMoney'
 import Loading from '../components/Loading'
 import Panel from '../components/Panel'
 import UiIcon from '../components/UiIcon'
@@ -128,7 +129,7 @@ export default function Overhead({ embedded = false, onRateApplied }: {
               <dl className="panel-figures panel-foot">
                 <div><dt>Labor</dt><dd>{fmtMoney(allocation.labor)}</dd></div>
                 <div><dt>Overhead</dt><dd>{fmtMoney(allocation.overhead)}</dd></div>
-                <div className="is-total"><dt>Total per year</dt><dd>{fmtMoney(annualTotal)}</dd></div>
+                <div className="is-total"><dt>Total per year</dt><dd><RollingMoney>{fmtMoney(annualTotal)}</RollingMoney></dd></div>
               </dl>
             </>}
           </Panel>
@@ -148,7 +149,7 @@ export default function Overhead({ embedded = false, onRateApplied }: {
             <dl className="panel-figures">
               <div><dt>Costs in a year</dt><dd>{fmtMoney(annualTotal)}</dd></div>
               <div><dt>Hours on jobs in a year</dt><dd>{Math.round(billableHours).toLocaleString()}</dd></div>
-              <div className="is-total"><dt>Worked out from these</dt><dd>{annualTotal > 0 ? `${fmtMoney(rate)}/hr` : '—'}</dd></div>
+              <div className="is-total"><dt>Worked out from these</dt><dd><RollingMoney>{annualTotal > 0 ? `${fmtMoney(rate)}/hr` : '—'}</RollingMoney></dd></div>
             </dl>
             {applied ? <p role="status" className="panel-foot">Saved. Jobs now use this.</p>
               : <button type="button" className="index-primary panel-foot" disabled={busy || annualTotal <= 0 || billableHours <= 0} onClick={() => void applyRate(true)}>Use this rate</button>}
@@ -157,7 +158,7 @@ export default function Overhead({ embedded = false, onRateApplied }: {
             <dl className="panel-figures">
               <div><dt>Labor</dt><dd>{currentSplit ? `${fmtMoney(currentSplit.labor)}/hr` : 'Not split yet'}</dd></div>
               <div><dt>Overhead</dt><dd>{currentSplit ? `${fmtMoney(currentSplit.overhead)}/hr` : 'Not split yet'}</dd></div>
-              <div className="is-total"><dt>Together</dt><dd>{fmtMoney(currentRate)}/hr</dd></div>
+              <div className="is-total"><dt>Together</dt><dd><RollingMoney>{`${fmtMoney(currentRate)}/hr`}</RollingMoney></dd></div>
             </dl>
             {annualTotal > 0 && <p className="panel-text panel-foot">Your list splits {(allocation.share * 100).toFixed(1)}% labor and {((1 - allocation.share) * 100).toFixed(1)}% overhead.</p>}
             <button type="button" className="index-secondary panel-foot" disabled={busy || annualTotal <= 0} onClick={() => void applyRate()}>Use only the split</button>

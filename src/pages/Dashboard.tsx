@@ -1,3 +1,4 @@
+import RollingMoney from '../components/RollingMoney'
 import Loading from '../components/Loading'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -214,7 +215,7 @@ export default function Dashboard() {
           {seesMoney && <>
             <div className="dash-title"><h2 id="dash-money">Active contracts</h2><Link to="/jobs">{jobs.length} {jobs.length === 1 ? 'job' : 'jobs'}</Link></div>
             <div className="dash-money">
-              <p><strong>{summary.confirmedCount ? dollars(summary.confirmedValue) : '—'}</strong><span>{awards.loading ? 'Loading contracts…' : summary.estimateCount ? `plus ${dollars(summary.estimateValue)} estimated` : summary.unavailable ? `${summary.unavailable} without a value` : 'confirmed'}</span></p>
+              <p><strong><RollingMoney>{summary.confirmedCount ? dollars(summary.confirmedValue) : '—'}</RollingMoney></strong><span>{awards.loading ? 'Loading contracts…' : summary.estimateCount ? `plus ${dollars(summary.estimateValue)} estimated` : summary.unavailable ? `${summary.unavailable} without a value` : 'confirmed'}</span></p>
               {bars.length > 1 && <ul className="dash-bars" aria-label="Largest active contracts">{bars.map(({ job, value }) => <li key={job.id} className={booked.has(job.id) ? 'is-booked' : undefined}>
                 <Link to={`/bids/${job.id}`} title={job.name} aria-label={`${job.name}, ${dollars(value)}${booked.has(job.id) ? ', on the calendar this week' : ''}`}>
                   <span>${Math.round(value / 1000)}k</span><i style={{ height: `${Math.max(6, value / tallest * 72)}px` }} /><small className="code-text">{job.job_number}</small>

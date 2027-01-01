@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import RollingMoney from '../components/RollingMoney'
 import { ListEmpty, ListSearch } from '../components/ListBits'
 import Loading from '../components/Loading'
 import MatchJob from '../components/MatchJob'
@@ -80,7 +81,7 @@ type Matches = ReturnType<typeof useJobLinks>
 
 function Head({ title, sub, figure, label }: { title: string; sub: ReactNode; figure?: number; label?: string }) {
   return <header className="fin-head"><div><h2>{title}</h2><p>{sub}</p></div>
-    {figure != null && <p className="fin-figure"><strong>{wholeDollars(figure)}</strong><span>{label}</span></p>}</header>
+    {figure != null && <p className="fin-figure"><strong><RollingMoney>{wholeDollars(figure)}</RollingMoney></strong><span>{label}</span></p>}</header>
 }
 
 function Row({ icon, badge, title, children, end }: { icon?: Parameters<typeof UiIcon>[0]['name']; badge?: string; title: ReactNode; children: ReactNode; end?: ReactNode }) {
@@ -132,9 +133,9 @@ function Overview({ books, today, remind }: { books: Books; today: string; remin
       </section>
       <section aria-labelledby="fin-stand"><div className="dash-title"><h2 id="fin-stand">Where you stand</h2><Link to={at('cash')}>See cash</Link></div>
         <dl className="fin-stand">
-          <div><dt>Cash in the bank</dt><dd><strong>{wholeDollars(s.cash)}</strong>{wholeDollars(s.operating)} in operating</dd></div>
-          <div><dt>Paid in {monthOf(s.month)}</dt><dd><strong>{wholeDollars(s.paid)}</strong>{wholeDollars(s.paidLast)} in {monthOf(s.last)}</dd></div>
-          <div><dt>Profit this year</dt><dd><strong>{wholeDollars(s.profit)}</strong>{s.income ? `${Math.round(s.profit / s.income * 100)}% of ${wholeDollars(s.income)} income` : 'No income yet'}</dd></div>
+          <div><dt>Cash in the bank</dt><dd><strong><RollingMoney>{wholeDollars(s.cash)}</RollingMoney></strong>{wholeDollars(s.operating)} in operating</dd></div>
+          <div><dt>Paid in {monthOf(s.month)}</dt><dd><strong><RollingMoney>{wholeDollars(s.paid)}</RollingMoney></strong>{wholeDollars(s.paidLast)} in {monthOf(s.last)}</dd></div>
+          <div><dt>Profit this year</dt><dd><strong><RollingMoney>{wholeDollars(s.profit)}</RollingMoney></strong>{s.income ? `${Math.round(s.profit / s.income * 100)}% of ${wholeDollars(s.income)} income` : 'No income yet'}</dd></div>
         </dl>
         {spent.parts.length > 0 && <><div className="dash-title"><h2>Where the money goes</h2><p>{today.slice(0, 4)}</p></div>
           <SpendingRing parts={spent.parts} total={spent.total} label="spent this year" /></>}
@@ -272,7 +273,7 @@ function Charges({ books }: { books: Books }) {
   return <>
     <Head title="Charges with no job yet" sub={`${count(charges.length, 'cost')} this year with no job on them in QuickBooks`} figure={total(charges, c => c.amount)} label="not put to a job" />
     <div className="fin-groups" role="group" aria-label="Which charges to show">{GROUPS.map(g => { const rows = charges.filter(c => c.group === g.key); return <button key={g.key} type="button" aria-pressed={!find && g === group}
-      onClick={() => { setText(''); setAll(false); setSearch({ view: 'charges', group: g.key }, { replace: true }) }}><span>{g.label}</span><strong>{wholeDollars(total(rows, c => c.amount))}</strong><span>{count(rows.length, 'charge')}</span></button> })}</div>
+      onClick={() => { setText(''); setAll(false); setSearch({ view: 'charges', group: g.key }, { replace: true }) }}><span>{g.label}</span><strong><RollingMoney>{wholeDollars(total(rows, c => c.amount))}</RollingMoney></strong><span>{count(rows.length, 'charge')}</span></button> })}</div>
     <section className="records" aria-label={find ? 'Matching charges' : group.label}>
       <div className="records-tools"><ListSearch label="Find a charge" placeholder="Find a charge" value={text} onChange={value => { setText(value); setAll(false) }} />
         <select aria-label="Sort by" value={byDate ? 'date' : 'amount'} onChange={e => setByDate(e.target.value === 'date')}><option value="amount">Largest first</option><option value="date">Newest first</option></select></div>
