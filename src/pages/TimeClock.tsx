@@ -276,7 +276,7 @@ function PersonalTimeClock() {
       {error && <p role="alert" className="save-feedback save-failed">{error} Your entry is still here. Try again.</p>}
       <div className="construction-page-heading print:hidden">
         <div>
-        <h1 className="text-lg font-semibold tracking-tight">Time</h1>
+        <h1 className="text-xl font-semibold tracking-tight">Time</h1>
         <p className="mt-0.5 text-sm text-slate-500">
           {canManageTimeEntries ? 'Log time for yourself or another team member.' : <>Log your hours against the job you worked on. Logging as <span className="font-semibold">{worker}</span>.</>}
         </p>
@@ -386,7 +386,7 @@ function PersonalTimeClock() {
                 <span className="w-24 font-mono text-xs text-slate-500">{fmtDay(t.work_date)}</span>
                 {(t.shop_worker_id || t.logged_for_profile_id) && <span className="font-medium">{personName(t)}</span>}
                 <span className="min-w-0 flex-1 basis-40 truncate font-medium">{jobName(t.bid_id)}</span>
-                <span className="rounded border border-slate-200 px-1 font-mono text-[9px] uppercase text-slate-400">
+                <span className="rounded border border-slate-200 px-1 font-mono text-xs uppercase text-slate-400">
                   {kindLabel(t.kind)}{t.night ? ' night' : ''}
                 </span>
                 {t.note && <span className="hidden min-w-0 truncate text-xs text-slate-500 sm:block">{t.note}</span>}

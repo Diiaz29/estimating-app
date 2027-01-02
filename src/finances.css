@@ -1,0 +1,181 @@
+/* Finances: the shop's money from QuickBooks. It reuses Today's cards and lists (look.css); only what is new is here. */
+@media screen {
+  .fin-top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 24px; max-width:1480px; margin:0 auto 24px; }
+  .zaid-app .fin-top > .workspace-section-tabs { margin:0; }
+  .fin-top > p { margin:0; padding:0 8px; color:var(--z-muted); font-size:var(--size-text); }
+  .app-modal > .fin-quiet { padding:8px 20px 0; }
+  .fin-top .records-quiet { margin-left:8px; }
+  .zaid-app .fin-top select { margin-left:12px; padding:4px 28px 4px 12px; }
+  .fin-foot { margin:24px 0 0; padding:0 8px; font-size:var(--size-text); }
+  .fin-quiet { margin:0; color:var(--z-muted); font-size:var(--size-text); line-height:1.5; }
+  .finances .dash-what > b { display:block; color:var(--z-ink); font-size:var(--size-text); font-weight:600; line-height:1.35; overflow-wrap:anywhere; }
+  .finances .fin-stand + .dash-title { margin-top:12px; }
+  .finances .dash-title > p { margin:0; color:var(--z-muted); font-size:var(--size-text); font-weight:500; font-variant-numeric:tabular-nums; }
+
+  .fin-head { display:flex; align-items:flex-end; justify-content:space-between; flex-wrap:wrap; gap:12px 32px; padding:0 8px; }
+  .zaid-app .finances .fin-head h2 { margin:0; font-size:var(--size-title); line-height:1.15; letter-spacing:-.03em; }
+  .fin-head p { margin:4px 0 0; color:var(--z-muted); font-size:var(--size-text); }
+  .fin-head .fin-figure { display:flex; align-items:baseline; gap:8px; margin:0; }
+  .fin-figure > strong { color:var(--z-ink); font-size:var(--size-title); line-height:1.1; font-weight:600; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
+
+  .fin-due { padding:16px 8px 8px; }
+  .fin-due > ol { list-style:none; display:grid; grid-template-columns:repeat(14, minmax(0, 1fr)); gap:6px; margin:12px 0 0; padding:0; }
+  .fin-due li { display:grid; justify-items:center; gap:2px; padding:12px 2px; border-radius:20px; color:var(--z-muted); font-size:var(--size-text); }
+  .fin-due li > b { color:var(--z-ink); font-size:var(--size-section); font-weight:600; line-height:1.2; font-variant-numeric:tabular-nums; }
+  .fin-due li > em { min-height:20px; color:var(--z-ink); font-style:normal; font-weight:600; font-variant-numeric:tabular-nums; }
+  .fin-due .has-money { background:var(--z-paper); box-shadow:var(--card-shadow); }
+  .fin-due .is-today { background:linear-gradient(180deg, var(--deep-2), color-mix(in oklab, var(--deep-1) 55%, var(--deep-2)) 55%, var(--deep-1)); }
+  .fin-due .is-today, .fin-due .is-today > :is(b, em) { color:#fff; }
+
+  .fin-stand, .fin-card { margin:0; border-radius:var(--r); background:var(--z-paper); box-shadow:var(--card-shadow); }
+  .fin-stand { padding:4px 20px; }
+  .fin-stand > div { padding:14px 0; }
+  .fin-stand > div + div { border-top:1px solid var(--z-line); }
+  .fin-stand :is(dt, dd) { margin:0; color:var(--z-muted); font-size:var(--size-text); }
+  /* Three cards across with the spending card under all of them, or two and two where there is less room. */
+  .fin-overview { container-type:inline-size; }
+  .dash-columns > .fin-spent { --in:410ms; }
+  @container (min-width:640px) { .fin-overview > .dash-columns { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+  @container (min-width:1020px) {
+    .fin-overview > .dash-columns { grid-template-columns:repeat(3, minmax(0, 1fr)); }
+    .dash-columns > .fin-spent { grid-column:1 / -1; }
+    .fin-spent > .spending { display:grid; grid-template-columns:minmax(232px, 1fr) minmax(0, 2fr); align-items:center; gap:12px 24px; padding:24px 24px 16px; }
+    .fin-spent .spending-ring { margin:0 auto; }
+    .fin-spent .spending-inside { grid-column:2; margin:0 8px; }
+  }
+  @container (min-width:940px) {
+    .fin-spent .spending ul { display:grid; grid-template-rows:repeat(3, auto); grid-auto-flow:column; grid-auto-columns:minmax(0, 1fr); gap:8px 24px; }
+  }
+  .fin-stand strong { display:block; color:var(--z-ink); font-size:var(--size-title); line-height:1.25; font-weight:600; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
+
+  .fin-split { display:grid; grid-template-columns:minmax(0, 5fr) minmax(0, 7fr); gap:24px; align-items:start; }
+  .fin-card { padding:20px; }
+  .zaid-app .finances .fin-card > h2 { margin:0 0 8px; }
+  .fin-accounts { list-style:none; display:grid; gap:18px; margin:16px 0 0; padding:0; }
+  .fin-accounts > li { display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:8px 16px; font-size:var(--size-text); }
+  .fin-accounts b { font-weight:600; font-variant-numeric:tabular-nums; }
+  .fin-accounts .code-text { color:var(--z-muted); }
+  .fin-accounts > li > i { grid-column:1 / -1; height:8px; border-radius:4px; background:var(--z-soft); overflow:hidden; }
+  .fin-accounts > li > i > i { display:block; height:100%; min-width:3px; border-radius:4px; background:var(--bar); }
+  .fin-accounts > .is-card { padding-top:18px; border-top:1px solid var(--z-line); }
+  .fin-note { margin:18px 0 0; padding:12px 16px; border-radius:12px; background:var(--z-soft); font-size:var(--size-text); line-height:1.5; }
+  .fin-tagged > div { display:flex; align-items:center; justify-content:space-between; gap:16px 32px; }
+  .fin-tagged p { max-width:90ch; margin:0; font-size:var(--size-text); line-height:1.5; }
+  .fin-tagged .index-secondary { flex:none; display:inline-flex; align-items:center; }
+  .fin-card details { margin:12px 0; font-size:var(--size-text); }
+  .fin-card summary { width:fit-content; min-height:32px; cursor:pointer; font-weight:600; }
+  .fin-card table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  .fin-card :is(th, td) { padding:8px 0; border-bottom:1px solid var(--z-line); font-weight:400; text-align:right; }
+  .fin-card tr > :first-child { text-align:left; }
+  .fin-card thead th { color:var(--z-muted); font-size:var(--size-note); font-weight:600; }
+
+  /* Income and profit by month. Pressing a month reads it out above. */
+  .month-readout { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 20px; margin:16px 0; color:var(--z-muted); font-size:var(--size-text); }
+  .month-readout > b { min-width:88px; color:var(--z-ink); font-size:var(--size-lead); font-weight:600; }
+  .month-readout strong { color:var(--z-ink); font-weight:600; font-variant-numeric:tabular-nums; }
+  .month-readout i { display:inline-block; width:10px; height:10px; margin-right:8px; border-radius:3px; }
+  .month-chart .is-income { background:var(--bar); }
+  .month-chart .is-profit { background:var(--pop); }
+  .month-plot { position:relative; padding-left:48px; }
+  .month-lines { position:absolute; inset:8px 0 24px; }
+  .month-lines > span { position:absolute; left:0; right:0; height:0; color:var(--z-muted); font-size:var(--size-note); line-height:0; font-variant-numeric:tabular-nums; }
+  .month-lines > span::after { content:''; position:absolute; left:48px; right:0; top:0; border-top:1px solid var(--z-line); }
+  .month-lines > .is-zero::after { border-color:var(--z-control); }
+  .month-bars { position:relative; display:grid; }
+  .month-bars > button { display:grid; grid-template-rows:240px 24px; min-width:0; padding:8px 0 0; border-radius:10px; }
+  .month-bars > button:hover { background:color-mix(in oklab, var(--z-soft) 60%, transparent); }
+  .month-bars > button[aria-pressed=true] { background:color-mix(in oklab, var(--z-soft) 80%, transparent); }
+  .month-bars small { display:flex; align-items:center; justify-content:center; color:var(--z-muted); font-size:var(--size-note); }
+  .month-bars [aria-pressed=true] small { color:var(--z-ink); font-weight:600; }
+  .month-pair { position:relative; }
+  .month-pair > i { position:absolute; width:min(18px, 36%); border-radius:4px 4px 0 0; }
+  .month-pair > .is-income { right:calc(50% + 1px); }
+  .month-pair > .is-profit { left:calc(50% + 1px); }
+  .month-pair > .is-loss { border-radius:0 0 4px 4px; }
+
+  .fin-groups { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:12px; }
+  .zaid-app .fin-groups > button { display:grid; justify-items:start; gap:2px; padding:16px 20px; border-radius:var(--r); background:var(--z-paper); box-shadow:var(--card-shadow); color:var(--z-muted); font-size:var(--size-text); text-align:left; }
+  .fin-groups strong { color:var(--z-ink); font-size:var(--size-section); font-weight:600; font-variant-numeric:tabular-nums; }
+  .zaid-app .fin-groups > button:not([aria-pressed=true]):hover { background:var(--z-soft); }
+  .zaid-app .fin-groups > [aria-pressed=true] { background:var(--z-accent); }
+  .zaid-app .fin-groups > [aria-pressed=true] > * { color:var(--z-on-accent); }
+  /* Saying which job a purchase was for. */
+  .fin-places .fin-place { width:500px; }
+  .fin-place > div { display:flex; align-items:center; justify-content:space-between; gap:8px 12px; }
+  .fin-place p { min-width:0; margin:0; font-size:var(--size-text); line-height:1.5; }
+  .fin-place b { color:var(--z-ink); font-weight:600; }
+  .fin-place div > div { flex:none; display:flex; gap:8px; }
+  .zaid-app .fin-place button { min-height:36px; padding:6px 14px; }
+  /* Matching QuickBooks jobs to SpotOn jobs. */
+  .fin-matches > ul { list-style:none; display:grid; gap:4px; margin:12px 0 0; padding:0; }
+  .fin-matches li { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 24px; padding:8px 0; }
+  .fin-matches li > p { flex:1 1 280px; margin:0; font-size:var(--size-text); line-height:1.5; }
+  .fin-matches b { color:var(--z-ink); font-weight:600; }
+  .fin-match-do { display:flex; flex-wrap:wrap; gap:8px; }
+  .zaid-app .match-job .index-search { width:auto; min-width:0; margin:16px 20px 8px; }
+  .match-job > ul { list-style:none; display:grid; margin:0; padding:0 8px; max-height:44svh; overflow-y:auto; overscroll-behavior:contain; }
+  .zaid-app .match-job li > button { display:grid; gap:2px; width:100%; min-height:52px; padding:8px 12px; border-radius:12px; text-align:left; font-size:var(--size-text); }
+  .match-job li > button > b { color:var(--z-ink); font-weight:600; }
+  .match-job li > button > span { color:var(--z-muted); }
+  .zaid-app .match-job li > button:not(:disabled):hover, .zaid-app .match-job li > [aria-pressed=true] { background:var(--z-soft); }
+  .match-job li > button:disabled > b { color:var(--z-muted); font-weight:500; }
+  /* The look-over before jobs go to QuickBooks. */
+  .send-jobs > ul { list-style:none; display:grid; margin:16px 0 0; padding:0 20px; max-height:52svh; overflow-y:auto; overscroll-behavior:contain; }
+  .send-jobs > ul > li { display:grid; gap:8px; padding:14px 0; font-size:var(--size-text); line-height:1.5; }
+  .send-jobs > ul > li + li { border-top:1px solid var(--z-line); }
+  .send-jobs li > div { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; color:var(--z-muted); }
+  .send-jobs li > div > span { min-width:0; overflow-wrap:anywhere; }
+  .send-jobs li p { display:flex; flex-wrap:wrap; gap:8px; margin:0; }
+  .send-jobs li > ul { list-style:disc; display:grid; gap:4px; margin:0; padding-left:18px; color:var(--z-ink); overflow-wrap:anywhere; }
+  .charge-details small { display:block; margin-top:6px; color:var(--z-muted); font-size:var(--size-small); font-weight:400; line-height:1.5; overflow-wrap:anywhere; }
+  .purchase-receipt { margin-top:16px; padding:0 20px; font-size:var(--size-text); line-height:1.5; }
+  .purchase-receipt h3 { margin:0 0 6px; color:var(--z-ink); font-size:var(--size-text); font-weight:500; }
+  .purchase-receipt p { margin:0; }
+  .receipt-drop + .purchase-file { margin-top:8px; }
+  .purchase-file { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; }
+  .purchase-file > p { min-width:0; overflow-wrap:anywhere; }
+  .purchase-file > div { flex:none; display:flex; gap:8px; }
+  .zaid-app .purchase-file button { min-height:36px; padding:6px 14px; }
+  .purchase-error { margin-top:8px; color:var(--z-ink); font-weight:500; }
+  .charge-details > .fin-quiet { margin:16px 0 0; padding:0 20px; }
+  .send-jobs b { color:var(--z-ink); font-weight:600; }
+  .send-jobs > .fin-quiet { margin:8px 0 0; padding:0 20px; }
+  .send-done { padding:12px 20px 0; color:var(--z-muted); font-size:var(--size-text); line-height:1.5; }
+  .send-done > :is(p, ul) { margin:0 0 8px; }
+  .send-done > ul { padding-left:18px; list-style:disc; color:var(--z-ink); }
+  .fin-about { max-width:80ch; margin:0; padding:0 20px 14px; color:var(--z-muted); font-size:var(--size-text); line-height:1.5; }
+  .zaid-app .finances .records-more > .index-secondary { min-height:40px; }
+  .zaid-app .app-modal textarea.fin-message { width:calc(100% - 40px); margin:16px 20px 0; height:260px; min-height:140px; padding:12px 14px; border-radius:12px; line-height:1.5; resize:vertical; }
+
+  @media (max-width:1100px) { .fin-split { grid-template-columns:minmax(0, 1fr); } }
+  @media (max-width:800px) {
+    .fin-due > ol { grid-template-columns:repeat(7, minmax(0, 1fr)); gap:4px; }
+    .fin-due li { padding:12px 0; font-size:var(--size-note); }
+  }
+  @media (max-width:640px) {
+    .fin-top { margin-bottom:20px; }
+    .zaid-app .fin-top > .workspace-section-tabs { width:100%; justify-content:space-between; gap:0; }
+    .zaid-app .fin-top > .workspace-section-tabs a { padding:0 10px; }
+    .zaid-app .fin-top .records-quiet { min-height:44px; }
+    .fin-tagged > div { flex-direction:column; align-items:flex-start; }
+    .fin-groups { grid-template-columns:minmax(0, 1fr); gap:8px; }
+    .zaid-app .fin-groups > button { grid-template-columns:minmax(0, 1fr) auto; gap:0 16px; padding:12px 16px; }
+    .fin-groups strong { grid-column:2; grid-row:1 / 3; align-self:center; }
+    .fin-about { padding-inline:16px; }
+    .zaid-app .fin-match-do > button { min-height:44px; }
+    .month-plot { padding-left:40px; }
+    .month-lines > span::after { left:40px; }
+    .month-bars small > span { display:none; }
+    .zaid-app .finances .records-more > .index-secondary, .zaid-app .fin-tagged .index-secondary { min-height:44px; }
+  }
+
+  @media (prefers-reduced-motion:no-preference) {
+    .zaid-app .fin-groups > button { transition:translate 200ms var(--z-ease), background-color 160ms var(--z-ease), box-shadow 200ms var(--z-ease); }
+    @media (hover:hover) and (pointer:fine) { .zaid-app .fin-groups > button:hover { translate:0 -2px; box-shadow:var(--lift-shadow); } }
+    .zaid-app .fin-groups > button:active { translate:0 0; transition-duration:80ms; }
+    .month-pair > i { transform-origin:bottom; animation:grow-up 800ms var(--z-ease) calc(200ms + var(--n, 0) * 40ms) backwards; }
+    .month-pair > .is-loss { transform-origin:top; }
+    .fin-accounts > li > i > i { transform-origin:left; animation:grow-across 800ms var(--z-ease) calc(200ms + var(--n, 0) * 80ms) backwards; }
+    .fin-accounts > li:nth-child(2) { --n:1; } .fin-accounts > li:nth-child(3) { --n:2; } .fin-accounts > li:nth-child(n+4) { --n:3; }
+  }
+}

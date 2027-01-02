@@ -40,6 +40,18 @@ export function openBidOrder(bids: readonly Bid[]): Bid[] {
   return [...bids].sort((a, b) => sent(a) - sent(b) || (sent(a) ? compare(time(a.sent_at), time(b.sent_at)) : compare(time(a.due_at), time(b.due_at))))
 }
 
+export interface ProjectGroup { title?: string; bids: Bid[] }
+
+/** Open bids split by whose turn it is, in the order given. */
+export function groupOpenBids(bids: readonly Bid[]): ProjectGroup[] {
+  return [{ title: 'To price', bids: bids.filter(b => b.status !== 'sent') }, { title: 'Waiting on the customer', bids: bids.filter(b => b.status === 'sent') }].filter(g => g.bids.length)
+}
+/** Active jobs with something to do now, then the rest. One group until that is known. */
+export function groupActiveJobs(jobs: readonly Bid[], needsWork: ReadonlySet<string> | null): ProjectGroup[] {
+  if (!needsWork) return [{ bids: [...jobs] }]
+  return [{ title: 'Needs something now', bids: jobs.filter(b => needsWork.has(b.id)) }, { title: 'On track', bids: jobs.filter(b => !needsWork.has(b.id)) }].filter(g => g.bids.length)
+}
+
 const STATUS_ORDER = ['received', 'working', 'sent', 'won', 'lost']
 
 /** Projects missing the sorted detail go last in both directions. */

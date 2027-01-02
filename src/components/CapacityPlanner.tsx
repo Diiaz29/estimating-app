@@ -203,8 +203,6 @@ function WeekRow({ week, current, edit, colorFor, scenarioId, openCalendar }: {
             <span>Shop · {hr(shop)}<small>{shopSource}</small></span>
             <span>Install · {hr(install)}<small>{installSource}</small></span>
             {scenarioId === job.id ? <span className="plan-tag maybe">Preview</span> :
-              (shopSource || installSource) === 'Job schedule' && (!installSource || installSource === 'Job schedule') ?
-              <Link className="plan-link" to={'/bids/' + job.id + '/schedule'}>Job schedule</Link> :
               <button className="plan-link" onClick={() => openCalendar(job, week.start)}>View calendar</button>}
           </div>)}
     </div>}
@@ -304,7 +302,7 @@ export default function CapacityPlanner({ jobs, events, userId, colorFor, onCale
         <details className="plan-help capacity-help">
           <summary>How hours are planned</summary>
           <p>Shop work counts backward from Ready to ship. Installation starts on the install date. Multi-day events spread hours across workdays, including any days off you chose as start or end dates.</p>
-          <p>Calendar dates take priority. Matching production tasks fill gaps. Each job uses its assigned crew. Shared crew settings determine available workers, shift length and working days. Company holidays reduce availability.</p>
+          <p>Dates come from the Calendar. A job without dates there is listed under Jobs to review. Each job uses its assigned crew. Shared crew settings determine available workers, shift length and working days. Company holidays reduce availability.</p>
           <p>Weeks at 90% or higher are nearly full. Open a week to check daily overlaps or use the pencil to adjust that week’s hours for everyone. This is scheduled demand, including hours already worked.</p>
         </details>
       </section>

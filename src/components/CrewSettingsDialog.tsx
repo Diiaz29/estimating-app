@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useAuth } from '../lib/auth'
 import { defaultCrew, readCrewSettings, regularHours, validCrew, type CrewSettings } from '../lib/crewAvailability'
 import { errorMessage } from '../lib/loadResults'
 import type { SharedCrew } from '../lib/sharedCrew'
@@ -23,6 +25,7 @@ interface Props {
 }
 
 export default function CrewSettingsDialog({ shared, userId, onClose, onSave }: Props) {
+  const { isAdmin } = useAuth()
   const [draft, setDraft] = useState(() => draftFor(shared.settings))
   const [version, setVersion] = useState(shared.version)
   const [busy, setBusy] = useState(false)
@@ -86,7 +89,7 @@ export default function CrewSettingsDialog({ shared, userId, onClose, onSave }: 
         </> : <p>{!days.length ? 'Select at least one working day.'
           : 'Enter whole crew counts of zero or more and daily hours from 0.01 to 24.'}</p>}
       </div>
-      <p>Holidays reduce these hours. Shared weekly adjustments still apply.</p>
+      <p>Company holidays reduce these hours. {isAdmin && <Link to="/settings?section=holidays" className="underline underline-offset-2">Set company holidays</Link>}{isAdmin && '. '}Shared weekly adjustments still apply.</p>
       {stale && !busy ? <div className="save-feedback save-failed" role="alert">
         <p>Someone changed the crew settings while you were editing. Load their changes before saving.</p>
         <button type="button" className="index-secondary" onClick={() => {

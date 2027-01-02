@@ -1,3 +1,4 @@
+import RollingMoney from './RollingMoney'
 import { notifyProjectChanged } from '../lib/projectEvents'
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
@@ -116,7 +117,7 @@ export default function AwardedContractSection({ bidId, blocked, conversion }: {
       <label className="award-check"><input type="checkbox" checked={negotiating} onChange={e => { setNegotiating(e.target.checked); setCustom(''); setSaved(false) }} />We agreed on a different total</label>
       {negotiating && <label className="award-field award-negotiated">Agreed total before tax<input className="input w-full" type="number" min="0" step="0.01" placeholder={computed == null ? undefined : String(computed)} value={custom} onChange={e => { setCustom(e.target.value); setSaved(false) }} /></label>}
     </div>
-    <p className="award-total"><span>Accepted contract <small>before tax</small></span><strong>{valid ? fmtMoney(total) : '—'}</strong></p>
+    <p className="award-total"><span>Accepted contract <small>before tax</small></span><strong><RollingMoney>{valid ? fmtMoney(total) : '—'}</RollingMoney></strong></p>
     <div className={`award-actions ${conversion ? 'justify-end' : ''}`}>
       {conversion ? <>
         <button type="button" className="index-secondary" onClick={conversion.onCancel}>{conversion.retry ? 'Close' : 'Cancel'}</button>
@@ -147,7 +148,7 @@ export default function AwardedContractSection({ bidId, blocked, conversion }: {
       {failed}
       {loaded && !award && <p className="award-note">{canEdit ? 'Record what the customer accepted. Change orders build on this amount.' : 'The accepted contract has not been recorded yet.'}</p>}
       {award && breakdown && !editing && <>
-        <p className="award-current"><strong>{fmtMoney(breakdown.current ?? Number(award.contract_amount))}</strong> {breakdown.current == null ? 'before tax and change orders' : 'before tax'}</p>
+        <p className="award-current"><strong><RollingMoney>{fmtMoney(breakdown.current ?? Number(award.contract_amount))}</RollingMoney></strong> {breakdown.current == null ? 'before tax and change orders' : 'before tax'}</p>
         <dl className="award-lines">
           <div><dt>{award.revision_number != null ? `Accepted proposal, R${award.revision_number}` : 'Contract amount'}</dt><dd>{fmtMoney(Number(award.proposal_amount))}</dd></div>
           {award.selected_options.map(o => <div key={o.key}><dt>Option: {o.label}</dt><dd>{fmtMoney(o.amount)}</dd></div>)}

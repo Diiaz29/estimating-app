@@ -10,7 +10,7 @@ export function milestoneDates(start: string, days: number, holidays: Set<string
   const ready = completionDate(nextWorkday(parseDay(start), holidays), days, holidays)
   const install = new Date(ready)
   install.setDate(install.getDate() + 7)
-  return { ready: toDay(ready), install: toDay(install) }
+  return { ready: toDay(ready), install: toDay(nextWorkday(install, holidays)) }
 }
 
 export async function estimateJobDates(job: Bid, start: string) {

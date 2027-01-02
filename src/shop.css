@@ -1,0 +1,23 @@
+/* The shop from above, beside a project's name (ShopScene.tsx). Screen only. */
+@media screen {
+  /* The name and countdown stack on the left, the shop fills the right, and the progress card runs under both. */
+  .zaid-app:not(.phone-mode) .project-header:has(> .shop-scene) { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.75fr); column-gap:16px; }
+  .zaid-app:not(.phone-mode) .project-header:has(> .shop-scene) > .project-header-progress { grid-column:1 / -1; }
+  .zaid-app:not(.phone-mode) .project-header:has(> .shop-scene) > .project-header-top { flex-direction:column; align-items:flex-start; justify-content:center; gap:28px; padding-bottom:20px; }
+  .shop-scene { position:relative; min-width:0; margin:-28px 0 12px; }
+  .shop-scene > canvas { display:block; width:100%; height:auto; aspect-ratio:118 / 64; -webkit-mask-image:linear-gradient(to left, transparent, #000 7%); mask-image:linear-gradient(to left, transparent, #000 7%); }
+  .zaid-app .shop-scene > .shop-pause { position:absolute; right:0; bottom:8px; display:grid; place-items:center; width:36px; min-width:0; height:36px; min-height:36px; padding:0; border-radius:50%; opacity:0; }
+  .project-header:hover .shop-pause, .zaid-app .shop-scene > .shop-pause:focus-visible { opacity:1; }
+  @media (hover:none) { .zaid-app .shop-scene > .shop-pause { width:44px; height:44px; min-height:44px; opacity:1; } }
+  @media (max-width:1000px) {
+    .zaid-app:not(.phone-mode) .project-header:has(> .shop-scene) { grid-template-columns:minmax(0,1fr); }
+    .zaid-app:not(.phone-mode) .project-header:has(> .shop-scene) > .project-header-top { flex-direction:row; justify-content:space-between; }
+    .shop-scene { width:100%; max-width:680px; margin:0 auto 12px; }
+  }
+  /* Room below the tabs while a page loads, so switching tabs never scrolls the page on its own. */
+  .project-page { min-height:calc(100svh - 160px); }
+  .phone-mode .shop-scene { margin:0 0 8px; }
+}
+/* Confetti when a bid is won (Confetti.tsx): over everything, and never in the way of a click. */
+.win-confetti { position:fixed; inset:0; z-index:1000; width:100%; height:100%; pointer-events:none; }
+@media print { .shop-scene { display:none; } }

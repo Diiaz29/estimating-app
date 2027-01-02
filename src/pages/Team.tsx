@@ -1,6 +1,6 @@
 import Loading from '../components/Loading'
-import UiIcon from '../components/UiIcon'
-import { useEffect, useRef, useState } from 'react'
+import Panel from '../components/Panel'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { checkedWrite } from '../lib/saveQueue'
@@ -13,6 +13,15 @@ import { profileName } from '../lib/profileName'
 import type { Profile, Role } from '../lib/types'
 import ShopWorkers from '../components/ShopWorkers'
 
+const ROLES: { role: Role; label: string; can: string }[] = [
+  { role: 'admin', label: 'Admin', can: 'Everything.' },
+  { role: 'estimator', label: 'Estimator', can: 'Creates and edits bids, estimates and contractors, but can’t delete them. New people start here.' },
+  { role: 'pm', label: 'PM', can: 'Runs schedules, material orders and receipts. Looks at the rest.' },
+  { role: 'office', label: 'Office', can: 'Sets up bids and jobs, checks receipts and reviews team time.' },
+  { role: 'shop', label: 'Shop', can: 'A shared login where each worker picks their name and logs hours.' },
+  { role: 'viewer', label: 'Viewer', can: 'Looks, but can’t change anything.' },
+]
+
 export default function Team() {
   const { isAdmin, profile: me, refreshProfile } = useAuth()
   const [profiles, setProfiles] = useState<Profile[] | null>(null)
@@ -22,7 +31,7 @@ export default function Team() {
   const [resetMessage, setResetMessage] = useState<string | null>(null)
 
   async function load() {
-    const { data, error } = await supabase!.from('profiles').select('*').order('created_at')
+    const { data, error } = await supabase!.from('profiles').select('*').order('created_at').order('email')
     if (error) setError(error.message)
     else setProfiles(data as Profile[])
   }
@@ -72,79 +81,40 @@ export default function Team() {
 
   return (
     <div className="zaid-page zaid-team space-y-4">
-      <div>
-        <h1 className="text-lg font-semibold tracking-tight">Team</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          <span className="font-medium">Admin</span> — everything.{' '}
-          <span className="font-medium">Estimator</span> — create and edit bids, estimates,
-          contractors; no deleting. <span className="font-medium">PM</span> — manage schedules,
-          order checkboxes, and receipts; everything else view-only.{' '}
-          <span className="font-medium">Office</span> — set up bids and jobs, reconcile receipts, and review team time. <span className="font-medium">Viewer</span> — look, don't touch. New people start as
-          estimators. <span className="font-medium">Shop</span> — Viewer access plus a shared time clock with a separate name and timer for each worker.
-        </p>
-      </div>
-
+      <h1 className="text-xl font-semibold tracking-tight">Team</h1>
       <AddUserForm onCreated={() => void load()} />
-      {resetMessage && <p role="status" className="text-sm text-emerald-700">{resetMessage}</p>}
+      {resetMessage && <p role="status" className="text-sm">{resetMessage}</p>}
 
-      {me && <MySignatureCard me={profiles.find((p) => p.id === me.id) ?? me} onSaved={() => void load()} />}
-      <CardsSection profiles={profiles} />
-      <ShopWorkers profiles={profiles} />
-
-      <div className="overflow-hidden rounded-lg border-2 border-slate-800 bg-white">
-        {profiles.map((p, i) => {
-          const lastAdmin = p.role === 'admin' && admins.length === 1
-          return (
-            <div
-              key={p.id}
-              className={`team-member-row flex flex-wrap items-center gap-3 px-4 py-3 ${i > 0 ? 'border-t border-slate-200' : ''}`}
-            >
-              <div className="team-member-identity min-w-0">
-                <div className="text-sm font-medium">{p.email}
-                {p.id === me?.id && <span className="ml-2 text-xs text-slate-400">(you)</span>}
+      <div className="split">
+        <div className="split-main">
+          <Panel title="People" note={profiles.length}>
+            <details>
+              <summary>What each role can do</summary>
+              <dl className="team-roles">{ROLES.map(({ role, label, can }) => <Fragment key={role}><dt>{label}</dt><dd>{can}</dd></Fragment>)}</dl>
+            </details>
+            {profiles.map(p => {
+              const lastAdmin = p.role === 'admin' && admins.length === 1
+              return <div key={p.id} className="team-person">
+                <p><strong>{p.email}</strong>{p.id === me?.id && ' (you)'}</p>
+                <ProfileNameForm profile={p} inline onSaved={async () => { await load(); if (p.id === me?.id) await refreshProfile() }} />
+                <select className="input" aria-label={`Role for ${p.email}`} value={p.role} disabled={lastAdmin}
+                  title={lastAdmin ? 'The last admin can’t be changed. Make someone else an admin first.' : undefined}
+                  onChange={event => void setRole(p, event.target.value as Role)}>
+                  {ROLES.map(({ role, label }) => <option key={role} value={role}>{label}</option>)}
+                </select>
+                <div className="panel-buttons">
+                  <button type="button" className="records-quiet" onClick={() => { setResetMessage(null); setResetting(p) }}>Reset password</button>
+                  {p.id !== me?.id && <button type="button" className="panel-remove" title="Remove their login" aria-label={`Remove ${p.email}`} onClick={() => setRemoving(p)}>×</button>}
                 </div>
               </div>
-              <ProfileNameForm profile={p} inline onSaved={async () => { await load(); if (p.id === me?.id) await refreshProfile() }} />
-              <div className="team-role-options flex gap-1.5" role="group" aria-label={`Role for ${p.email}`}>
-                {(['shop', 'viewer', 'office', 'pm', 'estimator', 'admin'] as Role[]).map((r) => (
-                  <button
-                    key={r}
-                    aria-pressed={p.role === r}
-                    disabled={lastAdmin && r !== 'admin'}
-                    title={
-                      lastAdmin && r !== 'admin'
-                        ? 'The last admin can’t be demoted — promote someone else first.'
-                        : undefined
-                    }
-                    onClick={() => p.role !== r && void setRole(p, r)}
-                    className={`rounded-md border px-3 py-1.5 font-mono text-xs uppercase tracking-wider disabled:opacity-40 disabled:cursor-not-allowed ${
-                      p.role === r
-                        ? 'border-slate-900 bg-slate-900 text-white'
-                        : 'border-slate-300 bg-white text-slate-600 hover:border-slate-500'
-                    }`}
-                  >
-                    {r}
-                  </button>
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={() => { setResetMessage(null); setResetting(p) }}
-                className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100"
-              >
-                Reset password
-              </button>
-              {p.id !== me?.id && (
-                <button
-                  onClick={() => setRemoving(p)}
-                  className="text-xs text-slate-400 hover:text-red-600"
-                >
-                  remove
-                </button>
-              )}
-            </div>
-          )
-        })}
+            })}
+          </Panel>
+          <ShopWorkers profiles={profiles} />
+        </div>
+        <div className="split-side">
+          {me && <MySignatureCard me={profiles.find((p) => p.id === me.id) ?? me} onSaved={() => void load()} />}
+          <CardsSection profiles={profiles} />
+        </div>
       </div>
 
       {resetting && (
@@ -217,7 +187,7 @@ function ResetPasswordForm({ profile, onCancel, onReset }: { profile: Profile; o
     <dialog ref={dialog} aria-labelledby="reset-password-title" className="team-password-dialog w-full max-w-sm rounded-xl p-6" onCancel={(e) => { e.preventDefault(); if (!busy) onCancel() }}>
       <form onSubmit={submit} className="space-y-4">
         <div>
-          <h2 id="reset-password-title" className="text-lg font-semibold">Reset password</h2>
+          <h2 id="reset-password-title" className="text-xl font-semibold">Reset password</h2>
           <p className="mt-1 break-all text-sm text-slate-500">{profile.email}</p>
         </div>
         <p className="text-sm text-slate-500">Their current password will stop working. Share the new password with them after saving.</p>
@@ -293,82 +263,28 @@ function CardsSection({ profiles }: { profiles: Profile[] }) {
     else void load()
   }
 
-  const who = (id: string | null) => {
-    const person = profiles.find((p) => p.id === id)
-    return person ? profileName(person) : null
-  }
+  const carriers = <><option value="">Shared, nobody</option>{profiles.map(p => <option key={p.id} value={p.id}>{profileName(p)}</option>)}</>
 
   return (
-    <section>
-      <h2 className="mb-2 font-mono text-xs uppercase tracking-widest text-slate-500">
-        Cards & payment methods — who carries what
-      </h2>
-      <div className="rounded-lg border-2 border-slate-800 bg-white">
-        {cards.map((c, i) => (
-          <div key={c.id} className={`construction-card-row flex flex-wrap items-center gap-2 px-4 py-2 ${i > 0 ? 'border-t border-slate-100' : ''} ${c.active ? '' : 'opacity-50'}`}>
-            <input
-              defaultValue={c.name}
-              onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== c.name && void patch(c, { name: e.target.value.trim() })}
-              onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-              className="min-w-0 flex-1 basis-40 rounded border border-transparent px-2 py-1 text-sm font-medium hover:border-slate-200 focus:border-slate-800"
-            />
-            <label className="flex items-center gap-1.5 text-xs text-slate-500">
-              carried by
-              <select
-                value={c.owner_id ?? ''}
-                onChange={(e) => void patch(c, { owner_id: e.target.value || null })}
-                className="input mt-0 w-auto py-1 text-sm"
-              >
-                <option value="">— shared / nobody —</option>
-                {profiles.map((p) => (
-                  <option key={p.id} value={p.id}>{profileName(p)}</option>
-                ))}
-              </select>
-            </label>
-            <div className="construction-card-actions">
-            <button
-              onClick={() => void patch(c, { active: !c.active })}
-              className="text-xs text-slate-400 hover:text-slate-900"
-              title={c.active ? 'Hide from pickers; old receipts keep it' : 'Bring it back'}
-            >
-              {c.active ? 'retire' : 'unretire'}
-            </button>
-            <button onClick={() => void remove(c)} className="px-1 text-lg leading-none text-slate-300 hover:text-red-600" title="Delete — receipts on this card lose the link">
-              ×
-            </button>
-            </div>
-          </div>
-        ))}
-        <form onSubmit={add} className={`construction-card-row flex flex-wrap items-center gap-2 px-4 py-2.5 ${cards.length > 0 ? 'border-t border-slate-200' : ''}`}>
-          <input
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            placeholder='new card — e.g. "Visa 4421"'
-            className="input mt-0 min-w-0 flex-1 basis-40 py-1.5"
-          />
-          <label className="flex items-center gap-1.5 text-xs text-slate-500">
-            carried by
-          <select value={newOwner} onChange={(e) => setNewOwner(e.target.value)} className="input mt-0 w-auto py-1 text-sm">
-            <option value="">— shared / nobody —</option>
-            {profiles.map((p) => (
-              <option key={p.id} value={p.id}>{profileName(p)}</option>
-            ))}
-          </select>
-          </label>
-          <button type="submit" disabled={!newName.trim()} className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-40">
-            + Add card
-          </button>
-        </form>
-        {err && <p className="border-t border-slate-100 px-4 py-2 text-sm text-red-600">{err}</p>}
-        <p className="border-t border-slate-100 px-4 py-2 text-xs text-slate-500">
-          When someone uploads a receipt it defaults to their card. One card = no picker for them.
-          No card = the receipt gets flagged for the office to sort out.{' '}
-          {cards.filter((c) => c.owner_id).length > 0 && (
-            <>Assigned: {cards.filter((c) => c.owner_id && c.active).map((c) => `${c.name} → ${who(c.owner_id)}`).join(', ')}.</>
-          )}
-        </p>
-      </div>
-    </section>
+    <Panel title="Cards" note={cards.filter(c => c.active).length || undefined}>
+      <p className="panel-text">A receipt starts on the card its owner carries. Without one, the office is asked to pick.</p>
+      {cards.length > 0 && <div>
+        {cards.map(c => <div key={c.id} className={`team-card${c.active ? '' : ' is-retired'}`}>
+          <input className="input" aria-label="Card name" defaultValue={c.name}
+            onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== c.name && void patch(c, { name: e.target.value.trim() })}
+            onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
+          <button type="button" className="panel-remove" title="Delete. Receipts on this card lose the link." aria-label={`Delete ${c.name}`} onClick={() => void remove(c)}>×</button>
+          <select className="input" aria-label={`Who carries ${c.name}`} value={c.owner_id ?? ''} onChange={(e) => void patch(c, { owner_id: e.target.value || null })}>{carriers}</select>
+          <button type="button" className="records-quiet" title={c.active ? 'Hide it from new receipts. Old ones keep it.' : 'Bring it back'} onClick={() => void patch(c, { active: !c.active })}>{c.active ? 'Retire' : 'Bring back'}</button>
+        </div>)}
+      </div>}
+      <form onSubmit={add} className="team-side-form">
+        <label>New card<input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Visa 4421" className="input" /></label>
+        <label>Who carries it<select value={newOwner} onChange={(e) => setNewOwner(e.target.value)} className="input">{carriers}</select></label>
+        <button type="submit" disabled={!newName.trim()} className="index-secondary">Add card</button>
+      </form>
+      {err && <p role="alert" className="detail-field-error">{err}</p>}
+    </Panel>
   )
 }
 
@@ -421,7 +337,7 @@ function AddUserForm({ onCreated }: { onCreated: () => void }) {
       <div className="flex items-center gap-3">
         <button
           onClick={() => setOpen(true)}
-          className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-semibold text-white hover:bg-slate-700"
+          className="index-primary"
         >
           + Add user
         </button>
@@ -556,79 +472,36 @@ function MySignatureCard({ me, onSaved }: { me: Profile; onSaved: () => void }) 
   }
 
   return (
-    <section className="rounded-lg border-2 border-slate-800 bg-white p-4">
-      <div className="team-signature-layout flex flex-wrap items-start gap-4">
-        <div className="team-signature-preview flex h-24 w-56 items-center justify-center overflow-hidden rounded border border-slate-200 bg-slate-50">
-          {me.signature_data ? (
-            <img src={me.signature_data} alt="Your signature" className="max-h-full max-w-full object-contain" />
-          ) : (
-            <span className="text-xs text-slate-400">no signature yet</span>
-          )}
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="font-semibold">Your signature</div>
-          <div className="mt-0.5 text-sm text-slate-500">
-            Prints in the vendor box on the work authorization and change orders you create, with your
-            name and title under the line.
-          </div>
-          <div className="mt-2 grid gap-2 sm:grid-cols-2">
-            <label className="block">
-              <span className="font-mono text-xs uppercase tracking-widest text-slate-500">Printed name</span>
-              <input value={signer.name} onChange={(e) => change({ name: e.target.value })} onBlur={() => saver.leave()} placeholder="Brandon Diaz" className="input mt-0.5" />
+    <Panel title="Your signature">
+      <div className="team-sign">
+        <p className="panel-text">Prints on the work authorizations and change orders you create, above your name and title.</p>
+        {drawing ? <SignaturePad onChange={setDrawn} /> : <div className="team-signature-preview flex items-center justify-center overflow-hidden rounded border border-slate-200 bg-slate-50">
+          {me.signature_data ? <img src={me.signature_data} alt="Your signature" className="max-h-full max-w-full object-contain" /> : <span className="text-xs text-slate-400">No signature yet</span>}
+        </div>}
+        <div className="panel-buttons">
+          {drawing ? <>
+            <button type="button" className="index-primary" onClick={() => void save(drawn)} disabled={busy || !drawn}>{busy ? 'Saving…' : 'Save signature'}</button>
+            <button type="button" className="index-secondary" onClick={() => { setDrawing(false); setDrawn(null) }}>Cancel</button>
+          </> : <>
+            <button type="button" className="index-secondary" onClick={() => setDrawing(true)}>{me.signature_data ? 'Draw a new one' : 'Draw it'}</button>
+            <label className="index-secondary file-button">Use a photo
+              <input type="file" accept="image/png,image/jpeg,image/webp" className="file-upload-input" onChange={(e) => {
+                const f = e.target.files?.[0]
+                if (f) void fromFile(f)
+                e.target.value = ''
+              }} />
             </label>
-            <label className="block">
-              <span className="font-mono text-xs uppercase tracking-widest text-slate-500">Title</span>
-              <input value={signer.title} onChange={(e) => change({ title: e.target.value })} onBlur={() => saver.leave()} placeholder="Owner" className="input mt-0.5" />
-            </label>
-          </div>
-          {drawing && (
-            <div className="mt-3">
-              <SignaturePad onChange={setDrawn} />
-            </div>
-          )}
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            {drawing ? (
-              <>
-                <button
-                  onClick={() => void save(drawn)}
-                  disabled={busy || !drawn}
-                  className="rounded-md bg-emerald-700 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-600 disabled:bg-slate-400"
-                >
-                  {busy ? 'Saving…' : <><UiIcon name="check" /> Save signature</>}
-                </button>
-                <button onClick={() => { setDrawing(false); setDrawn(null) }} className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-600 hover:bg-slate-100">
-                  Cancel
-                </button>
-              </>
-            ) : (
-              <>
-                <button onClick={() => setDrawing(true)} className="rounded-md bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-700">
-                  <UiIcon name="pen" /> {me.signature_data ? 'Draw a new one' : 'Draw signature'}
-                </button>
-                <label className="cursor-pointer rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-600 hover:bg-slate-100">
-                  upload a photo
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    className="file-upload-input"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0]
-                      if (f) void fromFile(f)
-                      e.target.value = ''
-                    }}
-                  />
-                </label>
-                {me.signature_data && (
-                  <button onClick={() => void save(null)} className="text-xs text-slate-400 underline decoration-dotted hover:text-red-600">
-                    remove signature
-                  </button>
-                )}
-              </>
-            )}
-            {msg && <span className={`text-sm ${msg === 'Saved.' ? 'text-emerald-700' : 'text-red-600'}`}>{msg}</span>}
-          </div>
+            {me.signature_data && <button type="button" className="records-quiet" onClick={() => void save(null)}>Remove</button>}
+          </>}
         </div>
+        {msg && <p role="status" className={msg === 'Saved.' ? undefined : 'detail-field-error'}>{msg}</p>}
+        <label className="panel-field">Printed name
+          <input value={signer.name} onChange={(e) => change({ name: e.target.value })} onBlur={() => saver.leave()} className="input" />
+        </label>
+        <label className="panel-field">Title
+          <input value={signer.title} onChange={(e) => change({ title: e.target.value })} onBlur={() => saver.leave()} placeholder="Owner" className="input" />
+        </label>
       </div>
-    </section>
+    </Panel>
   )
 }

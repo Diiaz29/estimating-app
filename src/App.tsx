@@ -1,4 +1,5 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import type { ReactNode } from 'react'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './lib/auth'
 import { supabaseConfigured } from './lib/supabase'
 import Layout from './components/Layout'
@@ -21,8 +22,9 @@ import OrderSheet from './pages/OrderSheet'
 import MathView from './pages/MathView'
 import Proposal from './pages/Proposal'
 import Actuals from './pages/Actuals'
-import Budget from './pages/Budget'
 import Jobs from './pages/Jobs'
+import ShopJobs from './pages/ShopJobs'
+import ShopJob from './pages/ShopJob'
 import PlanRoom from './pages/PlanRoom'
 import Plans from './pages/Plans'
 import Field from './pages/Field'
@@ -33,7 +35,8 @@ import TimeClock from './pages/TimeClock'
 import Receipts from './pages/Receipts'
 import Changes from './pages/Changes'
 import MaterialOrders from './pages/MaterialOrders'
-import JobSchedule from './pages/JobSchedule'
+import Finances from './pages/Finances'
+import QuickBooksReturn from './pages/QuickBooksReturn'
 import Reports from './pages/Reports'
 import LibrariesLayout from './components/LibrariesLayout'
 import BidLayout from './components/BidLayout'
@@ -70,28 +73,30 @@ function Gate() {
       <Route element={<Layout />}>
         <Route path="/" element={<Dashboard />} />
         <Route path="/bids" element={<Bids />} />
-        <Route path="/jobs" element={<Jobs />} />
+        <Route path="/jobs" element={<ShopPage shop={<ShopJobs />}><Jobs /></ShopPage>} />
         <Route path="/schedule" element={<Schedule />} />
         <Route path="/time" element={<TimeClock />} />
         <Route path="/receipts" element={<Receipts />} />
         <Route path="/changes" element={<Changes />} />
         <Route path="/material-orders" element={<MaterialOrders />} />
         <Route path="/bids/:id" element={<BidLayout />}>
-          <Route index element={<BidDetail />} />
+          <Route index element={<ShopPage shop={<ShopJob />}><BidDetail /></ShopPage>} />
           <Route path="estimate" element={<Estimate />} />
           <Route path="revisions/:revId" element={<RevisionView />} />
           <Route path="order" element={<OrderSheet />} />
           <Route path="math" element={<AdminPage><MathView /></AdminPage>} />
           <Route path="proposal" element={<Proposal />} />
           <Route path="actuals" element={<Actuals />} />
-          <Route path="budget" element={<Budget />} />
-          <Route path="schedule" element={<JobSchedule />} />
+          <Route path="budget" element={<Navigate to="../actuals" replace />} />
+          <Route path="schedule" element={<Navigate to="/schedule" replace />} />
           <Route path="plans" element={<Plans />} />
           <Route path="plans/room" element={<PlanRoom />} />
           <Route path="field" element={<Field />} />
           <Route path="field/report/:reportId" element={<FieldReportView />} />
           <Route path="co/:coId" element={<ChangeOrderDoc />} />
         </Route>
+        <Route path="/finances" element={<AdminPage><Finances /></AdminPage>} />
+        <Route path="/quickbooks" element={<AdminPage><QuickBooksReturn /></AdminPage>} />
         <Route path="/reports" element={<Reports />} />
         <Route path="/contractors" element={<Customers />} />
         <Route path="/contractors/:id" element={<CustomerDetail />} />
@@ -113,8 +118,14 @@ function Gate() {
   )
 }
 
-function Center({ children }: { children: React.ReactNode }) {
-  return <div className="min-h-svh flex items-center justify-center bg-slate-100 p-6">{children}</div>
+/** The shop login gets its own page, with what to build and no prices. */
+function ShopPage({ shop, children }: { shop: ReactNode; children: ReactNode }) {
+  const { isShop } = useAuth()
+  return isShop ? shop : children
+}
+
+function Center({ children }: { children: ReactNode }) {
+  return <div className={`zaid-login zaid-app ${localStorage.getItem('theme') === 'dark' ? 'dark' : ''}`}>{children}</div>
 }
 
 export default function App() {

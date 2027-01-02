@@ -1,0 +1,177 @@
+/* Cards with headings, and the two-column layout they sit in. Screen only. */
+@media screen {
+  .split { display:grid; gap:20px; align-items:start; }
+  .split > *, .split-main > *, .split-side > * { min-width:0; }
+  .split-main, .split-side { display:grid; gap:20px; min-width:0; }
+  @media (min-width:1100px) {
+    .split { grid-template-columns:minmax(0, 1fr) minmax(300px, 380px); }
+    .split.is-even { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+    .split-side.is-kept { position:sticky; top:112px; }
+  }
+  .zaid-app .zaid-page.zaid-page:is(.zaid-field, .zaid-plans, .zaid-mathview, .zaid-overhead) { max-width:none; }
+
+  .zaid-app .panel:not(.light-doc *) { padding:20px 24px 22px; border:0; border-radius:var(--r); background:var(--z-paper); box-shadow:var(--card-shadow); font-size:var(--size-text); }
+  .panel-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; min-height:40px; margin-bottom:12px; }
+  .zaid-app .panel .panel-head h2:not(.light-doc *) { margin:0; color:var(--z-ink); font-family:inherit; font-size:var(--size-section); font-weight:600; letter-spacing:-.01em; text-transform:none; }
+  .panel-head h2 > span { margin-left:10px; color:var(--z-muted); font-size:var(--size-text); font-weight:400; letter-spacing:0; }
+  .panel-buttons { display:flex; flex-wrap:wrap; gap:8px; }
+  .panel-text { max-width:70ch; margin:0; color:var(--z-muted); line-height:1.5; }
+  .panel-head + .panel-text { margin:-6px 0 16px; }
+  .panel-fields { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:16px; }
+  .panel-fields .is-wide { grid-column:1 / -1; }
+  .panel-fields label, label.panel-field { display:block; min-width:0; font-weight:500; }
+  .panel-fields :is(input, select, textarea), .panel-field input { width:100%; font-weight:400; }
+
+  .panel-rows { margin:0; padding:0; list-style:none; }
+  .panel-row { display:flex; flex-wrap:wrap; align-items:center; gap:4px 16px; min-height:52px; padding:10px 0; }
+  .panel-row + .panel-row, .panel-rows + .panel-foot { border-top:1px solid var(--z-line); }
+  .panel-rows > .panel-row:last-child { padding-bottom:0; }
+  .panel-row > .is-main { flex:1 1 180px; min-width:0; overflow-wrap:anywhere; }
+  .panel-row strong { font-weight:600; }
+  .panel-row small, .panel-row .is-quiet { color:var(--z-muted); font-size:var(--size-text); }
+  .panel-row small { display:block; }
+  a.panel-row { margin:0 -12px; padding-inline:12px; border-radius:12px; }
+  .zaid-app .panel a.panel-row + a.panel-row { border-top:0; }
+  .zaid-app .panel a.panel-row:hover { background:color-mix(in oklab, var(--z-soft) 55%, transparent); }
+  .panel-figures { display:grid; gap:10px; margin:0; }
+  .panel-figures > div { display:flex; justify-content:space-between; gap:16px; }
+  .panel-figures dt { color:var(--z-muted); }
+  .panel-figures dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; }
+  .panel-figures > .is-total { padding-top:12px; border-top:1px solid var(--z-line); font-weight:600; }
+  .panel-figures > .is-total dt { color:var(--z-ink); }
+  .panel-figures > .is-total dd { font-size:var(--size-section); line-height:1.2; }
+  .panel-foot { margin-top:16px; }
+  .zaid-app .panel .panel-remove { display:grid; place-items:center; width:36px; height:36px; border-radius:18px; color:var(--z-muted); font-size:var(--size-section); line-height:1; }
+  .zaid-app .panel .panel-remove:hover { background:var(--z-soft); color:#b32727; }
+  .zaid-app.dark .panel .panel-remove:hover { color:#fca5a5; }
+  .panel.is-dropping { outline:2px dashed var(--z-accent); outline-offset:-8px; }
+  .zaid-app .file-button { position:relative; display:inline-flex; align-items:center; cursor:pointer; white-space:nowrap; }
+  .zaid-app .file-name { min-height:0; padding:0; text-align:left; overflow-wrap:anywhere; }
+  .contact-form { grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:8px; padding:12px 0 16px; }
+  .contact-form > button { justify-self:start; }
+  .page-back { display:inline-flex; align-items:center; gap:6px; min-height:32px; color:var(--z-muted); font-size:var(--size-text); }
+  .page-back:hover { color:var(--z-ink); text-decoration:underline; text-underline-offset:3px; }
+
+  .zaid-app .plan-panel:not(.light-doc *) { border-radius:var(--r); }
+
+  .construction-table-scroll:last-child { border-radius:0 0 var(--r) var(--r); }
+
+  /* ---- photos and hours ---- */
+  .field-photos { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:20px 16px; }
+  .field-photos figure { margin:0; min-width:0; }
+  .field-photos img { width:100%; aspect-ratio:1; border-radius:14px; object-fit:cover; }
+  .field-photos figcaption { display:grid; grid-template-columns:minmax(0, 1fr) auto; align-items:center; margin-top:6px; color:var(--z-muted); font-size:var(--size-note); }
+  .zaid-app .field-photos figcaption input { grid-column:1 / -1; width:100%; margin-left:-7px; }
+
+  /* ---- order sheet ---- */
+  .zaid-app .order-sheet-list :is(th, td) { padding:12px 16px 12px 0; }
+  .zaid-app .order-sheet-list :is(th, td):first-child { width:52px; padding-left:20px; }
+  .zaid-app .order-sheet-list :is(th, td):last-child { padding-right:20px; }
+  .zaid-app .order-sheet-list thead th { color:var(--z-muted); font-size:var(--size-note); font-weight:500; text-align:left; }
+  .zaid-app .order-sheet-list .is-number { text-align:right; font-variant-numeric:tabular-nums; }
+  .zaid-app .order-sheet-list .list-card > tr + tr > td { border-top:1px solid var(--z-line); }
+  .zaid-ordersheet details > summary { cursor:pointer; color:var(--z-ink); font-weight:500; }
+  .zaid-ordersheet details > p { margin-top:8px; }
+
+  /* ---- the math ---- */
+  .math-intro { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px 20px; }
+  .zaid-app .zaid-page .math-intro h2 { margin:0; font-family:inherit; font-size:var(--size-section); font-weight:600; letter-spacing:-.01em; text-transform:none; }
+  .math-total { font-size:var(--size-section); font-weight:600; font-variant-numeric:tabular-nums; }
+  .math-line { border-top:1px solid var(--z-line); }
+  .panel-head + .math-line { border-top:0; }
+  .zaid-app .math-line.math-line > summary { display:grid; width:auto; grid-template-columns:16px minmax(0, 1fr) auto 104px; align-items:center; gap:4px 14px; min-height:52px; margin:0 -12px; padding:8px 12px; border-radius:12px; cursor:pointer; list-style:none; }
+  .zaid-app .math-line.math-line > summary::-webkit-details-marker { display:none; }
+  .zaid-app .math-line.math-line > summary::before { content:""; width:7px; height:7px; margin:0; background:none; mask:none; border:solid var(--z-muted); border-width:0 1.5px 1.5px 0; transform:rotate(-45deg); transition:transform 160ms var(--z-ease); }
+  .math-line[open] > summary::before { transform:rotate(45deg); }
+  .zaid-app .math-line.math-line > summary:hover { background:color-mix(in oklab, var(--z-soft) 55%, transparent); }
+  .zaid-app .math-line.math-line > summary strong { font-weight:600; }
+  .zaid-app .math-line.math-line > summary > :last-child { text-align:right; }
+  .math-line .is-quiet, .math-steps .is-quiet { color:var(--z-muted); }
+  .math-steps { display:grid; gap:14px; line-height:1.5; }
+  .math-line > .math-steps { padding:8px 0 22px 30px; }
+  .zaid-app .panel .math-steps h3 { margin:0; color:var(--z-muted); font-family:inherit; font-size:var(--size-note); font-weight:500; letter-spacing:0; text-transform:none; }
+  .zaid-app .zaid-page.zaid-page .math-steps table { width:100%; margin-top:4px; background:none; }
+  .zaid-app .zaid-page.zaid-page .math-steps td { padding:7px 12px 7px 0; background:none; font-size:var(--size-text); }
+  .zaid-app .zaid-page.zaid-page .math-steps td:last-child { padding-right:0; }
+
+  /* ---- one contractor ---- */
+  .contractor-top { display:flex; flex-wrap:wrap; align-items:center; gap:4px 24px; }
+  .zaid-app .zaid-page.zaid-page .contractor-top input:not(.light-doc *) { flex:1 1 320px; min-width:0; margin-left:-12px; padding:4px 12px; border:1px solid transparent; border-radius:12px; background:transparent; font-size:var(--size-title); font-weight:600; letter-spacing:-.02em; }
+  .zaid-app .zaid-page.zaid-page .contractor-top.contractor-top input:not([readonly]):hover { border-color:var(--z-line); }
+  .zaid-app .zaid-page.zaid-page .contractor-top.contractor-top input:not([readonly]):focus { background:var(--z-paper); border-color:var(--z-control); }
+  .contractor-top p { margin:0; color:var(--z-muted); font-size:var(--size-text); }
+
+  /* ---- team ---- */
+  .team-person { display:grid; grid-template-columns:minmax(0, 1fr) 170px auto; align-items:center; gap:10px 16px; padding:16px 0; }
+  .team-person + .team-person { border-top:1px solid var(--z-line); }
+  .team-person:last-child { padding-bottom:0; }
+  .team-person > p { grid-column:1 / -1; margin:0; color:var(--z-muted); overflow-wrap:anywhere; }
+  .team-person > p strong { color:var(--z-ink); font-weight:600; }
+  .team-person > select, .team-person .input { margin:0; }
+  .team-person > .panel-buttons { justify-content:flex-end; min-width:132px; }
+  .team-person .team-name-form { grid-template-columns:minmax(0, 1fr); }
+  .team-roles { display:grid; grid-template-columns:auto minmax(0, 1fr); gap:8px 20px; margin:12px 0 0; }
+  .team-roles dt { font-weight:600; }
+  .team-roles dd { margin:0; color:var(--z-muted); }
+  .panel > details > summary { width:fit-content; cursor:pointer; font-weight:600; }
+  .team-side-form { display:grid; gap:12px; margin-top:16px; padding-top:16px; border-top:1px solid var(--z-line); }
+  .team-side-form > button { justify-self:start; }
+  .zaid-app .team-side-form .input { width:100%; margin-top:6px; }
+  .team-card { display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:8px; padding:14px 0; }
+  .team-card + .team-card { border-top:1px solid var(--z-line); }
+  .team-card:first-child { padding-top:0; }
+  .team-card.is-retired :is(input, select) { color:var(--z-muted); }
+  .zaid-app .team-card .input { width:100%; margin:0; }
+  .team-card .panel-buttons { align-items:center; }
+  .team-sign { display:grid; gap:14px; }
+  .zaid-app .team-sign .team-signature-preview { width:100%; height:104px; }
+  .zaid-app .team-sign.team-sign .team-signature-preview:not(:has(img)) { border:1px dashed var(--z-line); background:none; }
+  @media (max-width:760px) { .team-person { grid-template-columns:minmax(0, 1fr); } .team-person > .panel-buttons { justify-content:flex-start; } }
+
+  .shop-worker-form { align-items:end; margin-bottom:8px; }
+  .shop-worker-form > button { justify-self:start; }
+
+  /* ---- labor and overhead ---- */
+  .zaid-app .overhead-row :is(.input, select) { width:auto; margin:0; }
+  .zaid-app .overhead-row .input.is-main { flex:1 1 180px; }
+  .zaid-app .overhead-row .input.is-amount { width:112px; text-align:right; font-variant-numeric:tabular-nums; }
+  .zaid-app .overhead-row .input.is-share { width:72px; }
+  .overhead-row { gap:8px 10px; }
+  @media (min-width:1100px) and (max-width:1439px) { .settings-layout .overhead-split { grid-template-columns:minmax(0, 1fr); } .settings-layout .overhead-split .split-side { position:static; } }
+
+  /* ---- settings ---- */
+  .settings-layout { display:grid; gap:20px; align-items:start; }
+  .settings-layout > nav { display:flex; flex-wrap:wrap; gap:4px; }
+  .zaid-app .settings-layout > nav button { min-height:40px; padding:0 16px; border-radius:20px; color:var(--z-muted); font-size:var(--size-text); font-weight:500; text-align:left; }
+  .zaid-app .settings-layout > nav button:hover { background:color-mix(in oklab, var(--z-soft) 70%, transparent); color:var(--z-ink); }
+  .zaid-app .settings-layout > nav button[aria-pressed=true] { background:var(--z-paper); color:var(--z-ink); font-weight:600; box-shadow:var(--card-shadow); }
+  .settings-problem { display:inline-block; width:8px; height:8px; margin-left:8px; border-radius:4px; background:#b45309; }
+  .settings-layout > div { display:grid; gap:20px; min-width:0; }
+  .settings-cards > .panel { break-inside:avoid; margin-bottom:20px; }
+  .settings-row { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:52px; padding:6px 0; }
+  .settings-row + .settings-row { border-top:1px solid var(--z-line); }
+  .settings-row:last-child { padding-bottom:0; }
+  .settings-row > div:first-child { min-width:0; }
+  .settings-row p { margin:2px 0 0; color:var(--z-muted); }
+  .settings-amount { display:flex; flex:none; align-items:center; gap:8px; color:var(--z-muted); }
+  .zaid-app .settings-amount input { width:104px; height:40px; padding:0 12px; border:1px solid var(--z-line); text-align:right; font-variant-numeric:tabular-nums; }
+  .settings-amount > span:last-child { width:34px; white-space:nowrap; }
+  @media (min-width:900px) {
+    .settings-layout { grid-template-columns:168px minmax(0, 1fr); gap:28px; }
+    .settings-layout > nav { position:sticky; top:112px; flex-direction:column; }
+  }
+  @media (min-width:1240px) { .settings-cards { columns:2; column-gap:20px; } }
+  @media (max-width:640px) { .zaid-app .panel:not(.light-doc *) { padding:16px; } .zaid-app .panel .panel-remove { width:44px; height:44px; } }
+}
+
+/* Paper has no side by side and nothing to open. */
+@media print {
+  .math-line::details-content { content-visibility:visible; }
+  .math-line > summary, .panel-head { display:flex; justify-content:space-between; gap:16px; margin-top:12px; }
+  .math-steps > * { margin:4px 0; }
+  .panel-head h2 > span, .list-title span { margin-left:8px; font-weight:400; }
+  .order-sheet-list :is(th, td) { padding:3px 12px 3px 0; text-align:left; }
+  .order-sheet-list .is-number { text-align:right; }
+  .order-sheet-list .list-title th { padding-top:16px; }
+  .panel-figures > div { display:flex; gap:12px; }
+}

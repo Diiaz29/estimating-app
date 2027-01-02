@@ -1,9 +1,9 @@
 .change-list{max-width:1600px;display:grid;gap:24px;color:var(--z-ink)}
 .change-list-intro,.change-list-empty{color:var(--z-muted);line-height:1.6}
-.change-list-notice{font-size:13px;padding:12px 16px;border:0; border-radius:6px}
+.change-list-notice{font-size:var(--size-text);padding:12px 16px;border:0; border-radius:6px}
 .change-list-compose{display:grid;gap:10px;padding:24px;border:0; border-radius:8px;background:var(--z-soft)}
-.change-list-compose h2{font-size:18px;font-weight:600;margin:0 0 8px}
-.change-list-compose label{font-size:14px;font-weight:600}
+.change-list-compose h2{font-size:var(--size-section);font-weight:600;margin:0 0 8px}
+.change-list-compose label{font-size:var(--size-text);font-weight:600}
 .change-list-compose label span{font-weight:400;color:var(--z-muted)}
 .change-list-compose input,.change-list-compose textarea{width:100%;padding:10px 12px;border:1px solid var(--z-control);border-radius:5px;background:var(--z-canvas);color:var(--z-ink);font:inherit;min-width:0}
 .change-list-compose textarea{resize:vertical;min-height:100px}
@@ -16,9 +16,8 @@
 .change-list-items{list-style:none;padding:0;margin:0;}
 .change-list-items li{display:flex;align-items:flex-start;gap:16px;padding:20px 0;border-bottom:1px solid var(--z-line)}
 .change-list-check{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;cursor:pointer}
-.change-list-check input{width:18px;height:18px;accent-color:var(--z-accent)}
 .change-list-copy{flex:1;min-width:0;overflow-wrap:anywhere}
-.change-list-copy h3{font-size:16px;font-weight:600;margin:7px 0}
+.change-list-copy h3{font-size:var(--size-lead);font-weight:600;margin:7px 0}
 .change-list-copy p{white-space:pre-wrap;line-height:1.6;margin:8px 0}
 .change-list-copy small{color:var(--z-muted)}
 .change-list button{min-height:44px}
@@ -34,10 +33,10 @@
 
 .change-list-compose select,.change-list-results input{width:100%;padding:10px 12px;border:1px solid var(--z-control);border-radius:5px;background:var(--z-canvas);color:var(--z-ink);font:inherit;min-width:0;min-height:44px}
 .change-list-results-toolbar{display:grid;gap:12px;background:var(--z-canvas)}
-.change-list-results-toolbar label{font-size:14px;font-weight:600}
-.change-list-priority{font-size:13px;color:var(--z-muted)}
+.change-list-results-toolbar label{font-size:var(--size-text);font-weight:600}
+.change-list-priority{font-size:var(--size-text);color:var(--z-muted)}
 .change-list-priority.priority-high{color:var(--z-ink);font-weight:700}
 .change-list-copy a{text-decoration:underline;text-underline-offset:3px}
-@media(min-width:1001px){.change-list-compose,.change-list-results{position:sticky;top:88px;max-height:calc(100svh - 112px);overflow-y:auto;scrollbar-gutter:stable}.change-list-results{display:flex;flex-direction:column;overflow:hidden}.change-list-results-scroll{overflow-y:auto;min-height:0;scrollbar-gutter:stable}.change-list-results-toolbar{flex-shrink:0}}
+@media(min-width:1001px){.change-list-compose,.change-list-results{position:sticky;top:112px;max-height:calc(100svh - 136px);overflow-y:auto;scrollbar-gutter:stable}.change-list-results{display:flex;flex-direction:column;overflow:hidden}.change-list-results-scroll{overflow-y:auto;min-height:0;scrollbar-gutter:stable}.change-list-results-toolbar{flex-shrink:0}}
 
 .change-list-undo{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px;border:0; border-radius:5px}.change-list-undo span{flex:1;min-width:140px;overflow-wrap:anywhere}

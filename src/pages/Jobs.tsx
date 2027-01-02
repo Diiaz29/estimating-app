@@ -5,7 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import ContractSummary from '../components/ContractSummary'
 import ProjectList from '../components/ProjectList'
 import UiIcon from '../components/UiIcon'
-import { contractorsByBid } from '../lib/projectList'
+import { contractorsByBid, groupActiveJobs } from '../lib/projectList'
 import { checkedWrite } from '../lib/saveQueue'
 import { useNextSteps } from '../lib/useNextSteps'
 import ConfirmDialog from '../components/ConfirmDialog'
@@ -64,6 +64,11 @@ export default function Jobs() {
 
   const { loading: contractLoading, error: contractError, draftError, contracts, valueFor, valueNote, isWorkingValue } = useWonJobContracts(jobs, seesMoney)
   const next = useNextSteps(jobs, NO_ARCHIVE, 7)
+  // Kept while the steps load again, so marking a job complete doesn't shuffle the cards.
+  const [needsWork, setNeedsWork] = useState<ReadonlySet<string> | null>(null)
+  useEffect(() => {
+    if (!next.loading) setNeedsWork(next.failed ? null : new Set([...next.steps].filter(([, step]) => step?.due || step?.action).map(([id]) => id)))
+  }, [next.loading, next.failed, next.steps])
   const contractors = useMemo(() => contractorsByBid(gcLinks), [gcLinks])
 
   if (error)
@@ -91,6 +96,7 @@ export default function Jobs() {
           ...(seesMoney ? [{ label: 'Missing a contract', count: contractsKnown ? summary.unconfirmedCount : null, active: onlyUnconfirmed, disabled: !contractsKnown, params: { view: 'unconfirmed' } }] : []),
         ]}
         bids={showCompleted ? completedJobs : onlyUnconfirmed ? activeJobs.filter(missingContract) : activeJobs}
+        groups={showCompleted ? undefined : list => groupActiveJobs(list, needsWork)}
         contractors={contractors}
         next={next}
         value={{ label: 'Contract', loading: contractLoading, of: valueFor, note: b => <>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { chargeSummary, likelyReceipt, type CardCharge } from './cardCharges'
 
-const charge = (fields: Partial<CardCharge> = {}): CardCharge => ({ id: 'c', payment_method_id: 'amex', charged_on: '2026-12-20', merchant: 'Home Depot', amount: 84.1, note: null, assigned_to: null, created_at: '2026-12-21T12:00:00Z', ...fields })
+const charge = (fields: Partial<CardCharge> = {}): CardCharge => ({ id: 'c', payment_method_id: 'amex', charged_on: '2026-12-20', merchant: 'Home Depot', amount: 84.1, note: null, assigned_to: null, quickbooks_category: null, created_at: '2026-12-21T12:00:00Z', ...fields })
 const receipt = (id: string, fields = {}) => ({ id, amount: 84.1 as number | null, receipt_date: '2026-12-19' as string | null, payment_method_id: null as string | null, charge_id: null as string | null, ...fields })
 
 describe('card charges', () => {

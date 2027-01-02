@@ -22,7 +22,7 @@
     background: var(--z-canvas);
     color: var(--z-ink);
     font-family: 'Segoe UI', Helvetica, Arial, sans-serif;
-    font-size: 14px;
+    font-size: var(--size-text);
     line-height: 1.6;
     color-scheme: light;
     scrollbar-color: var(--z-control) var(--z-canvas);
@@ -55,6 +55,8 @@
     color-scheme: light;
   }
   .zaid-app :not(.light-doc, .light-doc *) { scrollbar-color: var(--z-control) var(--z-canvas); }
+  /* Without the next line the build keeps only a Firefox copy of this rule */
+  /* autoprefixer: ignore next */
   .zaid-app ::selection { background: var(--zaid-sand); color: #1e1a17; }
   .zaid-app :is(a, button, input, select, textarea, summary):not(.light-doc *) {
     -webkit-tap-highlight-color: transparent;
@@ -105,11 +107,11 @@
   .zaid-app .font-mono:not(.light-doc, .light-doc *, code, pre) { font-family: inherit; font-variant-numeric: tabular-nums; }
   .zaid-app .uppercase:not(.light-doc, .light-doc *) { text-transform: none; letter-spacing: .015em; }
   .zaid-app :is(h1, h2, h3):not(.light-doc *) { text-wrap: balance; }
-  .zaid-app h1:not(.light-doc *) { font-size: clamp(26px, 2.4vw, 36px); line-height: 1.2; font-weight: 600; letter-spacing: -.03em; }
-  .zaid-app h2[class]:not(.light-doc *) { font-size: 18px; line-height: 1.35; font-weight: 600; letter-spacing: -.015em; color: var(--z-ink); }
-  .zaid-app h3:not(.light-doc *) { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+  .zaid-app h1:not(.light-doc *) { font-size: var(--size-title); line-height: 1.2; font-weight: 600; letter-spacing: -.03em; }
+  .zaid-app h2[class]:not(.light-doc *) { font-size: var(--size-section); line-height: 1.35; font-weight: 600; letter-spacing: -.015em; color: var(--z-ink); }
+  .zaid-app h3:not(.light-doc *) { font-size: var(--size-text); font-weight: 600; letter-spacing: -.01em; }
   .zaid-app table:not(.light-doc *) { font-variant-numeric: tabular-nums; }
-  .zaid-app table:not(.light-doc *) th { color: var(--z-muted); font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; padding-top: 13px; padding-bottom: 13px; }
+  .zaid-app table:not(.light-doc *) th { color: var(--z-muted); font-size: var(--size-note); font-weight: 500; letter-spacing: 0; text-transform: none; padding-top: 13px; padding-bottom: 13px; }
   .zaid-app table:not(.light-doc *) td { padding-top: 13px; padding-bottom: 13px; }
   .zaid-app :is(button, a).rounded-md:not(.light-doc *) { border-radius: 5px; }
   .zaid-app button[class*='bg-slate-9']:not(.rounded-full, .rounded-l-full, .rounded-r-full, .light-doc *) { min-height: 38px; padding-inline: 16px; }
@@ -135,8 +137,6 @@
   .zaid-app .zaid-bid-nav > div { top: 156px; gap: 4px; }
   .zaid-app .zaid-bid-nav a { padding: 11px 14px; }
   .zaid-app .zaid-bid-nav a[aria-current='page'] { background: var(--z-soft); color: var(--z-ink); font-weight: 600; }
-  .zaid-app .zaid-library-nav { flex-wrap: wrap; padding-bottom: 12px; gap: 10px; }
-  .zaid-app .zaid-library-nav a { flex: none; border-radius: 5px; }
 
   /* Main surfaces use open indexes; figures stay beside the work they explain. */
   .zaid-app .zaid-page { min-width: 0; }
@@ -146,15 +146,15 @@
   .zaid-app .zaid-page > section > h2 { margin-bottom: 16px; }
   .zaid-app :is(.zaid-dashboard, .zaid-bids, .zaid-jobs, .zaid-customers) .overflow-hidden.rounded-lg { border-radius: 0; border-inline: 0; }
   .zaid-app :is(.zaid-dashboard, .zaid-bids, .zaid-jobs, .zaid-customers) .overflow-hidden.rounded-lg > :is(a, div) { padding: 20px 12px; }
-  .zaid-app :is(.zaid-dashboard, .zaid-bids, .zaid-jobs) .overflow-hidden.rounded-lg .text-sm.font-medium { font-size: 16px; letter-spacing: -.01em; }
+  .zaid-app :is(.zaid-dashboard, .zaid-bids, .zaid-jobs) .overflow-hidden.rounded-lg .text-sm.font-medium { font-size: var(--size-lead); letter-spacing: -.01em; }
   .zaid-app .zaid-dashboard > section:first-child { padding-bottom: 6px; }
   .zaid-app .zaid-dashboard > section:first-child > .grid { gap: 24px; }
   .zaid-app .zaid-dashboard > section:first-child .grid > a { background: var(--z-paper); border: 0; border-radius: 8px; padding: 20px 24px; }
-  .zaid-app .zaid-dashboard > section:first-child .text-2xl { font-size: 30px; font-weight: 500; }
-  .zaid-app .zaid-dashboard .zaid-pipeline > h2 { font-size: 32px; margin-bottom: 22px; }
+  .zaid-app .zaid-dashboard > section:first-child .text-2xl { font-size: var(--size-title); font-weight: 500; }
+  .zaid-app .zaid-dashboard .zaid-pipeline > h2 { font-size: var(--size-title); margin-bottom: 22px; }
   .zaid-app .zaid-bids > .flex:first-child { padding-bottom: 20px; gap: 8px; }
   .zaid-app .zaid-bids > .flex:first-child .rounded-full { border-radius: 5px; min-height: 36px; padding-inline: 14px; }
-  .zaid-app :is(.zaid-estimate, .zaid-biddetail, .zaid-assemblydetail) > .flex:first-child { margin-bottom: 28px; }
+  .zaid-app :is(.zaid-estimate, .zaid-biddetail) > .flex:first-child { margin-bottom: 28px; }
   .zaid-app .zaid-estimate > section { margin-top: 28px; }
   .zaid-app .zaid-estimate section > h2 { padding-top: 16px; padding-bottom: 16px; }
   .zaid-app .zaid-estimate .zaid-estimate-totals { border-top: 1px solid var(--z-control); background: var(--z-paper); }
@@ -163,22 +163,6 @@
   .zaid-app .zaid-estimate-totals > div > div:first-child { border-left: 0; }
   .zaid-app .zaid-settings > .flex:last-child { gap: 32px; }
   .zaid-app :is(.zaid-settings, .zaid-team, .zaid-overhead) .p-4 { padding: 22px; }
-  .zaid-app .zaid-planroom { height: calc(100svh - 194px); min-height: 420px; }
-  .zaid-app .zaid-planroom h1 { font-size: 23px; }
-  .zaid-app.zaid-login { background:var(--z-canvas); }
-  .zaid-login .login-content { max-width:400px; }
-  .zaid-login .login-brand { display:flex; align-items:center; justify-content:center; margin-bottom:28px; }
-  .zaid-login .login-brand img { width:360px; height:200px; max-width:100%; object-fit:contain; }
-  .zaid-login .login-brand span { font-size:24px; font-weight:600; color:var(--z-accent); }
-  .zaid-app.zaid-login .login-card { background:var(--z-paper); border:0; box-shadow:none; }
-  .zaid-login .login-heading { padding:24px 28px 0; }
-  .zaid-login .login-heading h1 { font-size:24px; line-height:1.3; }
-  .zaid-login form { padding:24px 28px 28px; }
-  .zaid-login .login-label { display:block; color:var(--z-muted); font-size:13px; line-height:20px; }
-  .zaid-login form input { min-height:44px; padding:10px 12px; font-size:14px; }
-  .zaid-app.zaid-login input:autofill { box-shadow:0 0 0 1000px var(--z-canvas) inset; -webkit-text-fill-color:var(--z-ink); caret-color:var(--z-ink); }
-  .zaid-login form > button { min-height:44px; }
-  @media(max-width:480px) { .zaid-login form input { font-size:16px; } }
 
   .zaid-app .zaid-dashboard { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 34px 38px; align-items: start; }
   .zaid-app .zaid-dashboard > section { min-width: 0; margin: 0; }
@@ -196,25 +180,16 @@
   .zaid-app .zaid-track-record .grid { display: block; }
   .zaid-app .zaid-track-record .grid > * { display: flex; align-items: center; justify-content: space-between; border: 0; border-bottom: 1px solid var(--z-line); border-radius: 0; padding: 14px 0; background: transparent; }
   .zaid-app .zaid-track-record .grid > :last-child { border-bottom: 0; }
-  .zaid-app .zaid-track-record .text-2xl { font-size: 22px; }
+  .zaid-app .zaid-track-record .text-2xl { font-size: var(--size-section); }
   .zaid-app .zaid-job-index .overflow-hidden > div > a:first-child { flex-basis: 70%; }
   .zaid-app .zaid-job-index .overflow-hidden > div > span:nth-child(2) { order: 3; flex-basis: 100%; margin-top: 6px; }
   .zaid-app .zaid-job-index .overflow-hidden > div > span:last-child { order: 2; margin-left: auto; }
-  .zaid-app :is(.zaid-materials, .zaid-finishes, .zaid-assemblies) > .flex:first-child { margin: 24px 0 32px; gap: 24px; }
-  .zaid-app :is(.zaid-materials, .zaid-finishes, .zaid-assemblies) section { margin-top: 30px; }
-  .zaid-app :is(.zaid-materials, .zaid-finishes, .zaid-assemblies) section > h2 { margin-bottom: 14px; }
-  .zaid-app :is(.zaid-materials, .zaid-finishes, .zaid-assemblies, .zaid-reports) :is(.overflow-x-auto, .overflow-hidden).rounded-lg { border-inline: 0; border-radius: 0; }
-  .zaid-app .zaid-customers > .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; }
-  .zaid-app .zaid-customers > .grid > a { padding: 26px 0; border-width: 0 0 1px; border-radius: 0; }
-  .zaid-app .zaid-customers > .grid > a .font-semibold { font-size: 18px; }
-  .zaid-app :is(.zaid-timeclock, .zaid-receipts, .zaid-actuals, .zaid-jobschedule) > form { background: var(--z-paper); border: 0; padding: 26px; }
+  .zaid-app :is(.zaid-timeclock, .zaid-receipts, .zaid-actuals) > form { background: var(--z-paper); border: 0; padding: 26px; }
   .zaid-app :is(.zaid-timeclock, .zaid-receipts, .zaid-team) > div:first-child > p { max-width: 75ch; }
   .zaid-app :is(.zaid-receipts, .zaid-field) > .border-2 { padding: 26px; background: var(--z-paper); }
-  .zaid-app .zaid-reports > .grid { gap: 24px; padding: 12px 0 24px; }
-  .zaid-app .zaid-reports > .grid > div { border: 0; padding: 12px 0; background: transparent; }
   .zaid-app .zaid-schedule > .overflow-x-auto { margin-top: 28px; }
   .zaid-app .zaid-schedule .grid-cols-7 > .min-h-24 { min-height: 124px; padding: 8px; }
-  .zaid-app .zaid-schedule .grid-cols-7 > .min-h-24 a { font-size: 11px; padding: 4px 6px; }
+  .zaid-app .zaid-schedule .grid-cols-7 > .min-h-24 a { font-size: var(--size-note); padding: 4px 6px; }
   .zaid-app .zaid-settings nav .bg-slate-900 { background: var(--z-soft); color: var(--z-ink); }
   .zaid-app .zaid-page h1.truncate { white-space: normal; overflow: visible; }
 
@@ -223,8 +198,8 @@
   .zaid-app .fixed.inset-0 > .bg-white { background: var(--z-paper); border: 0; border-radius: 12px; box-shadow: 0 20px 64px rgb(var(--z-shadow) / .24); }
   .zaid-app .fixed.inset-0 > div > .border-b-2 { padding: 20px 24px; }
   .zaid-app .fixed.inset-0 form { padding: 24px; }
-  .zaid-app .fixed.inset-0 h2 { font-size: 22px; }
-  .zaid-app .fixed.inset-0 label > span { font-size: 12px; }
+  .zaid-app .fixed.inset-0 h2 { font-size: var(--size-section); }
+  .zaid-app .fixed.inset-0 label > span { font-size: var(--size-note); }
   .zaid-app.dark .fixed.inset-0 { background-color: #0e0c0bb3; }
 
   @media (min-width: 1440px) {
@@ -238,7 +213,7 @@
     .zaid-app .zaid-header-tools > span { max-width: 170px; }
     .zaid-app .zaid-bid-layout { gap: 24px; }
     .zaid-app .zaid-bid-nav { width: 132px; }
-    .zaid-app .zaid-estimate h1 { font-size: 26px; }
+    .zaid-app .zaid-estimate h1 { font-size: var(--size-title); }
     .zaid-app .zaid-dashboard { grid-template-columns: minmax(0, 1fr) 290px; gap: 28px 24px; }
     .zaid-app .zaid-followups, .zaid-app .zaid-track-record { padding: 20px; }
   }
@@ -265,27 +240,21 @@
     .zaid-app .zaid-bid-nav > div { padding-bottom: 8px; }
     .zaid-app .zaid-bid-nav a { padding: 10px 12px; }
     .zaid-app .zaid-bid-layout { gap: 20px; }
-    .zaid-app :is(input, select, textarea):not(.light-doc *) { font-size: 16px; }
+    .zaid-app :is(input, select, textarea):not(.light-doc *) { font-size: var(--size-lead); }
     .zaid-app .zaid-dashboard > section:first-child > .grid { gap: 8px; }
     .zaid-app .zaid-dashboard > section:first-child .grid > a { padding: 14px 12px; }
-    .zaid-app .zaid-dashboard > section:first-child .text-2xl { font-size: 26px; }
+    .zaid-app .zaid-dashboard > section:first-child .text-2xl { font-size: var(--size-title); }
     .zaid-app :is(.zaid-dashboard, .zaid-bids, .zaid-jobs, .zaid-customers) .overflow-hidden.rounded-lg > :is(a, div) { padding: 17px 4px; gap: 10px; }
-    .zaid-app :is(.zaid-dashboard, .zaid-bids, .zaid-jobs) .overflow-hidden.rounded-lg .text-sm.font-medium { font-size: 15px; }
+    .zaid-app :is(.zaid-dashboard, .zaid-bids, .zaid-jobs) .overflow-hidden.rounded-lg .text-sm.font-medium { font-size: var(--size-text); }
     .zaid-app .zaid-dashboard .overflow-hidden.rounded-lg .truncate.text-sm.font-medium { white-space: normal; overflow: visible; text-overflow: clip; min-width: 0; overflow-wrap: anywhere; }
     .zaid-app .zaid-estimate-totals > div > div { padding: 12px 14px; }
     .zaid-app .zaid-estimate > .flex:first-child { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: center; }
     .zaid-app .zaid-estimate > .flex:first-child > a:first-child { grid-column: 1; grid-row: 1; }
     .zaid-app .zaid-estimate > .flex:first-child > a:last-child { grid-column: 2; grid-row: 1; justify-self: end; }
-    .zaid-app .zaid-estimate > .flex:first-child > h1 { grid-column: 1 / -1; grid-row: 2; font-size: 27px; }
+    .zaid-app .zaid-estimate > .flex:first-child > h1 { grid-column: 1 / -1; grid-row: 2; font-size: var(--size-title); }
     .zaid-app .zaid-page > .flex:first-child { flex-wrap: wrap; }
-    .zaid-app .zaid-customers > .grid { grid-template-columns: 1fr; }
-    .zaid-app :is(.zaid-materials, .zaid-finishes, .zaid-assemblies) > .flex:first-child { align-items: flex-start; gap: 16px; }
-    .zaid-app :is(.zaid-materials, .zaid-finishes, .zaid-assemblies) > .flex:first-child > button { margin-left: 0; }
-    .zaid-app :is(.zaid-timeclock, .zaid-receipts, .zaid-actuals, .zaid-jobschedule) > form { padding: 20px; }
+    .zaid-app :is(.zaid-timeclock, .zaid-receipts, .zaid-actuals) > form { padding: 20px; }
     .zaid-app :is(.zaid-receipts, .zaid-field) > .border-2 { padding: 20px; }
-    .zaid-app .zaid-reports > .grid { gap: 16px; }
-    .zaid-app .zaid-planroom { height: calc(100svh - 154px); }
-    .zaid-app .zaid-planroom h1 { font-size: 20px; }
     .zaid-app .fixed.inset-0 { padding: 12px; }
     .zaid-app .fixed.inset-0 form { padding: 20px; }
   }

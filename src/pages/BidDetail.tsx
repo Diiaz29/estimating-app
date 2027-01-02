@@ -7,13 +7,13 @@ import { useAutosave } from '../lib/useAutosave'
 import { useBidReview } from '../lib/useBidReview'
 import { checkedWrite } from '../lib/saveQueue'
 import SaveFeedback from '../components/SaveFeedback'
-import { useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { savesSettled } from '../lib/autosave'
 import { useAuth } from '../lib/auth'
 import type { Bid, BidCustomer, BidStatus, Customer } from '../lib/types'
-import { STATUSES, fmtFollowUp, followUpAt } from '../lib/format'
+import { fmtFollowUp, followUpAt } from '../lib/format'
 import ConfirmDialog from '../components/ConfirmDialog'
 import ViewOnlyBanner from '../components/ViewOnlyBanner'
 import Modal from '../components/Modal'
@@ -25,6 +25,7 @@ import BidEstimatorAssignment from '../components/BidEstimatorAssignment'
 import BidContractors from '../components/BidContractors'
 import { loadBidArchives, setBidArchived } from '../lib/bidArchives'
 import { duplicateBid } from '../lib/duplicateBid'
+import { celebrateWin } from '../lib/celebration'
 import { notifyProjectChanged } from '../lib/projectEvents'
 import { projectTabs } from '../lib/navigation'
 import { usePhone } from '../lib/phone'
@@ -37,6 +38,7 @@ export default function BidDetail() {
   const location = useLocation()
   const { setProjectStatus } = useProjectNavigation()
   const phone = usePhone()
+  const heading = useOutletContext<{ projectName?: string } | null>()
   const { isAdmin, isOffice, canManageBids: canEdit, canEdit: canAward } = useAuth()
   const [bid, setBid] = useState<Bid | null>(null)
   const [gcs, setGcs] = useState<BidCustomer[]>([])
@@ -46,7 +48,6 @@ export default function BidDetail() {
   const [contractorsReady, setContractorsReady] = useState(false)
   const [winner, setWinner] = useState<string | null>(null)
   const [conversionError, setConversionError] = useState<string | null>(null)
-  const [leavingWon, setLeavingWon] = useState<BidStatus | null>(null)
   const [busy, setBusy] = useState(false)
   const [archiveState, setArchiveState] = useState({ archived: false, available: false })
   const [confirmArchive, setConfirmArchive] = useState(false)
@@ -92,7 +93,6 @@ export default function BidDetail() {
     setBid(null)
     setContractorsReady(false)
     setWinner(null)
-    setLeavingWon(null)
     setConversionError(null)
     setError(null)
     void load().catch(e => setError(String(e)))
@@ -118,9 +118,14 @@ export default function BidDetail() {
     }
   }, [bid?.status, location.hash])
 
+  // Sliding the stage bar to Won opens the window that records the contract.
+  const justWon = useRef(false) // still true if a later step of winning has to be tried again
+  const markWon = !!(location.state as { markWon?: boolean } | null)?.markWon
   useEffect(() => {
-    if (bid?.id && location.hash === '#project-status') document.getElementById('project-status')?.scrollIntoView({ block: 'center' })
-  }, [bid?.id, location.hash])
+    if (!markWon || !bid || !contractorsReady) return
+    navigate(location.pathname, { replace: true, state: null })
+    if (canEdit && bid.status !== 'won' && !archiveState.archived) setWinner(suggestedWinner(gcs))
+  }, [markWon, bid, contractorsReady, canEdit, archiveState.archived, gcs, navigate, location.pathname])
 
   async function changeArchive() {
     if (!id || archiveBusy || !canEdit || busy || saves.pending > 0) return
@@ -142,15 +147,6 @@ export default function BidDetail() {
   function patch(fields: Partial<Bid>) {
     setBid((b) => (b ? { ...b, ...fields } : b))
     details.edit(fields)
-  }
-
-  function changeStatus(status: BidStatus) {
-    patch({
-      status,
-      // Moving to Sent (re)starts the follow-up clock.
-      ...(status === 'sent' ? { sent_at: new Date().toISOString() } : {}),
-    })
-    void details.flush()
   }
 
   // Refresh only the GC links, never the bid itself, so an edit that is still saving stays.
@@ -203,6 +199,7 @@ export default function BidDetail() {
         await details.flush()
         await checkedWrite(supabase!.from('bids').update({ status: 'won' }).eq('id', bid.id).select('id').single())
         won = true
+        justWon.current = true
         setBid(current => current && { ...current, status: 'won' })
         setProjectStatus(bid.id, 'won')
       }
@@ -217,6 +214,8 @@ export default function BidDetail() {
       }
       setWinner(null)
       notifyProjectChanged()
+      if (justWon.current) celebrateWin()
+      justWon.current = false
     } catch (e) {
       setConversionError((won ? 'The job is marked Won. ' : '') + 'Could not confirm the ' + step + '. ' + (e instanceof Error ? e.message : 'Try again.'))
     } finally { setBusy(false) }
@@ -235,7 +234,7 @@ export default function BidDetail() {
     setDuplicating(true)
     try {
       await details.flush()
-      const newId = await duplicateBid(bid!)
+      const newId = await duplicateBid(bid!, isAdmin)
       navigate(`/bids/${newId}`)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -243,6 +242,8 @@ export default function BidDetail() {
     }
   }
 
+  // The heading changes the name, so it knows it first
+  const projectName = heading?.projectName ?? bid.name
   const { early } = projectTabs({ base: `/bids/${bid.id}`, pathname: location.pathname, isJob: bid.status === 'won', isAdmin, isOffice })
   const dueDate = bid.due_at ? toLocalDate(bid.due_at) : ''
   const dueTime = bid.due_at ? toLocalTime(bid.due_at) : ''
@@ -255,30 +256,8 @@ export default function BidDetail() {
         {reviewStage === 'ready' ? 'This bid is waiting for approval.' : 'This bid is approved.'} Changes here save right away. If you change the project name, job site, crew, tax, inclusions or exclusions, it needs to be reviewed again.
       </p>}
 
-      <section className="detail-card" id="project-status" aria-label="Project">
+      {bid.status === 'lost' && <section className="detail-card" aria-label="Project">
         <div className="detail-fields is-project">
-          <Field label="Project name" error={invalid.name}>
-            <input value={bid.name} readOnly={!canEdit} aria-invalid={!!invalid.name} onChange={(e) => patch({ name: e.target.value })} className="input" />
-          </Field>
-        <Field label="Status">
-          <select
-            className="input"
-            value={bid.status}
-            disabled={!canEdit || busy || saves.pending > 0 || archiveBusy}
-            onChange={(e) => {
-              const status = e.target.value as BidStatus
-              if (status === 'won') {
-                setWinner(suggestedWinner(gcs))
-                return
-              }
-              if (bid.status === 'won') setLeavingWon(status)
-              else changeStatus(status)
-            }}
-          >
-            {STATUSES.map(s => <option key={s.value} value={s.value} disabled={s.value === 'won' && (!contractorsReady || archiveState.archived)}>{s.label}</option>)}
-          </select>
-        </Field>
-        {bid.status === 'lost' && (
           <Field label="Why did we lose it?" wide>
             <input
               value={bid.lost_reason ?? ''}
@@ -288,14 +267,13 @@ export default function BidDetail() {
               className="input"
             />
           </Field>
-        )}
         </div>
-      </section>
+      </section>}
 
       {archiveState.archived && bid.status !== 'won' && <p className="text-sm">Restore this archived bid before marking it won.</p>}
       {winner !== null && <Modal title="Mark bid as won" onClose={closeConversion}>
         <div className="space-y-4 p-5">
-          <p className="font-semibold break-words"><span className="code-text">{bid.job_number}</span> / {bid.name}</p>
+          <p className="font-semibold break-words"><span className="code-text">{bid.job_number}</span> / {projectName}</p>
           <label className="block text-sm">Winning contractor or client
             <select className="input w-full" value={winner} disabled={busy} onChange={e => setWinner(e.target.value)} data-modal-autofocus>
               <option value="">Choose a contractor</option>
@@ -444,13 +422,6 @@ export default function BidDetail() {
           {archiveError && <p role="alert" className="mt-2 text-sm">{archiveError}</p>}
         </div>
       )}
-      {leavingWon && <ConfirmDialog
-        title="Move this job back to a bid?"
-        message={`${bid.name} will leave your Jobs list and change to ${STATUSES.find(s => s.value === leavingWon)?.label}. You can mark it won again later.`}
-        confirmLabel="Change status"
-        onConfirm={() => { changeStatus(leavingWon); setLeavingWon(null) }}
-        onCancel={() => setLeavingWon(null)}
-      />}
       {confirmArchive && <ConfirmDialog
         title={archiveState.archived ? 'Restore bid' : 'Archive bid'}
         message={archiveBusy ? 'Saving…' : archiveError ?? (archiveState.archived
@@ -464,7 +435,7 @@ export default function BidDetail() {
       {confirmDuplicate && (
         <ConfirmDialog
           title="Duplicate bid"
-          message={`Copy "${bid.name}" into a new bid? You get the same rooms, line items, finishes, and hardware picks under a new job number, starting at Received. Revisions, plans, receipts, time, and change orders stay with the original.`}
+          message={`Copy "${projectName}" into a new bid? You get the same rooms, line items, finishes, and hardware picks under a new job number, starting at Received. Revisions, plans, receipts, time, and change orders stay with the original.${bid.shop_rate_override != null && !isAdmin ? ' This bid has its own shop rate, which only an admin can set, so the copy is priced at the company rate.' : ''}`}
           confirmLabel="Duplicate"
           onConfirm={() => void duplicate()}
           onCancel={() => setConfirmDuplicate(false)}
@@ -473,7 +444,7 @@ export default function BidDetail() {
       {confirmDelete && (
         <ConfirmDialog
           title="Delete bid"
-          message={`Delete bid ${bid.job_number} — ${bid.name}? This can't be undone.`}
+          message={`Delete bid ${bid.job_number} — ${projectName}? This can't be undone.`}
           onConfirm={() => void remove()}
           onCancel={() => setConfirmDelete(false)}
         />
@@ -484,7 +455,6 @@ export default function BidDetail() {
 
 /** Database columns for people are whole numbers. */
 function checkDetail(field: string, value: unknown): string | null {
-  if (field === 'name' && !String(value ?? '').trim()) return 'Enter a project name to save this.'
   if (field === 'due_at' && value) {
     const year = new Date(String(value)).getFullYear()
     return year < 2000 || year > 2100 ? 'Check the year.' : null

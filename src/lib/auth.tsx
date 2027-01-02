@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
+import { setShopLogin } from './priceFree'
 import { stopAlerts } from './phoneAlerts'
 import type { Profile, Role } from './types'
 
@@ -14,10 +15,14 @@ interface AuthState {
   canEdit: boolean
   /** admin, estimator, or PM — may manage schedules, order checks, receipts */
   canSchedule: boolean
+  /** the people who run orders, plus the shop — may say an order arrived */
+  canReceive: boolean
   /** admin, estimator, or office — may set up and edit bids/jobs (not estimates) */
   canManageBids: boolean
   /** office role: receipts + bid setup + team time, no estimates or profit */
   isOffice: boolean
+  /** the shared shop login: jobs, hours and deliveries */
+  isShop: boolean
   /** admin / estimator / pm see dollar amounts; office and viewer don't */
   seesMoney: boolean
   /** the account's true role (ignores view-as) */
@@ -35,8 +40,10 @@ const AuthContext = createContext<AuthState>({
   isAdmin: false,
   canEdit: false,
   canSchedule: false,
+  canReceive: false,
   canManageBids: false,
   isOffice: false,
+  isShop: false,
   seesMoney: false,
   realRole: null,
   viewAs: null,
@@ -78,6 +85,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .single()
       .then(({ data }) => {
         if (!cancelled) {
+          setShopLogin((data as Profile | null)?.role === 'shop')
           setProfile((data as Profile) ?? null)
           setLoading(false)
         }
@@ -93,6 +101,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!session || !supabase) return
     const { data, error } = await supabase.from('profiles').select('*').eq('id', session.user.id).single()
     if (error) throw error
+    setShopLogin((data as Profile).role === 'shop')
     setProfile(data as Profile)
   }
   // view-as only applies to real admins, and only changes what the UI shows
@@ -106,8 +115,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isAdmin: role === 'admin',
         canEdit: role === 'admin' || role === 'estimator',
         canSchedule: role === 'admin' || role === 'estimator' || role === 'pm',
+        canReceive: role === 'admin' || role === 'estimator' || role === 'pm' || role === 'shop',
         canManageBids: role === 'admin' || role === 'estimator' || role === 'office',
         isOffice: role === 'office',
+        isShop: role === 'shop',
         seesMoney: role === 'admin' || role === 'estimator' || role === 'pm',
         realRole,
         viewAs: realRole === 'admin' ? viewAs : null,

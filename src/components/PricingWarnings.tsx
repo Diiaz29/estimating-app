@@ -29,14 +29,16 @@ export default function PricingWarnings({ groups, canEdit, disabled, onJump, onR
     } finally { setBusy(false) }
   }
   return <details className="estimate-warnings print:hidden">
-    <summary><UiIcon name="warning" /> Pricing warnings
-      {missing.length > 0 && <span>{missing.length} missing</span>}
-      {stale.length > 0 && <span>{stale.length} older {stale.length === 1 ? 'price' : 'prices'}</span>}
+    <summary><UiIcon name="warning" /> <span className={missing.length ? 'is-missing' : undefined}>{[
+      missing.length > 0 && `${missing.length} missing ${missing.length === 1 ? 'price' : 'prices'}`,
+      stale.length > 0 && `${stale.length} older ${stale.length === 1 ? 'price' : 'prices'}`,
+    ].filter(Boolean).join(' and ')} to check</span>
     </summary>
     {([['Missing prices, quotes or selections', missing], ['Older prices', stale]] as const).map(([title, issues]) => issues.length > 0 &&
       <section key={title} aria-label={title}>
         <div className="warning-heading">
-          <h3>{title}</h3>
+          {/* The line above already says it when there is only one kind */}
+          <h3 className={missing.length && stale.length ? undefined : 'sr-only'}>{title}</h3>
           {issues === stale && canEdit && refs.length > 1 &&
             <button type="button" className="index-secondary" disabled={busy || disabled} onClick={() => void confirm(refs)}>Confirm all {refs.length} prices</button>}
         </div>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { costRateBreakdown } from '../lib/costAllocation'
 import { hourlyCostRateValues } from '../lib/hourlyCostRates'
 import { fmtMoney } from '../lib/format'
+import Panel from './Panel'
 import { useAutosave } from '../lib/useAutosave'
 
 interface Rates { labor: string; overhead: string }
@@ -37,25 +38,24 @@ export default function HourlyCostRates({ settings, onSave }: {
   }
   let preview: number | null = null
   try { preview = hourlyCostRateValues(labor, overhead).combined } catch { /* Keep incomplete drafts editable. */ }
-  return <section className="rounded-lg border-2 border-slate-800 bg-white p-4">
-    <h2 className="text-sm font-semibold">Hourly job costs</h2>
-    <p className="mt-1 text-sm text-slate-500">Set labor and overhead separately. Jobs use their sum for shop and installation hours.</p>
-    <form className="mt-4 space-y-3" onSubmit={event => { event.preventDefault(); void saver.flush() }}
+  return <Panel title="Hourly job costs">
+    <p className="panel-text">What an hour costs you. Jobs use the two together for shop and installation hours.</p>
+    <form className="space-y-3" onSubmit={event => { event.preventDefault(); void saver.flush() }}
       onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) saver.leave() }}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block text-sm">Labor cost ($/hr)
+        <label className="panel-field">Labor cost ($/hr)
           <input className="input mt-1" type="number" min="0" step="0.01" aria-invalid={!!invalid.rates} value={labor}
             onChange={event => change({ labor: event.target.value })} />
         </label>
-        <label className="block text-sm">Overhead cost ($/hr)
+        <label className="panel-field">Overhead cost ($/hr)
           <input className="input mt-1" type="number" min="0" step="0.01" aria-invalid={!!invalid.rates} value={overhead}
             onChange={event => change({ overhead: event.target.value })} />
         </label>
       </div>
       <div className="flex justify-between gap-3 border-t border-slate-200 pt-3 text-sm font-semibold"><span>Combined cost</span><span className="tabular-nums">{preview == null ? '—' : `${fmtMoney(preview)}/hr`}</span></div>
-      <p className="text-xs text-slate-500">Both rates save when you leave this box. That changes calculated costs and profit on jobs using current settings. Customer prices and saved revisions stay the same. Annual expense estimates remain unchanged.</p>
+      <p className="text-xs text-slate-500">Saves when you leave this box, and changes the cost and profit shown on jobs. Customer prices and saved revisions stay the same.</p>
       {invalid.rates && <p role="alert" className="detail-field-error">{invalid.rates}</p>}
       {status === 'saved' && <p className="text-sm text-emerald-700">Hourly rates saved.</p>}
     </form>
-  </section>
+  </Panel>
 }

@@ -1,0 +1,40 @@
+/* Small text effects that say something: a match in a search, a copy that worked, a line through what's done, and the
+   largest text opening up (Found.tsx, CopyButton.tsx, OrderSheet.tsx, lib/useOpenUp.ts). */
+.found { margin:0 -3px; padding:1px 3px; border-radius:5px; color:inherit; background:linear-gradient(var(--found), var(--found)) no-repeat; -webkit-box-decoration-break:clone; box-decoration-break:clone; }
+.zaid-app { --found:rgb(199 178 153 / .55); }
+.zaid-app.dark { --found:rgb(199 178 153 / .34); }
+
+.zaid-app .copy-button { display:inline-grid; align-items:center; justify-items:center; white-space:nowrap; }
+.copy-button > span { grid-area:1 / 1; display:inline-flex; align-items:center; gap:6px; }
+.copy-button > span + span, .copy-button.is-copied > span { opacity:0; }
+.copy-button.is-copied > span + span { opacity:1; }
+.zaid-app .copy-button.is-copied:not(.light-doc *) { background:var(--z-accent); color:var(--z-on-accent); }
+
+.sheet-name { background:linear-gradient(currentColor, currentColor) 0 58% / 0 1.5px no-repeat; }
+.sheet-name.sheet-done { color:var(--z-muted); background-size:100% 1.5px; }
+
+.dash-head > div:has(> .dash-headline), .project-clock { position:relative; }
+.open-bar { position:absolute; width:4px; border-radius:2px; background:var(--z-accent); pointer-events:none; }
+
+/* Three dots while the plans are being read. */
+.wait-dots { flex:none; display:inline-flex; align-items:center; gap:4px; height:1.5em; }
+.wait-dots > i { width:6px; height:6px; border-radius:50%; background:var(--z-accent); }
+
+@media (prefers-reduced-motion:no-preference) {
+  .found { animation:found-in 220ms var(--z-ease, ease-out) backwards; }
+  /* This list is drawn again at every letter, so its highlights just appear. */
+  .assembly-results .found { animation:none; }
+  @keyframes found-in { from { background-size:0 100%; } }
+  .copy-button > span { transition:opacity 140ms ease-out, translate 260ms var(--z-ease); }
+  .copy-button > span + span { translate:0 8px; }
+  .copy-button.is-copied > span { translate:0 -8px; }
+  .copy-button.is-copied > span + span { translate:0 0; }
+  .sheet-name { transition:background-size 360ms var(--z-ease), color 360ms ease-out; }
+  .wait-dots > i { animation:wait-dot 1.1s ease-in-out infinite; }
+  .wait-dots > i:nth-child(2) { animation-delay:140ms; }
+  .wait-dots > i:nth-child(3) { animation-delay:280ms; }
+  @keyframes wait-dot { 0%, 60%, 100% { translate:0 0; opacity:.45; } 30% { translate:0 -5px; opacity:1; } }
+}
+/* Backgrounds are left off paper and high-contrast screens, so the line is a real one there. */
+@media print { .sheet-name.sheet-done { background:none; text-decoration:line-through; } .found { background:none; } .open-bar { display:none; } :has(> .open-bar) > * { clip-path:none !important; } }
+@media (forced-colors:active) { .sheet-name.sheet-done { text-decoration:line-through; } }

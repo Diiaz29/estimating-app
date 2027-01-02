@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { contractorLabel, contractorsByBid, matchesSearch, openBidOrder, parseSort, sortParam, sortProjects } from './projectList'
+import { contractorLabel, contractorsByBid, groupActiveJobs, groupOpenBids, matchesSearch, openBidOrder, parseSort, sortParam, sortProjects } from './projectList'
 import type { Bid } from './types'
 
 const bid = (id: string, fields: Partial<Bid> = {}) => ({ id, name: id, job_number: `26-${id}`, status: 'working', due_at: null, sent_at: null, ...fields }) as Bid
@@ -25,6 +25,13 @@ describe('project lists', () => {
     expect(ids(openBidOrder([
       bid('d', { status: 'sent', sent_at: '2026-12-10', due_at: '2026-12-01' }), bid('c', { status: 'sent', sent_at: '2026-12-02', due_at: '2026-12-09' }),
       bid('x'), bid('b', { due_at: '2027-01-02' }), bid('a', { due_at: '2026-12-25' })]))).toBe('abxcd')
+  })
+  it('splits a list by whose turn it is and leaves out empty groups', () => {
+    const open = [bid('a'), bid('b', { status: 'received' }), bid('c', { status: 'sent' })]
+    expect(groupOpenBids(open).map(g => [g.title, ids(g.bids)])).toEqual([['To price', 'ab'], ['Waiting on the customer', 'c']])
+    expect(groupOpenBids(open.slice(2))).toHaveLength(1)
+    expect(groupActiveJobs(open, null)).toEqual([{ bids: open }])
+    expect(groupActiveJobs(open, new Set(['c'])).map(g => ids(g.bids))).toEqual(['c', 'ab'])
   })
   it('keeps projects without the sorted detail last both ways', () => {
     const list = [bid('a'), bid('b', { due_at: '2027-01-02' }), bid('c', { due_at: '2026-12-25' })]

@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { calculateCapacityEstimates, capacityPlan, type CapacityData } from './capacity'
 import type { CalendarEvent } from './calendar'
-import type { JobTask } from './schedule'
 import type { Area, Assembly, Bid, LineItem } from './types'
 
 vi.mock('./supabase', () => ({ supabase: null }))
@@ -9,16 +8,13 @@ vi.mock('./supabase', () => ({ supabase: null }))
 const job = { id: 'bid', status: 'won', labor_heads: 2, install_heads: 4, adders: { install: true } } as Bid
 function data(shop: number, install = 0): CapacityData {
   return {
-    jobs: [job], holidays: new Set(['2026-12-25', '2027-01-01']), tasks: [],
+    jobs: [job], holidays: new Set(['2026-12-25', '2027-01-01']),
     estimates: new Map([[job.id, { shop, install, rooms: [{ name: 'Kitchen', shop }], confirmed: true, issues: [] }]]),
   }
 }
 
 function event(kind: CalendarEvent['kind'], date: string, end = date): CalendarEvent {
   return { id: kind + date, bid_id: job.id, title: kind, kind, event_date: date, end_date: end, notes: '', event_time: null }
-}
-function task(name: string, date: string, business_days = 1): JobTask {
-  return { id: name, bid_id: job.id, name, start_date: date, business_days, done: false, sort_order: 0 }
 }
 const start = '2026-12-20'
 const plan = (input: CapacityData, events: CalendarEvent[]) => capacityPlan(input, events, start, 3, {}, start)
@@ -59,16 +55,10 @@ describe('capacity by local Sunday through Saturday', () => {
     expect(out.weeks[1].planned).toEqual({ shop: 45, install: 0 })
     expect(out.issues.map(i => i.message).join(' ')).toMatch(/multiple calendar events.*assigned crew.*before shop/)
   })
-  it('gives calendar dates precedence by phase and falls back to matching unfinished tasks', () => {
-    const source = data(18, 64)
-    source.tasks = [task('Manufacture Kitchen', '2026-12-21', 2), task('Install millwork', '2026-12-31', 2), task('Submittals', '2026-12-24')]
-    const out = plan(source, [ready])
-    expect(out.weeks.map(w => w.planned)).toEqual([{ shop: 2, install: 0 }, { shop: 16, install: 32 }, { shop: 0, install: 32 }])
-    expect(out.weeks[2].jobs[0].installSource).toBe('Job schedule')
-    expect(plan(source, []).weeks[0].planned.shop).toBe(18)
-    source.tasks[0].done = true
-    expect(plan(source, []).weeks[0].jobs).toHaveLength(0)
-    expect(plan(source, []).issues).toEqual([])
+  it('leaves work without calendar dates out of the plan and lists it to review', () => {
+    const out = plan(data(18, 64), [ready])
+    expect(out.weeks.map(w => w.planned)).toEqual([{ shop: 2, install: 0 }, { shop: 16, install: 0 }, { shop: 0, install: 0 }])
+    expect(out.issues).toEqual([{ job, kind: 'unscheduled', message: 'Install · 64 h without dates.' }])
   })
   it('preserves unscheduled and unestimated flags and excludes completed jobs', () => {
     const source = data(8)
@@ -95,8 +85,6 @@ describe('capacity by local Sunday through Saturday', () => {
       expect(plan(data(20), [{ ...ready, end_date: end }]).issues[0].kind).toBe('conflict')
     }
     const source = data(18)
-    source.tasks = [task('Manufacture Kitchen', start, Infinity)]
-    expect(plan(source, []).issues[0].kind).toBe('conflict')
     expect(() => capacityPlan(source, [], start, Infinity)).toThrow()
     expect(() => capacityPlan(source, [], start, 1, { [start]: { shop: -1 } })).toThrow()
     expect(() => capacityPlan(source, [], start, 1, { [start]: { install: NaN } })).toThrow()
@@ -141,16 +129,6 @@ describe('capacity crew settings', () => {
     ], start, 1, {}, start, crew)
     expect(weeks[0].days.map(d => d.planned.shop)).toEqual([0, 10, 0, 10, 10, 0, 0])
     expect(weeks[0].days.map(d => d.planned.install)).toEqual([0, 0, 0, 0, 0, 24, 6])
-  })
-
-  it('distributes detailed tasks on selected working days without changing estimated hours', () => {
-    const source = data(18, 36)
-    source.tasks = [task('Manufacture Kitchen', '2026-12-21', 2), task('Install millwork', '2026-12-24', 2)]
-    const { weeks } = capacityPlan(source, [], start, 2, {}, start, crew)
-    expect(weeks[0].days.map(d => d.planned.shop)).toEqual([0, 0, 0, 9, 0, 0, 9])
-    expect(weeks[0].days[6].planned.install).toBe(18)
-    expect(weeks[1].days[0].planned.install).toBe(18)
-    expect(weeks.map(w => w.planned)).toEqual([{ shop: 18, install: 18 }, { shop: 0, install: 18 }])
   })
 })
 
