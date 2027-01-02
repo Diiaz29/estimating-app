@@ -100,10 +100,11 @@
   .zaid-app .fin-groups > [aria-pressed=true] { background:var(--z-accent); }
   .zaid-app .fin-groups > [aria-pressed=true] > * { color:var(--z-on-accent); }
   /* Saying which job a purchase was for. */
-  .fin-places .fin-place { width:376px; }
-  .fin-place > p { margin:0 0 8px; font-size:var(--size-text); line-height:1.5; }
+  .fin-places .fin-place { width:500px; }
+  .fin-place > div { display:flex; align-items:center; justify-content:space-between; gap:8px 12px; }
+  .fin-place p { min-width:0; margin:0; font-size:var(--size-text); line-height:1.5; }
   .fin-place b { color:var(--z-ink); font-weight:600; }
-  .fin-place > div { display:flex; flex-wrap:wrap; gap:8px; }
+  .fin-place div > div { flex:none; display:flex; gap:8px; }
   .zaid-app .fin-place button { min-height:36px; padding:6px 14px; }
   /* Matching QuickBooks jobs to SpotOn jobs. */
   .fin-matches > ul { list-style:none; display:grid; gap:4px; margin:12px 0 0; padding:0; }
