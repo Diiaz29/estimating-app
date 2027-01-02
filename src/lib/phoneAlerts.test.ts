@@ -8,9 +8,10 @@ describe('phone alerts', () => {
     expect(appVersion('Mozilla/5.0 (iPhone)')).toBe(0)
   })
   it('offer each role only what it can get', () => {
-    expect(alertChoices('admin')).toHaveLength(7)
+    expect(alertChoices('admin')).toHaveLength(8)
     expect(alertChoices('shop').map(c => c.kind)).toEqual(['dates', 'receipts'])
     expect(alertChoices('estimator').map(c => c.kind)).toContain('bid_due')
+    expect(alertChoices('office').map(c => c.kind)).toEqual(['bid_status', 'follow_ups', 'dates', 'receipts'])
   })
   it('open only pages of this app', () => {
     expect(alertPath({ path: '/bids/1' })).toBe('/bids/1')

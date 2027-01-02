@@ -16,7 +16,7 @@ revoke all on public.push_devices from anon, authenticated;
 -- A row means "don't send me these", so a new kind of alert is on until someone turns it off.
 create table public.alert_mutes (
   user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
-  kind text not null check (kind in ('bid_due', 'bid_status', 'materials', 'reviews', 'receipts', 'dates', 'change_orders')),
+  kind text not null check (kind in ('bid_due', 'bid_status', 'follow_ups', 'materials', 'reviews', 'receipts', 'dates', 'change_orders')),
   primary key (user_id, kind)
 );
 alter table public.alert_mutes enable row level security;
@@ -168,6 +168,22 @@ begin
       '/bids/' || r.id, 'due:' || r.id || ':' || r.due::date || ':' || v_today);
   end loop;
 
+  -- The same dates as "Follow up" on Today (followUpSummary in proposalFollowUps.ts): the latest one
+  -- picked since the bid was sent, or the usual number of days after sending.
+  for r in
+    select b.id, b.job_number || ' ' || b.name as job, a.estimator_id
+    from public.bids b left join public.bid_estimator_assignments a on a.bid_id = b.id
+    where b.status = 'sent' and not exists (select 1 from public.bid_archives x where x.bid_id = b.id)
+      and v_today = coalesce(
+        (select f.next_on from public.bid_followups f
+          where f.bid_id = b.id and f.next_on is not null and f.created_at >= coalesce(b.sent_at, '-infinity') order by f.created_at desc limit 1),
+        ((b.sent_at + coalesce(b.followup_days, (select value from public.settings where key = 'followup_days'), 7) * interval '24 hours') at time zone c_zone)::date)
+  loop
+    perform private.queue_alert(
+      private.people_with_role('admin', 'office') || case when r.estimator_id is null then private.people_with_role('estimator') else array[r.estimator_id] end,
+      'follow_ups', r.job, 'Time to follow up on this bid.', '/bids/' || r.id || '#follow-ups', 'follow:' || r.id || ':' || v_today);
+  end loop;
+
   for r in
     select e.id, e.kind, e.event_date, private.job_label(e.bid_id) as job from public.calendar_events e
     where e.kind in ('build', 'install') and e.deleted_at is null and e.event_date = v_today + 1
@@ -203,8 +219,18 @@ $$;
 revoke all on function public.claim_phone_alerts(), public.finish_phone_alerts(bigint[], text[]) from public, anon, authenticated;
 grant execute on function public.claim_phone_alerts(), public.finish_phone_alerts(bigint[], text[]) to service_role;
 
+-- The password the database sends with each call is made below and never leaves the vault.
+-- The function asks here whether the one it was given is right.
+create function public.is_alerts_key(p_key text) returns boolean
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  return coalesce(length(p_key) > 20 and p_key = (select decrypted_secret from vault.decrypted_secrets where name = 'alerts_key'), false);
+end $$;
+revoke all on function public.is_alerts_key(text) from public, anon, authenticated;
+grant execute on function public.is_alerts_key(text) to service_role;
+
 -- Wakes the send-alerts function when something is waiting. Does nothing until its
--- address and password are saved in the vault as alerts_url and alerts_key.
+-- address is saved in the vault as alerts_url.
 create function private.run_phone_alerts() returns void
 language plpgsql security definer set search_path = '' as $$
 declare v_url text; v_key text;
@@ -227,6 +253,9 @@ begin
   if exists (select 1 from pg_available_extensions where name = 'pg_cron') then
     create extension if not exists pg_cron;
     create extension if not exists pg_net;
+    if not exists (select 1 from vault.secrets where name = 'alerts_key') then
+      perform vault.create_secret(replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''), 'alerts_key');
+    end if;
     perform cron.schedule('phone-alerts', '* * * * *', 'select private.run_phone_alerts()');
   end if;
 end $$;

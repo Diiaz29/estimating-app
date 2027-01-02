@@ -4,11 +4,12 @@ import { inApp } from './nativeApp'
 import { supabase } from './supabase'
 import type { Role } from './types'
 
-export type AlertKind = 'bid_due' | 'bid_status' | 'materials' | 'reviews' | 'receipts' | 'dates' | 'change_orders'
+export type AlertKind = 'bid_due' | 'bid_status' | 'follow_ups' | 'materials' | 'reviews' | 'receipts' | 'dates' | 'change_orders'
 interface AlertChoice { kind: AlertKind; label: string; detail: string; roles?: Role[] }
 const CHOICES: AlertChoice[] = [
   { kind: 'bid_due', label: 'Bids coming due', detail: '3 days before, and the morning it is due', roles: ['admin', 'estimator'] },
   { kind: 'bid_status', label: 'Bid status', detail: 'When a bid is sent, won, lost or moved', roles: ['admin', 'estimator', 'pm', 'office'] },
+  { kind: 'follow_ups', label: 'Follow-ups', detail: 'The morning a sent bid is due for a follow-up', roles: ['admin', 'estimator', 'office'] },
   { kind: 'reviews', label: 'Approvals', detail: 'Bids to approve, and answers on yours', roles: ['admin', 'estimator'] },
   { kind: 'materials', label: 'New materials', detail: 'When someone asks for materials', roles: ['admin', 'estimator', 'pm'] },
   { kind: 'change_orders', label: 'Change orders', detail: 'When one is approved', roles: ['admin', 'estimator', 'pm'] },

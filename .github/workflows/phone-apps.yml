@@ -1,9 +1,16 @@
 name: Phone apps
 
 # Builds the iPhone and Android apps and opens each one, so a change that breaks
-# them shows up here. Nothing is sent to a store.
+# them shows up here. Nothing is sent to a store unless someone runs it by hand
+# and picks TestFlight.
 on:
   workflow_dispatch:
+    inputs:
+      send_to:
+        description: Where to send the iPhone app
+        type: choice
+        options: [nowhere, testflight]
+        default: nowhere
   pull_request:
     paths:
       - 'android/**'
@@ -27,6 +34,7 @@ env:
 
 jobs:
   android:
+    if: inputs.send_to != 'testflight'
     runs-on: ubuntu-latest
     concurrency: { group: "phone-apps-android-${{ github.ref }}", cancel-in-progress: true }
     timeout-minutes: 40
@@ -37,18 +45,21 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - run: npm ci
-      - name: Build the app
+      - name: Build the app, and the unsigned copy for Google Play
         run: |
           npx cap sync android
-          cd android && ./gradlew --no-daemon assembleDebug
+          cd android && ./gradlew --no-daemon assembleRelease bundleRelease assembleDebug -PappBuild=${{ github.run_number }}
           mkdir -p "$RUNNER_TEMP/out"
-          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/out/SpotOnBid.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/out/SpotOnBid-unsigned.aab"
+          # Android's own test signature, so the finished app can be opened below.
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" sign --ks ~/.android/debug.keystore --ks-pass pass:android \
+            --out "$RUNNER_TEMP/out/SpotOnBid.apk" app/build/outputs/apk/release/app-release-unsigned.apk
       - name: Build a copy that shows this change instead of the live site
         run: |
           npm run build
           node mobile/use-this-copy.mjs
           npx cap sync android
-          cd android && ./gradlew --no-daemon assembleDebug
+          cd android && ./gradlew --no-daemon assembleDebug -PappBuild=${{ github.run_number }}
           cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/this-change.apk"
       - uses: actions/upload-artifact@v4
         with: { name: android-app, path: '${{ runner.temp }}/out' }
@@ -80,8 +91,9 @@ jobs:
         with: { name: android-screenshots, path: '${{ runner.temp }}/shots' }
 
   iphone:
-    # Not xcode-27: GitHub gave up twice on finding a free one (December 2026).
-    runs-on: macos-26
+    # Apple only takes apps made with Xcode 27 from April 2027.
+    if: inputs.send_to != 'testflight'
+    runs-on: xcode-27
     concurrency: { group: "phone-apps-iphone-${{ github.ref }}", cancel-in-progress: true }
     timeout-minutes: 40
     steps:
@@ -102,14 +114,15 @@ jobs:
           npm run build
           node mobile/use-this-copy.mjs
           build this-change
-      - name: Check it also builds for real iPhones
+      - name: Check the copy for real iPhones also builds
         run: |
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos \
-            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/build" CODE_SIGNING_ALLOWED=NO -quiet build
+          git checkout -- capacitor.config.json && npx cap sync ios
+          mobile/archive-iphone.sh "$RUNNER_TEMP/SpotOnBid.xcarchive" ${{ github.run_number }}
       - name: Open both on a pretend phone
         run: |
           mkdir -p "$RUNNER_TEMP/shots"
-          PHONE=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for v in json.load(sys.stdin)['devices'].values() for d in v if d['name'].startswith('iPhone')][-1])")
+          # Not the folding iPhone Duo: it has two screens, and a picture needs one.
+          PHONE=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for v in json.load(sys.stdin)['devices'].values() for d in v if d['name'].startswith('iPhone') and 'Duo' not in d['name']][-1])")
           xcrun simctl boot "$PHONE" && xcrun simctl bootstatus "$PHONE"
           for app in live this-change; do
             xcrun simctl install "$PHONE" "$RUNNER_TEMP/$app/App.app"
@@ -121,3 +134,43 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: iphone-screenshots, path: '${{ runner.temp }}/shots' }
+
+  testflight:
+    if: github.event_name == 'workflow_dispatch' && inputs.send_to == 'testflight'
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - name: Check the Apple account is ready
+        env:
+          APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          APPLE_ISSUER_ID: ${{ secrets.APPLE_ISSUER_ID }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+        run: |
+          TEAM=$(node mobile/apple-team.mjs)
+          echo "TEAM=$TEAM" >> "$GITHUB_ENV"
+      - run: npm ci
+      - name: Build the app
+        run: |
+          npx cap sync ios
+          mobile/archive-iphone.sh "$RUNNER_TEMP/SpotOnBid.xcarchive" ${{ github.run_number }}
+      - name: Sign it and send it to TestFlight
+        env:
+          APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          APPLE_ISSUER_ID: ${{ secrets.APPLE_ISSUER_ID }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+        run: |
+          KEY="$RUNNER_TEMP/apple.p8"; trap 'rm -f "$KEY"' EXIT
+          (umask 077; printf '%s\n' "$APPLE_API_KEY" > "$KEY")
+          OPTIONS="$RUNNER_TEMP/options.plist"
+          plutil -create xml1 "$OPTIONS"
+          plutil -insert method -string app-store-connect "$OPTIONS"
+          plutil -insert destination -string upload "$OPTIONS"
+          plutil -insert signingStyle -string automatic "$OPTIONS"
+          plutil -insert teamID -string "$TEAM" "$OPTIONS"
+          plutil -insert manageAppVersionAndBuildNumber -bool false "$OPTIONS"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/SpotOnBid.xcarchive" -exportPath "$RUNNER_TEMP/sent" \
+            -exportOptionsPlist "$OPTIONS" -allowProvisioningUpdates -authenticationKeyPath "$KEY" \
+            -authenticationKeyID "$(echo $APPLE_KEY_ID)" -authenticationKeyIssuerID "$(echo $APPLE_ISSUER_ID)"

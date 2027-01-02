@@ -13,7 +13,7 @@ android {
     defaultConfig {
         applicationId "com.spotonbid.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
+        versionCode((findProperty('appBuild') ?: '1') as int)
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
