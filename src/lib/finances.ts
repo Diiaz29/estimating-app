@@ -20,6 +20,8 @@ export interface Books {
   cards: Account[]
   months: MonthTotals[]
   jobs: BookJob[]
+  /** QuickBooks jobs with nothing invoiced or spent yet. Missing from a copy of the books kept since before this was added. */
+  quietJobs?: Pick<BookJob, 'id' | 'name' | 'customer'>[]
   invoices: Invoice[]
   payments: Payment[]
   quotes: Quote[]

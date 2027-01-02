@@ -118,6 +118,18 @@
   .match-job li > button > span { color:var(--z-muted); }
   .zaid-app .match-job li > button:not(:disabled):hover, .zaid-app .match-job li > [aria-pressed=true] { background:var(--z-soft); }
   .match-job li > button:disabled > b { color:var(--z-muted); font-weight:500; }
+  /* The look-over before jobs go to QuickBooks. */
+  .send-jobs > ul { list-style:none; display:grid; margin:16px 0 0; padding:0 20px; max-height:52svh; overflow-y:auto; overscroll-behavior:contain; }
+  .send-jobs > ul > li { display:grid; gap:8px; padding:14px 0; font-size:var(--size-text); line-height:1.5; }
+  .send-jobs > ul > li + li { border-top:1px solid var(--z-line); }
+  .send-jobs li > div { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; color:var(--z-muted); }
+  .send-jobs li > div > span { min-width:0; overflow-wrap:anywhere; }
+  .send-jobs li p { display:flex; flex-wrap:wrap; gap:8px; margin:0; }
+  .send-jobs b { color:var(--z-ink); font-weight:600; }
+  .send-jobs > .fin-quiet { margin:8px 0 0; padding:0 20px; }
+  .send-done { padding:12px 20px 0; color:var(--z-muted); font-size:var(--size-text); line-height:1.5; }
+  .send-done > :is(p, ul) { margin:0 0 8px; }
+  .send-done > ul { padding-left:18px; list-style:disc; color:var(--z-ink); }
   .fin-about { max-width:80ch; margin:0; padding:0 20px 14px; color:var(--z-muted); font-size:var(--size-text); line-height:1.5; }
   .zaid-app .finances .records-more > .index-secondary { min-height:40px; }
   .zaid-app .app-modal textarea.fin-message { width:calc(100% - 40px); margin:16px 20px 0; height:260px; min-height:140px; padding:12px 14px; border-radius:12px; line-height:1.5; resize:vertical; }

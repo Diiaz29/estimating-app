@@ -1,4 +1,4 @@
-// Signing in to QuickBooks and asking it questions. It only ever reads: every call to the books is a GET.
+// Signing in to QuickBooks and asking it questions. Only send-jobs changes anything there; everything else is a GET.
 // Keys live in Supabase's function secrets; tokens are kept encrypted in `quickbooks_connection`, which no login can read.
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 import { buildBooks, type Source } from './books.ts'
@@ -20,6 +20,11 @@ export const json = (status: number, body: Record<string, unknown>) =>
 
 /** QuickBooks no longer accepts the connection, so an admin has to sign in again. */
 export class Reconnect extends Error {}
+/** QuickBooks wouldn't save a change. `code` is its own number for why. */
+export class Refused extends Error {
+  code: string
+  constructor(code: string) { super(`QuickBooks refused the change (${code || 'no code'})`); this.code = code }
+}
 
 type Db = ReturnType<typeof createClient>
 /** Answers a signed-in admin's POST, and nobody else's. */
@@ -134,8 +139,8 @@ async function accessToken(db: Db, row: Connection) {
   }
 }
 
-const PAGE = 1000
-export async function readBooks(db: Db, row: Connection, year: number, today: string) {
+/** Reads from, and saves to, the connected company. */
+export async function ask(db: Db, row: Connection) {
   const token = await accessToken(db, row)
   async function get(path: string, query: Record<string, string>) {
     const response = await fetch(`${api}/v3/company/${row.realm_id}/${path}?${new URLSearchParams({ ...query, minorversion: '75' })}`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } })
@@ -145,6 +150,21 @@ export async function readBooks(db: Db, row: Connection, year: number, today: st
     if (response.status === 401 || response.status === 403) throw new Reconnect()
     throw new Error(`QuickBooks answered ${response.status}`)
   }
+  async function post(path: string, body: unknown) {
+    const response = await fetch(`${api}/v3/company/${row.realm_id}/${path}?minorversion=75`, { method: 'POST', body: JSON.stringify(body), headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', 'Content-Type': 'application/json' } })
+    if (response.ok) return response.json()
+    const fault = await response.json().catch(() => null)
+    const code = String(fault?.Fault?.Error?.[0]?.code ?? '')
+    console.error('quickbooks post', path, response.status, code, response.headers.get('intuit_tid'))
+    if (response.status === 401 || response.status === 403) throw new Reconnect()
+    throw new Refused(code)
+  }
+  return { get, post }
+}
+
+const PAGE = 1000
+export async function readBooks(db: Db, row: Connection, year: number, today: string) {
+  const { get } = await ask(db, row)
   async function all<T>(entity: string, where = ''): Promise<T[]> {
     const rows: T[] = []
     for (let start = 1; ; start += PAGE) {
@@ -166,5 +186,7 @@ export async function readBooks(db: Db, row: Connection, year: number, today: st
   const source = { customers, accounts, items, invoices, salesReceipts, creditMemos, refundReceipts, deposits, payments, estimates, purchases, bills, vendorCredits, journals, profitAndLoss, balanceSheet } as Source
   return buildBooks(source, year, today)
 }
+/** The next page to open asks QuickBooks again instead of using the kept copy. */
+export const forget = (db: Db) => update(db, { books_at: null })
 export const remember = (db: Db, books: Record<string, unknown>, year: number) =>
   update(db, { books, books_year: year, books_at: new Date().toISOString() })

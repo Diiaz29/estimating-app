@@ -54,7 +54,7 @@ export function bookkeeperSheet(charges: (Charge & { answer?: ChargeJob })[], jo
     const job = jobs.find(j => j.id === c.answer?.bid_id)
     if (!job) return []
     const link = links.find(l => l.bid_id === job.id)
-    const book = books.jobs.find(j => j.id === link?.quickbooks_job_id)
+    const book = [...books.jobs, ...(books.quietJobs ?? [])].find(j => j.id === link?.quickbooks_job_id)
     return [[cell(c.date), cell(c.vendor), c.amount.toFixed(2), cell(c.account), cell(c.note), cell(jobLabel(job)), cell(book ? book.name === book.customer ? book.name : `${book.customer}: ${book.name}` : '')]]
   })
   // The mark at the front tells Excel the text is UTF-8.

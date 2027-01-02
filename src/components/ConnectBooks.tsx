@@ -4,7 +4,7 @@ import type { BooksStatus } from '../lib/useBooks'
 import { ListEmpty } from './ListBits'
 
 const SAYS: Record<Exclude<BooksStatus, 'connected'>, [string, string]> = {
-  not_connected: ['Connect your QuickBooks', 'Sign in to QuickBooks once and cash, open invoices and profit show up here. SpotOn only reads your books. It never changes them.'],
+  not_connected: ['Connect your QuickBooks', 'Sign in to QuickBooks once and cash, open invoices and profit show up here. SpotOn only changes one thing in your books: the job on a purchase, and only when you press Send.'],
   reconnect: ['QuickBooks needs you to sign in again', 'QuickBooks ended the connection, which it does from time to time. Sign in again to bring your numbers back.'],
   not_ready: ['QuickBooks isn’t set up yet', 'SpotOn still needs its QuickBooks keys before you can connect.'],
   failed: ['QuickBooks didn’t answer', 'Your numbers couldn’t be loaded. Try again in a minute.'],
