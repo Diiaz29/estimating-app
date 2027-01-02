@@ -26,6 +26,8 @@ describe('job reporting', () => {
     expect(receiptInList(receipt, jobs, true, '')).toBe(true)
     expect(receiptInList({...receipt, bid_id:'open'}, jobs, false, '')).toBe(true)
     expect(receiptInList({...receipt, bid_id:null, is_overhead:true}, jobs, false, '')).toBe(true)
+    expect(receiptInList({...receipt, bid_id:null}, jobs, false, '')).toBe(true)
+    expect(receiptInList({...receipt, bid_id:'gone'}, jobs, true, '')).toBe(false)
   })
   it('identifies shop workers without time by ID even if two names match', () => {
     const crew = ['1','2'].map(id => ({ id, first_name:'A', last_name:'Lee' }))

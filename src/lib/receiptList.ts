@@ -20,6 +20,8 @@ export interface Receipt {
   needs_card_review: boolean
   uploaded_by: string | null
   charge_id?: string | null
+  /** the QuickBooks purchase it belongs to, when it was added on Accounting */
+  quickbooks_charge_id?: string | null
   /** who it is for; empty = whoever uploaded it */
   purchased_by?: string | null
   created_at: string

@@ -55,7 +55,8 @@ export function receiptInList(
   jobs: ReadonlyMap<string, { completed_at?: string | null }>,
   showCompleted: boolean, selectedJob: string,
 ) {
-  if (receipt.is_overhead) return true
-  const job = receipt.bid_id ? jobs.get(receipt.bid_id) : undefined
+  // One added to a purchase waits with no job until somebody picks it.
+  if (receipt.is_overhead || !receipt.bid_id) return true
+  const job = jobs.get(receipt.bid_id)
   return !!job && (showCompleted || !job.completed_at || selectedJob === receipt.bid_id)
 }

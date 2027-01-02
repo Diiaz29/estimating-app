@@ -40,9 +40,9 @@ export default function ReceiptList({ query, rows, by, span, jobs, cards, cardNa
     }
     if (by === 'card') return cardName(key) ?? 'No card'
     const job = jobs.get(key)
-    return job ? <Link to={`/bids/${key}/actuals`}>{job.name}</Link> : 'Overhead'
+    return job ? <Link to={`/bids/${key}/actuals`}>{job.name}</Link> : key === 'none' ? 'No job yet' : 'Overhead'
   }
-  const place = (r: Receipt) => r.is_overhead ? 'Overhead' : jobs.get(r.bid_id ?? '')?.name ?? 'No job'
+  const place = (r: Receipt) => r.is_overhead ? 'Overhead' : jobs.get(r.bid_id ?? '')?.name ?? 'No job yet'
   const mark = (text: string | null | undefined) => text ? <Found query={query} words>{text}</Found> : null
   const year = new Date().getFullYear()
   const day = (iso: string) => parseDay(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(parseDay(iso).getFullYear() !== year && { year: 'numeric' }) })
