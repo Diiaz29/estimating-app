@@ -841,7 +841,8 @@ export default function Receipts() {
         <ReceiptDetails
           key={opened.id}
           receipt={opened}
-          place={opened.is_overhead ? 'Overhead' : !opened.bid_id ? 'No job yet. Pick it in Accounting, under No job yet.' : <Link to={`/bids/${opened.bid_id}/actuals`}>{jobById.get(opened.bid_id ?? '')?.name ?? 'Job'}</Link>}
+          place={opened.bid_id ? <Link to={`/bids/${opened.bid_id}/actuals`}>{opened.quickbooks_charge_id ? jobById.get(opened.bid_id)?.name ?? 'Job' : 'See this job\'s costs'}</Link> : opened.quickbooks_charge_id ? opened.is_overhead ? 'Overhead' : 'No job yet. Pick it in Accounting, under No job yet.' : null}
+          jobs={opened.quickbooks_charge_id ? undefined : jobs.map((j) => ({ id: j.id, name: `${j.job_number} ${j.name}` }))}
           categories={categories}
           cards={reconciles ? methods.filter((m) => m.active || m.id === opened.payment_method_id) : undefined}
           people={reconciles ? people.map((p) => ({ id: p.id, name: profileName(p) })) : undefined}

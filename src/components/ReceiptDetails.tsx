@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { filedUnder, type BookCategory } from '../lib/bookCategories'
+import { filedUnder, movedTo, type BookCategory } from '../lib/bookCategories'
 import { categoryName, parseMoney, receiptName, type Receipt } from '../lib/receiptList'
 import CategorySelect from './CategorySelect'
 import Modal from './Modal'
@@ -7,10 +7,12 @@ import Modal from './Modal'
 const shown = (amount: number | null) => amount == null ? '' : Number(amount).toFixed(2)
 
 /** One filed receipt. Every field saves by itself, like the rest of the app. */
-export default function ReceiptDetails({ receipt: r, place, categories, cards, people, personId, status, canDelete, onChange, onView, onDownload, onDelete, onClose }: {
+export default function ReceiptDetails({ receipt: r, place, jobs, categories, cards, people, personId, status, canDelete, onChange, onView, onDownload, onDelete, onClose }: {
   receipt: Receipt
-  /** the job or overhead it is filed under */
+  /** a line about where it is filed */
   place: ReactNode
+  /** the jobs it can move to; left out when it follows a QuickBooks purchase, which has its own job */
+  jobs?: { id: string; name: string }[]
   categories: BookCategory[]
   /** the cards to choose from; left out for people who can't change it */
   cards?: { id: string; name: string }[]
@@ -30,7 +32,7 @@ export default function ReceiptDetails({ receipt: r, place, categories, cards, p
     onClose()
   }
   return <Modal title={receiptName(r)} className="receipt-details" onClose={close}>
-    <p className="receipt-place">{place}</p>
+    {place && <p className="receipt-place">{place}</p>}
     <div className="receipt-fields">
       <label className="is-wide">What it is
         <input className="input" defaultValue={r.note ?? ''} onBlur={e => { const note = e.target.value.trim() || null; if (note !== r.note) onChange({ note }) }} /></label>
@@ -43,6 +45,11 @@ export default function ReceiptDetails({ receipt: r, place, categories, cards, p
         }} /></label>
       <label>Date
         <input className="input" type="date" defaultValue={r.receipt_date ?? ''} onBlur={e => { const day = e.target.value || null; if (day !== r.receipt_date) onChange({ receipt_date: day }) }} /></label>
+      {jobs && <label className="is-wide">Job
+        <select className="input" value={r.is_overhead ? 'overhead' : r.bid_id ?? ''} onChange={e => onChange(movedTo(categories, r, e.target.value === 'overhead' ? null : e.target.value))}>
+          {!r.is_overhead && !r.bid_id && <option value="" disabled>Choose the job</option>}
+          {r.bid_id && !jobs.some(j => j.id === r.bid_id) && <option value={r.bid_id} disabled>Another job</option>}
+          <option value="overhead">Overhead, not for a job</option>{jobs.map(j => <option key={j.id} value={j.id}>{j.name}</option>)}</select></label>}
       <label>Category
         <CategorySelect categories={categories} value={r.quickbooks_category ?? ''} old={categoryName(r)} onPick={name => onChange(filedUnder(categories, name, r.is_overhead))} /></label>
       {cards && <label>Paid with

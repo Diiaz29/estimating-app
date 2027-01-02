@@ -18,6 +18,8 @@
   .zaid-app .receipts-table .is-name > button { max-width:100%; padding:0; color:var(--z-ink); font-size:var(--size-text); font-weight:600; text-align:left; overflow-wrap:anywhere; }
   .receipts-table .is-name > button:hover { text-decoration:underline; text-underline-offset:3px; }
   .zaid-app .receipts-table .is-check { width:1%; padding-inline:20px; text-align:center; white-space:nowrap; }
+  .receipt-buttons { display:flex; justify-content:flex-end; gap:8px; }
+  .zaid-app .receipt-buttons button { min-height:36px; padding:6px 14px; }
   .receipt-check { display:inline-grid; place-items:center; width:40px; height:40px; cursor:pointer; }
 
   /* Checking a new receipt: the picture, then its fields. */

@@ -52,7 +52,7 @@
   }
 
   /* Columns keep their place whatever rows are showing, so pressing a tab never moves the names above them. The name column takes what is left. */
-  @container (min-width:800.1px) {
+  @container (min-width:940.1px) {
     .zaid-app .records > .receipts-table { table-layout:fixed; }
   }
   @container (min-width:660.1px) {
@@ -61,7 +61,7 @@
     .zaid-app .receipts-table .is-name > button { white-space:normal; }
     .receipts-table th:nth-child(5) { width:13%; }
     .zaid-app .receipts-table th.is-check { width:140px; }
-    .receipts-table th:last-child { width:84px; }
+    .receipts-table th:last-child { width:184px; }
   }
   @container (min-width:860.1px) {
     .zaid-app :is(.is-bids, .is-jobs, .price-list) table { table-layout:fixed; }
