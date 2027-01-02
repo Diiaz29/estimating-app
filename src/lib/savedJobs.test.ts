@@ -1,13 +1,20 @@
 import { describe, expect, it } from 'vitest'
-// @ts-expect-error plain JavaScript that ships inside the phone app
-import { dateLine, savedLine, telLink } from '../../mobile/web/saved-jobs.js'
+import noSignalPage from '../../mobile/web/offline.html?raw'
 import { shortcutPath } from './appShortcuts'
 import { buildSavedJobs } from './savedJobs'
 import { toFile } from './sharedFiles'
 
+// The page that ships inside the phone app has its script in it, because Android serves only that one file with no signal.
+const script = /<script type="module">([\s\S]*?)<\/script>/.exec(noSignalPage)![1]
+const { dateLine, savedLine, telLink } = await import(/* @vite-ignore */ `data:text/javascript,${encodeURIComponent(script)}`)
+
 const now = new Date(2027, 0, 2, 9, 5)
 const job = (id: string, name: string) => ({ id, name, job_number: `27-${id}`, address: ' 1 Main St ' })
 const gc = (bid_id: string, id: string, won_through: boolean) => ({ bid_id, won_through, customer: { id, company: `GC ${id}`, phone: '555-0100' } })
+
+describe('the page for no signal', () => {
+  it('asks for no other file', () => expect(noSignalPage).not.toMatch(/<(script|img|link)[^>]*\s(src|href)=/))
+})
 
 describe('the copy kept for no signal', () => {
   const copy = buildSavedJobs(

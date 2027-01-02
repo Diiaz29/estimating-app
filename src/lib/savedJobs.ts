@@ -9,7 +9,7 @@ import { comingDates, shopJobList, type ShopDate } from './shopJobs'
 import { supabase } from './supabase'
 
 /** What the phone app keeps for when there is no signal: active jobs, their dates and who to
- * call. Never a price. mobile/web/saved-jobs.js, which ships inside the app, shows it. */
+ * call. Never a price. mobile/web/offline.html, which ships inside the app, shows it. */
 export interface SavedJobs {
   savedAt: string
   jobs: {
