@@ -18,6 +18,7 @@ import { isReceiptFile, receiptPath, shrinkImage } from '../lib/receiptFile'
 import { receiptInList } from '../lib/jobReporting'
 import { checkedWrite } from '../lib/saveQueue'
 import { requireLoaded, errorMessage } from '../lib/loadResults'
+import ReceiptDrop from '../components/ReceiptDrop'
 import TakePhotoButton from '../components/TakePhotoButton'
 import UiIcon from '../components/UiIcon'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -556,7 +557,8 @@ export default function Receipts() {
         void stageFiles([...e.dataTransfer.files])
       }}
     >
-      {dragging && <p className="receipts-drop print:hidden" aria-hidden="true">Drop the photo or PDF to add it</p>}
+      {/* the box says it, unless it is off the screen */}
+      {dragging && (phone || reportOpen || current || window.scrollY > 200) && <p className="receipts-drop print:hidden" aria-hidden="true">Drop the photo or PDF to add it</p>}
       {error && (
         <p className="receipts-error print:hidden" role="alert">
           <span>{error}</span>
@@ -578,8 +580,12 @@ export default function Receipts() {
         <div>
           {reconciles && <button type="button" className="index-secondary" onClick={() => setReportOpen((v) => !v)}>{reportOpen ? 'Back to receipts' : 'Expense report'}</button>}
           {reconciles && !reportOpen && !addingCharge && !charges.length && <button type="button" className="index-secondary" onClick={() => setAddingCharge(true)}>Add a charge</button>}
-          {!reportOpen && !current && addButtons}
         </div>
+      </div>}
+
+      {!phone && !reportOpen && !current && <div className="print:hidden">
+        <ReceiptDrop over={dragging} busy={uploading ? 'Uploading…' : null} multiple onFiles={files => void stageFiles(files)} onError={setError}
+          hint={dragging ? 'Drop to add and read it' : 'or drop photos or PDFs here. SpotOn reads the date, total and store for you.'} />
       </div>}
 
       {/* The receipt being added: its picture, what was read off it, and the fields to check */}
@@ -730,7 +736,7 @@ export default function Receipts() {
             checkbox={reconciles ? quickBooksCheckbox : undefined} onOpen={(r) => setOpenId(r.id)} onView={(r) => void viewFile(r)} />
             : <ListEmpty title={filtered || inMonth.length ? 'Nothing here' : month === 'all' ? 'No receipts yet' : `No receipts in ${monthTitle}`}
               action={filtered ? <button type="button" className="index-secondary" onClick={clearFilters}>Clear search and filters</button> : undefined}>
-              {filtered ? 'No receipt matches what you picked.' : inMonth.length ? 'Every receipt here is taken care of.' : 'Add a photo or PDF, or drop one anywhere on this page.'}
+              {filtered ? 'No receipt matches what you picked.' : inMonth.length ? 'Every receipt here is taken care of.' : 'Add one with the box above.'}
             </ListEmpty>}
         </section>
       </>}

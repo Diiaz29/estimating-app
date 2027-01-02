@@ -45,7 +45,7 @@ them by key. When adding a pricing behavior, add a setting — don't inline a co
   `SendJobs.tsx` and `src/lib/sendJobs.ts`; each send is logged in `quickbooks_job_sends`.
   A receipt added while editing one (`PurchaseReceipt.tsx`) is an ordinary receipt with `quickbooks_charge_id` set; it may have no job yet, and a
   database trigger on `charge_jobs` moves it when the job is picked, changed or undone.
-- `src/pages/Receipts.tsx` — adding receipts and the expense report. The rows are `src/components/ReceiptList.tsx`, editing one is
+- `src/pages/Receipts.tsx` — adding receipts (dropped in `ReceiptDrop.tsx`, then read by `read-receipt`) and the expense report. The rows are `src/components/ReceiptList.tsx`, editing one is
   `ReceiptDetails.tsx` (each field saves by itself), and `src/lib/receiptList.ts` is the tested filtering and grouping.
 - `src/lib/bookCategories.ts` and `CategorySelect.tsx` — receipts and card charges are filed under QuickBooks' own category names, from the
   `quickbooks_categories` table. Names are QuickBooks' with every word capitalized; never reword one; its `job_cost` says which line of a job's estimate it counts against.

@@ -131,12 +131,8 @@
   .purchase-receipt { margin-top:16px; padding:0 20px; font-size:var(--size-text); line-height:1.5; }
   .purchase-receipt h3 { margin:0 0 6px; color:var(--z-ink); font-size:var(--size-text); font-weight:500; }
   .purchase-receipt p { margin:0; }
-  .purchase-drop { display:grid; justify-items:center; align-content:center; gap:8px; min-height:132px; padding:20px; border:1.5px dashed var(--z-control); border-radius:16px; background:var(--z-canvas); color:var(--z-muted); text-align:center; transition:background-color 160ms var(--z-ease), border-color 160ms var(--z-ease); }
-  .purchase-drop.is-over { border-color:var(--z-accent); background:var(--z-soft); color:var(--z-ink); }
-  .purchase-drop > div { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
-  .purchase-drop label { cursor:pointer; white-space:nowrap; }
+  .receipt-drop + .purchase-file { margin-top:8px; }
   .purchase-file { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; }
-  .purchase-drop + .purchase-file { margin-top:8px; }
   .purchase-file > p { min-width:0; overflow-wrap:anywhere; }
   .purchase-file > div { flex:none; display:flex; gap:8px; }
   .zaid-app .purchase-file button { min-height:36px; padding:6px 14px; }
