@@ -33,14 +33,16 @@ them by key. When adding a pricing behavior, add a setting — don't inline a co
 - `src/pages/PlanRoom.tsx` — the plan viewer. `src/components/PlanViewer.tsx` draws and moves one sheet, `src/lib/planView.ts`
   is its tested maths, `src/lib/planMarks.ts` saves scales and measurements (in the sheet's own units, before turning or
   zooming), and `src/lib/pdf.ts` is the only place that sets up pdf.js.
-- `src/pages/Finances.tsx` — the page named "Accounting" on screen, admin-only, read from QuickBooks. `src/lib/finances.ts` is its tested maths. Two
-  admin-only server functions feed it: `quickbooks-connect` (signing in, disconnecting; back at `/quickbooks`) and `read-books` (GET only, never writes).
+- `src/pages/Finances.tsx` — the page named "Accounting" on screen, admin-only, read from QuickBooks. `src/lib/finances.ts` is its tested maths. Three
+  admin-only server functions feed it: `quickbooks-connect` (signing in, disconnecting; back at `/quickbooks`) and `read-books` (GET only, never writes). `send-jobs` is the only one that
+  writes: it puts the job on a purchase, bill or vendor credit line when an admin presses Send, and nothing else (`_shared/tagging.ts`).
   They share `supabase/functions/_shared`: `quickbooks.ts` (tokens, encrypted in the one-row `quickbooks_connection` table) and `books.ts` (QuickBooks'
   answers into the page's figures, tested in `src/lib/quickbooks.test.ts`). Keys are the secrets `QUICKBOOKS_CLIENT_ID` and `QUICKBOOKS_CLIENT_SECRET`.
   `src/lib/bookLinks.ts` matches QuickBooks jobs to SpotOn jobs by id (`quickbooks_job_links`, admins only); a job's Costs page
   (`Actuals.tsx`) is `JobMoney.tsx` (contract, paid, spent, profit; admins only) above `JobCosts.tsx` (one list of costs that opens to receipts and hours).
 - `src/lib/chargeJobs.ts` — "Which job was this for?" on Accounting's No job yet tab and the Dashboard: QuickBooks charges with no job, the job each
-  one probably was (from receipts and notes), and the bookkeeper's spreadsheet. Answers are in `charge_jobs` (admins only); nothing is written to QuickBooks.
+  one probably was (from receipts and notes), and the bookkeeper's spreadsheet. Answers are in `charge_jobs` (admins only); Send to QuickBooks is
+  `SendJobs.tsx` and `src/lib/sendJobs.ts`; each send is logged in `quickbooks_job_sends`.
 - `src/pages/Receipts.tsx` — adding receipts and the expense report. The rows are `src/components/ReceiptList.tsx`, editing one is
   `ReceiptDetails.tsx` (each field saves by itself), and `src/lib/receiptList.ts` is the tested filtering and grouping.
 - `src/lib/bookCategories.ts` and `CategorySelect.tsx` — receipts and card charges are filed under QuickBooks' own category names, from the

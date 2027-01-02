@@ -4,6 +4,7 @@ import RollingMoney from '../components/RollingMoney'
 import { ListEmpty, ListSearch } from '../components/ListBits'
 import Loading from '../components/Loading'
 import MatchJob from '../components/MatchJob'
+import SendJobs from '../components/SendJobs'
 import Modal from '../components/Modal'
 import MonthChart from '../components/MonthChart'
 import SpendingRing from '../components/SpendingRing'
@@ -38,7 +39,7 @@ const VIEWS: { key: FinanceView; label: string; short: string }[] = [
 ]
 const LISTS: { key: ChargeList; label: string; about: string }[] = [
   { key: 'ask', label: 'Which job?', about: 'Pick the job each one was for. You don’t need the receipt, and it saves as you go.' },
-  { key: 'tell', label: 'For the bookkeeper', about: 'You’ve picked a job for these. Send your bookkeeper the list, and each one drops off once its job is in QuickBooks.' },
+  { key: 'tell', label: 'Ready for QuickBooks', about: 'You’ve picked a job for these. Look them over, then send them to QuickBooks.' },
   { key: 'overhead', label: 'Shop and overhead', about: 'Shop supplies, insurance, payroll and repairs. Most of these don’t need a job.' },
 ]
 const STEP_ICON = { late: 'clock', card: 'receipt', ask: 'briefcase', quotes: 'phone' } as Record<string, 'clock' | 'receipt' | 'briefcase' | 'phone'>
@@ -49,7 +50,7 @@ const monthOf = (month: string) => parseDay(`${month}-01`).toLocaleDateString('e
 const jobPage = (bid: string, phone: boolean) => `/bids/${bid}${phone ? '' : '/actuals'}`
 const at = (view: FinanceView) => view === 'overview' ? '/finances' : `/finances?view=${view}`
 
-/** The shop's money, read from QuickBooks. Admins only (App.tsx); it never changes the books. */
+/** The shop's money, read from QuickBooks. Admins only (App.tsx). Only SendJobs changes anything in the books. */
 export default function Finances() {
   const phone = usePhone()
   const [search] = useSearchParams()
@@ -89,7 +90,7 @@ export default function Finances() {
       {view === 'coming-in' && <ComingIn books={books} today={today} remind={setWriting} matches={matches} />}
       {view === 'cash' && <Cash books={books} today={today} />}
       {view === 'jobs' && <Jobs books={books} matches={matches} />}
-      {view === 'charges' && <Charges key={year} books={books} matches={matches} places={places} charges={charges} />}
+      {view === 'charges' && <Charges key={year} books={books} matches={matches} places={places} charges={charges} refresh={refresh} />}
       {view === 'overview' && <p className="fin-foot"><button className="records-quiet" onClick={() => setLeaving(true)}>Disconnect QuickBooks</button>{problem && <span role="alert"> {problem}</span>}</p>}
     </div>
     {leaving && <ConfirmDialog title="Disconnect QuickBooks?" message="SpotOn stops reading your books and deletes its copy of the figures. Nothing changes in QuickBooks, and you can connect again any time." confirmLabel="Disconnect" onConfirm={() => void disconnect()} onCancel={() => setLeaving(false)} />}
@@ -281,8 +282,8 @@ function Jobs({ books, matches }: { books: Books; matches: Matches }) {
   </>
 }
 
-/** Charges with no job in QuickBooks. The person who bought it says which job, and the bookkeeper gets the list. */
-function Charges({ books, matches, places, charges }: { books: Books; matches: Matches; places: Places; charges: ListedCharge[] | null }) {
+/** Charges with no job in QuickBooks. The person who bought it says which job, and then sends the answers to QuickBooks. */
+function Charges({ books, matches, places, charges: listed, refresh }: { books: Books; matches: Matches; places: Places; charges: ListedCharge[] | null; refresh: () => void }) {
   const [search, setSearch] = useSearchParams()
   const list = LISTS.find(l => l.key === search.get('list')) ?? LISTS[0]
   const [text, setText] = useState('')
@@ -293,6 +294,10 @@ function Charges({ books, matches, places, charges }: { books: Books; matches: M
   const [held, setHeld] = useState<Map<string, ChargeList>>(new Map())
   const jobs = useMemo(() => matches.bids.filter(b => b.status !== 'lost').map(b => ({ ...b, rank: b.status !== 'won' ? 2 : b.completed_at ? 1 : 0 })).sort((a, b) => a.rank - b.rank), [matches.bids])
   const problem = places.error ?? matches.error
+  const [sending, setSending] = useState(false)
+  // Just sent: gone from the lists while QuickBooks is asked again.
+  const [sent, setSent] = useState<Set<string>>(new Set())
+  const charges = listed?.filter(c => !sent.has(c.id))
   if (!charges) return problem ? <p className="fin-quiet" role="alert">{problem}</p> : <Loading />
 
   const label = (id: string | null) => { const job = id && matches.bids.find(b => b.id === id); return job ? jobLabel(job) : 'Overhead' }
@@ -320,8 +325,8 @@ function Charges({ books, matches, places, charges }: { books: Books; matches: M
     <section className="records fin-places" aria-label={find ? 'Matching purchases' : list.label}>
       <div className="records-tools"><ListSearch label="Find a purchase" placeholder="Find a purchase" value={text} onChange={value => { setText(value); setAll(false) }} />
         <select aria-label="Sort by" value={byAmount ? 'amount' : 'date'} onChange={e => setByAmount(e.target.value === 'amount')}><option value="date">Newest first</option><option value="amount">Largest first</option></select>
-        {!find && list.key === 'tell' && tell.length > 0 && <button type="button" className="index-primary" onClick={download}>Download the list</button>}</div>
-      <p className="fin-about">{find ? `${count(found.length, 'purchase')} in all three lists, ${wholeDollars(total(found, c => c.amount))}` : list.about}</p>
+        {!find && list.key === 'tell' && tell.length > 0 && <><button type="button" className="records-quiet" onClick={download}>Download the list</button><button type="button" className="index-primary" onClick={() => setSending(true)}>Send to QuickBooks</button></>}</div>
+      <p className="fin-about">{find ? `${count(found.length, 'purchase')} in all three lists, ${wholeDollars(total(found, c => c.amount))}` : list.key === 'tell' && !tell.length ? 'Once you pick a job for a purchase, it waits here until you send it.' : list.about}</p>
       {shown.length ? <table><thead><tr><th scope="col">Paid to</th><th scope="col">What it was</th><th scope="col" className="is-number">Amount</th><th scope="col">Job</th></tr></thead>
         <tbody>{shown.map(c => { const who = `${c.vendor || 'No vendor name'}, ${fmtMoney(c.amount)}`; return <tr key={c.id}><td className="is-name"><strong><Found query={text}>{c.vendor || 'No vendor name'}</Found></strong><small>{shortDay(c.date)}</small></td>
           <td className="fin-was"><Found query={text}>{c.note || 'No note'}</Found><small><Found query={text}>{c.account}</Found></small></td>
@@ -335,6 +340,7 @@ function Charges({ books, matches, places, charges }: { books: Books; matches: M
         : <ListEmpty title={find ? 'No purchase matches' : list.key === 'ask' ? 'Every purchase has a job' : 'Nothing here yet'}>{find ? 'Try a vendor, a word from the note or an amount.' : list.key === 'ask' ? 'New ones show up here once they’re in QuickBooks.' : list.key === 'tell' ? 'Purchases you pick a job for show up here.' : 'Shop costs show up here.'}</ListEmpty>}
       {found.length > FIRST_CHARGES && <div className="records-more"><button className="index-secondary" onClick={() => setAll(!all)}>{all ? `Show the first ${FIRST_CHARGES}` : `Show all ${found.length} purchases`}</button></div>}
     </section>
+    {sending && <SendJobs books={books} charges={charges} matches={matches} onClose={done => { setSending(false); if (done.length) { setSent(all => new Set([...all, ...done])); refresh() } }} />}
     {picking && <MatchJob title="Which job was this for?" description={`${picking.vendor || 'No vendor name'}, ${fmtMoney(picking.amount)} on ${shortDay(picking.date)}`} current={picking.answer?.bid_id ?? undefined} saving={false} error={null}
       choices={jobs.map(j => ({ id: j.id, name: jobLabel(j), about: ['Open job', 'Finished job', 'Not won yet'][j.rank] }))}
       onPick={id => say(picking, id)} onNone={picking.answer && !picking.answer.bid_id ? undefined : () => say(picking, null)} noneLabel="Overhead, no job" onClose={() => setPicking(null)} />}

@@ -24,10 +24,10 @@ export function likeness(a: string, b: string): number {
   return 2 * shared / (left.length + right.length)
 }
 
-const score = (book: BookJob, job: SpotOnJob) => job.job_number && ` ${book.name} `.match(new RegExp(`[^\\w-]${job.job_number.replace(/[^\w-]/g, '\\$&')}[^\\w-]`)) ? 1 : likeness(book.name, job.name)
+const score = (book: Pick<BookJob, 'name'>, job: SpotOnJob) => job.job_number && ` ${book.name} `.match(new RegExp(`[^\\w-]${job.job_number.replace(/[^\w-]/g, '\\$&')}[^\\w-]`)) ? 1 : likeness(book.name, job.name)
 
 /** The SpotOn job each unmatched QuickBooks job looks like. A tie or a weak likeness suggests nothing. */
-export function suggestLinks(books: BookJob[], jobs: SpotOnJob[], links: JobLink[]): Map<string, SpotOnJob> {
+export function suggestLinks(books: Pick<BookJob, 'id' | 'name'>[], jobs: SpotOnJob[], links: JobLink[]): Map<string, SpotOnJob> {
   const done = new Set(links.map(l => l.quickbooks_job_id)), taken = new Set(links.map(l => l.bid_id))
   const open = jobs.filter(j => !taken.has(j.id) && j.status !== 'lost')
   const best = books.filter(b => !done.has(b.id)).flatMap(book => {

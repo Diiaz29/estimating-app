@@ -2,7 +2,7 @@
 // tested in src/lib/quickbooks.test.ts. The result matches `Books` in src/lib/finances.ts.
 
 export interface Ref { value: string; name?: string }
-interface ExpenseDetail { AccountRef?: Ref; ItemRef?: Ref; CustomerRef?: Ref }
+interface ExpenseDetail { AccountRef?: Ref; ItemRef?: Ref; CustomerRef?: Ref; BillableStatus?: string }
 export interface QbLine {
   Id?: string; Amount?: number; Description?: string; DetailType?: string
   AccountBasedExpenseLineDetail?: ExpenseDetail
@@ -15,7 +15,7 @@ export interface QbTxn {
   CustomerRef?: Ref; VendorRef?: Ref; EntityRef?: Ref; Credit?: boolean; TxnStatus?: string; ExpirationDate?: string
   TxnTaxDetail?: { TotalTax?: number }; Line?: QbLine[]
 }
-export interface QbCustomer { Id: string; DisplayName: string; ParentRef?: Ref }
+export interface QbCustomer { Id: string; DisplayName: string; ParentRef?: Ref; Active?: boolean }
 export interface QbAccount { Id: string; Name: string; AccountType: string; Classification?: string }
 export interface QbItem { Id: string; Type?: string; ExpenseAccountRef?: Ref }
 interface ColData { value?: string; id?: string }
@@ -126,6 +126,9 @@ export function buildBooks(source: Source, year: number, today: string) {
     return { id, name, customer, income, profit: cents(income - sum(spent.filter(c => inYear(c.date)), c => c.amount)), invoiced: sum(sold, s => s.amount), paid: sum(sold, s => s.paid), costs: spent.map(plain) }
   })
 
+  // Jobs with no money in or out yet, so a purchase can still be put on one.
+  const quietJobs = source.customers.filter(c => c.Active !== false && !jobIds.has(c.Id)).map(c => { const { job: name, customer } = nameOf({ value: c.Id }); return { id: c.Id, name, customer } })
+
   // The year by month. A month QuickBooks leaves out had nothing in it.
   const columns = source.profitAndLoss.Columns?.Column ?? []
   const monthAt = new Map(columns.flatMap((c, at) => { const start = c.MetaData?.find(m => m.Name === 'StartDate')?.Value; const key = c.MetaData?.find(m => m.Name === 'ColKey')?.Value; return start && key !== 'total' && !/^total$/i.test(c.ColTitle ?? '') ? [[start.slice(0, 7), at] as const] : [] }))
@@ -152,7 +155,7 @@ export function buildBooks(source: Source, year: number, today: string) {
   })
 
   return {
-    asOf: today, year, months, jobs, spending, charges: untagged,
+    asOf: today, year, months, jobs, quietJobs, spending, charges: untagged,
     banks: balances('Bank'),
     // Only cards with something owed on them.
     cards: balances('Credit Card').filter(c => c.amount > 0),
