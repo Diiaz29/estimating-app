@@ -92,7 +92,7 @@ function jobResult(bid: Bid, data: Ledger): ProfitabilityRow {
     { key: 'shop', label: 'Shop', estimated: estimate.shopHours, actual: figure(actual.shop_hours), manual: manual.shop_hours != null },
     { key: 'install', label: 'Install', estimated: estimate.installHours, actual: figure(actual.install_hours), manual: manual.install_hours != null },
   ]
-  if (logged.site_visit != null || logged.punch_list != null) notes.push('Site visits and punch list time are separate from Actuals labor.')
+  if (logged.site_visit != null || logged.punch_list != null) notes.push('Site visits and punch list time are not part of these labor hours.')
   const receipts = data.receipts.filter(r => r.bid_id === bid.id)
   const recorded: Partial<Record<ExpenseKey, number>> = {}
   const gaps: string[] = []

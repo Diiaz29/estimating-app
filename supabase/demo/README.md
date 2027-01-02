@@ -8,7 +8,8 @@ real database lets any signed-in person read bids, so a demo login must never ex
 - `seed.sql` holds the made-up jobs. `demo.reset()` puts them all back, dated around today. It **empties every table
   first**, so it refuses to run where it finds any login that isn't a demo one.
 - `revisions.sql` holds the prices of the sent and won bids, frozen by the app itself.
-- Plan and receipt reading, phone alerts and team logins are off in the demo (`demoFetch`).
+- Plan and receipt reading, sending to QuickBooks and team logins are off in the demo (`demoFetch`). Accounting shows the
+  made-up figures in `src/lib/demoBooks.ts`. Phone alerts register with the demo project, which sends none.
 - The password stays out of this repository, which is public.
 
 ## Turning it on
@@ -16,12 +17,13 @@ real database lets any signed-in person read bids, so a demo login must never ex
 Costs about $10 a month while the project exists. Ask the owner first.
 
 1. Create a new Supabase project. Do **not** reuse the real one or "Millwork Estimator".
-2. In its Auth settings, turn off new sign-ups.
-3. Run every file in `supabase/migrations` in order, each in one transaction, then `seed.sql`, then `revisions.sql`.
-4. In the project's Users page, add `demo@`, `estimator@`, `pm@` and `office@demo.spotonbid.com`, confirmed, with a strong
-   password kept outside the repository. Only `demo@` is needed for app review. The ids have to be the made-up people's,
-   so create them with the admin API: `auth.admin.createUser({ id, email, password, email_confirm: true })` with ids
-   `00000000-0000-4000-8000-00000000000N`, N = 1 to 4 in the order above.
+2. In its Auth settings, turn off new sign-ups. `seed.sql` also refuses any login but the four made-up people.
+3. Deploy `loader/index.ts` as an edge function there, with a `files.ts` beside it:
+   `export const commit = '<commit>'; export const files = [<every file in supabase/migrations, in order>]`. Calling it
+   loads the migrations, `seed.sql` and `revisions.sql` into an empty database.
+4. Put a strong password in that project's `DEMO_PASSWORD` function secret, then call the loader with `?do=people`. It
+   adds `demo@`, `estimator@`, `pm@` and `office@demo.spotonbid.com`, or changes their password. Only `demo@` is needed
+   for app review. Replace the loader with an empty function when everything works.
 5. Run `select demo.reset();`. Then turn on `pg_cron` and schedule it nightly, so dates stay current and changes are undone:
    `select cron.schedule('demo-reset', '0 9 * * *', 'select demo.reset()');`
 6. Put any receipt picture in the `receipts` bucket at `demo/receipt.jpg`; the made-up receipts all point there.

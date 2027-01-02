@@ -2,6 +2,7 @@ import { productionScope } from './productionScope'
 import { groupPricingWarnings } from './pricingWarnings'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildContext, priceBid, priceChangeOrder, priceChangeOrderDetails, changeOrderAddedCostsTotal, changeOrderAdderSelection, baseAdderSelection, priceLine, resolveMaterialId } from './pricing'
+import { cents } from './awardedContract'
 import { actualsLaborCosts } from './actuals'
 import type {
   AreaFinishOverride,
@@ -375,13 +376,25 @@ describe('priceBid — totals and adders', () => {
   const areas = [makeArea()]
   const lines = new Map([['area-1', [assemblyLine()]]])
 
+  it('gives the contract, tax and option prices in whole cents, so a proposal adds up', () => {
+    const whole = (n: number) => expect(n).toBe(cents(n))
+    const area = makeArea()
+    const option = makeArea({ id: 'option', is_alternate: true })
+    const lines = new Map([[area.id, [assemblyLine({ quantity: 3.37 })]], ['option', [assemblyLine({ id: 'o', area_id: 'option', quantity: 1.13 })]]])
+    const bid = makeBid({ adders: ALL_ADDERS, distance_miles: 60 })
+    const r = priceBid(bid, [area, option], lines, ctxWith())
+    whole(r.contractAmount); whole(r.tax); whole(r.alternateAllIn.get('option')!)
+    const taken = priceBid(bid, [area, { ...option, is_alternate: false }], lines, ctxWith())
+    expect(cents(r.contractAmount + r.alternateAllIn.get('option')!)).toBe(taken.contractAmount)
+  })
+
   it('with no adders: contract = cabinet total, tax applied', () => {
     const bid = makeBid({ adders: NO_ADDERS })
     const r = priceBid(bid, areas, lines, ctxWith())
     expect(r.cabinetTotal).toBeCloseTo(ONE_CAB.price, 6)
     expect(r.addersTotal).toBeCloseTo(0, 6)
     expect(r.contractAmount).toBeCloseTo(ONE_CAB.price, 6)
-    expect(r.tax).toBeCloseTo(ONE_CAB.price * 0.0675, 6)
+    expect(r.tax).toBe(cents(ONE_CAB.price * 0.0675))
     expect(r.trueCost).toBeCloseTo(ONE_CAB.cost, 6)
     expect(r.profit).toBeCloseTo(ONE_CAB.price - ONE_CAB.cost, 6)
     expect(r.marginPct).toBeCloseTo((ONE_CAB.price - ONE_CAB.cost) / ONE_CAB.price, 6)
@@ -563,7 +576,9 @@ describe('independent change order added costs', () => {
     const approvedAreas = areaRows.map(a => a.id === draft.id ? { ...a, is_alternate: false } : a)
     const after = priceBid(approvedBid, approvedAreas, lines, ctx)
     const delta = priceChangeOrder(bid, areaRows, lines, ctx, 'co-1')
-    expect(after.contractAmount).toBeCloseTo(before.contractAmount + delta, 6)
+    // Both contracts are whole cents, so they can differ from the unrounded change by one.
+    expect(Math.abs(after.contractAmount - before.contractAmount - delta)).toBeLessThanOrEqual(0.0101)
+    expect(after.cabinetTotal + after.addersTotal).toBeCloseTo(before.cabinetTotal + before.addersTotal + delta, 6)
     expect(after.baseAdders).toEqual(before.baseAdders)
     expect(after.addersTotal).toBeCloseTo(before.addersTotal + changeOrderAddedCostsTotal(details), 6)
     expect(after.baseAdders.find(a => a.key === 'install')!.enabled).toBe(false)
@@ -586,7 +601,8 @@ describe('independent change order added costs', () => {
     const approved = areas.map(a => a.change_order_id === 'co-1' ? { ...a, is_alternate: false } : a)
     const after = priceBid(configured, approved, allLines, ctx)
     expect(after.baseAdders).toEqual(before.baseAdders)
-    expect(after.contractAmount).toBeCloseTo(before.contractAmount + details.itemSubtotal + changeOrderAddedCostsTotal(details))
+    expect(after.cabinetTotal + after.addersTotal).toBeCloseTo(before.cabinetTotal + before.addersTotal + details.itemSubtotal + changeOrderAddedCostsTotal(details), 6)
+    expect(Math.abs(after.contractAmount - before.contractAmount - details.itemSubtotal - changeOrderAddedCostsTotal(details))).toBeLessThanOrEqual(0.0101)
     expect(after.approvedChangeOrderAddersTotal).toBeCloseTo(changeOrderAddedCostsTotal(details))
   })
 

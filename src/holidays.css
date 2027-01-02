@@ -1,0 +1,12 @@
+.holidays .panel-row .index-secondary { flex:none; min-width:84px; }
+.holidays form { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:16px; align-items:start; }
+.holidays form > div:first-child { grid-column:1 / -1; }
+.holidays form label { display:block; margin-bottom:6px; font-size:var(--size-text); font-weight:500; }
+.holidays form > button { justify-self:start; }
+.holidays-status:not(:empty) { display:flex; flex-wrap:wrap; align-items:center; gap:4px 14px; margin-top:12px; padding:10px 14px; border-radius:12px; background:var(--z-soft); font-size:var(--size-text); }
+.holidays-undo { min-height:28px; font-weight:600; text-decoration:underline; text-underline-offset:3px; }
+.holidays details { margin-top:16px; }
+@media (max-width:700px) {
+  .holidays form { grid-template-columns:1fr; }
+  .zaid-app .holidays :is(.index-primary,.index-secondary,.holidays-undo) { min-height:44px; }
+}

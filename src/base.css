@@ -2,6 +2,11 @@
 @tailwind components;
 @tailwind utilities;
 
+/* The app's six text sizes. Use these instead of a new px value, so sizes stay consistent.
+   note: small labels. text: normal text, tables, buttons. lead: card titles, phone inputs.
+   section: section headings. title: page titles, key totals. huge: Today headline, job countdown. */
+:root { --size-note:12px; --size-text:14px; --size-lead:16px; --size-section:20px; --size-title:28px; --size-huge:clamp(36px, 3.4vw, 52px); }
+
 @layer base {
   body {
     @apply font-sans text-slate-900 antialiased;
@@ -12,7 +17,7 @@
     input,
     select,
     textarea {
-      font-size: 16px;
+      font-size: var(--size-lead);
     }
   }
 }
@@ -120,6 +125,7 @@ input[type='month']::-webkit-date-and-time-value {
 .dark .bg-emerald-100 { background-color: rgba(84, 69, 54, 0.26); }
 .dark .text-emerald-800, .dark .text-emerald-700 { color: #ab937b; }
 .dark .text-emerald-600 { color: #a1866b; }
+.dark .text-gain { color: #5fc79b; }
 .dark .border-emerald-300, .dark .border-emerald-600 { border-color: #685542; }
 .dark .bg-red-50 { background-color: rgba(185, 55, 55, 0.16); }
 .dark .bg-red-100 { background-color: rgba(185, 55, 55, 0.26); }

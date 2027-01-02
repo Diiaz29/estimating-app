@@ -1,19 +1,24 @@
 import Loading from '../components/Loading'
 import { toDay } from '../lib/schedule'
 import UiIcon from '../components/UiIcon'
-import { timeCategories, timeCategoryLabel, type TimeCategory } from '../lib/timeCategories'
+import { timeCategoryLabel } from '../lib/timeCategories'
+import Panel from '../components/Panel'
 import Modal from '../components/Modal'
-import { profileName } from '../lib/profileName'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import type { FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { usePhone } from '../lib/phone'
-import { canTakePhoto } from '../lib/nativeApp'
-import type { Bid } from '../lib/types'
 import TakePhotoButton from '../components/TakePhotoButton'
 import ConfirmDialog from '../components/ConfirmDialog'
+import ActionError from '../components/ActionError'
+import LoadError from '../components/LoadError'
+import { checkedWrite } from '../lib/saveQueue'
+import { useAutosave } from '../lib/useAutosave'
+import { savesSettled } from '../lib/autosave'
+import { deleteStoredFile, uploadStoredFiles } from '../lib/storedFiles'
+import { JOB_BASICS, priceFree, type JobBasics } from '../lib/priceFree'
 
 export interface FieldPhoto {
   id: string
@@ -55,9 +60,11 @@ const fmtDay = (iso: string) =>
 /** Field tab: installers drop photos and hours here; PMs turn them into client reports. */
 export default function Field() {
   const { id } = useParams<{ id: string }>()
-  const { session, canSchedule, isAdmin } = useAuth()
+  const { session, canSchedule, isAdmin, isShop } = useAuth()
   const phone = usePhone()
-  const [bid, setBid] = useState<Bid | null>(null)
+  // The shop's phone only needs the photos; hours are logged on their own page.
+  const photosOnly = phone && isShop
+  const [bid, setBid] = useState<JobBasics | null>(null)
   const [photos, setPhotos] = useState<FieldPhoto[]>([])
   const [photoUrls, setPhotoUrls] = useState<Map<string, string>>(new Map())
   const [times, setTimes] = useState<TimeEntry[]>([])
@@ -67,17 +74,22 @@ export default function Field() {
   const [editing, setEditing] = useState<FieldReport | 'new' | null>(null)
   const [removingPhoto, setRemovingPhoto] = useState<FieldPhoto | null>(null)
   const [removingReport, setRemovingReport] = useState<FieldReport | null>(null)
+  const [removingTime, setRemovingTime] = useState<TimeEntry | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<{ title: string; detail: string } | null>(null)
 
   async function load() {
+    await savesSettled()
     const [bidRes, phRes, tRes, rRes] = await Promise.all([
-      supabase!.from('bids').select('*').eq('id', id!).single(),
+      supabase!.from(priceFree('bids')).select(JOB_BASICS).eq('id', id!).single(),
       supabase!.from('field_photos').select('*').eq('bid_id', id!).order('created_at', { ascending: false }),
       supabase!.from('time_entries').select('*').eq('bid_id', id!).order('work_date', { ascending: false }),
       supabase!.from('field_reports').select('*').eq('bid_id', id!).order('report_date', { ascending: false }),
     ])
-    if (bidRes.error) return setError(bidRes.error.message)
-    setBid(bidRes.data as Bid)
+    const failed = [bidRes, phRes, tRes, rRes].find((r) => r.error)
+    if (failed?.error) return setError(failed.error.message)
+    setError(null)
+    setBid(bidRes.data as unknown as JobBasics)
     const ph = (phRes.data ?? []) as FieldPhoto[]
     setPhotos(ph)
     setTimes((tRes.data ?? []) as TimeEntry[])
@@ -98,205 +110,107 @@ export default function Field() {
   async function uploadPhotos(files: File[]) {
     if (files.length === 0) return
     setUploading(true)
-    for (const file of files) {
-      const path = `${id}/${Date.now()}_${file.name.replace(/[^\w.\-]/g, '_')}`
-      const { error: upErr } = await supabase!.storage.from('field').upload(path, file)
-      if (upErr) {
-        setError(upErr.message)
-        continue
-      }
-      await supabase!.from('field_photos').insert({
-        bid_id: id,
-        file_path: path,
-        uploaded_by: session?.user.email ?? null,
-      })
-    }
+    const missing = await uploadStoredFiles('field', 'field_photos', id!, files, { bid_id: id, uploaded_by: session?.user.email ?? null })
+    if (missing) setProblem({ title: 'Some photos did not upload.', detail: missing })
     setUploading(false)
     void load()
   }
 
-  async function patchPhoto(p: FieldPhoto, note: string) {
-    await supabase!.from('field_photos').update({ note: note || null }).eq('id', p.id)
-    setPhotos((prev) => prev.map((x) => (x.id === p.id ? { ...x, note: note || null } : x)))
+  /** Delete something, or say why it is still there. */
+  async function remove(what: string, run: () => Promise<void>) {
+    try {
+      await run()
+    } catch (e) {
+      setProblem({ title: `The ${what} was not deleted.`, detail: e instanceof Error ? e.message : String(e) })
+    }
+    void load()
   }
 
-  async function removePhoto(p: FieldPhoto) {
+  function removePhoto(p: FieldPhoto) {
     setRemovingPhoto(null)
-    await supabase!.storage.from('field').remove([p.file_path])
-    await supabase!.from('field_photos').delete().eq('id', p.id)
-    void load()
+    void remove('photo', () => deleteStoredFile('field', 'field_photos', p))
   }
 
-  async function removeReport(r: FieldReport) {
+  function removeReport(r: FieldReport) {
     setRemovingReport(null)
-    await supabase!.from('field_reports').delete().eq('id', r.id)
-    void load()
+    void remove('report', () => checkedWrite(supabase!.from('field_reports').delete().eq('id', r.id).select('id').single()))
   }
 
-  if (error)
-    return <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
+  function removeTime(t: TimeEntry) {
+    setRemovingTime(null)
+    void remove('time', () => checkedWrite(supabase!.from('time_entries').delete().eq('id', t.id).select('id').single()))
+  }
+
+  if (error) return <LoadError error={error} retry={() => void load()} />
   if (!bid) return <Loading />
 
   const totalHours = times.reduce((s, t) => s + Number(t.hours), 0)
 
   return (
     <div className="zaid-page zaid-field max-w-4xl space-y-6">
-      <h1 className="print-title text-lg font-semibold tracking-tight">
+      <h1 className="print-title text-xl font-semibold tracking-tight">
         <span className="mr-2 code-text text-sm text-slate-500">{bid.job_number}</span>
         {bid.name} — field
       </h1>
+      {problem && <ActionError {...problem} onDismiss={() => setProblem(null)} />}
 
-      {/* ---------- Photos ---------- */}
-      <section>
-        <div className="mb-2 flex items-center">
-          <h2 className="font-mono text-[11px] uppercase tracking-widest text-slate-500">Job photos</h2>
-          <TakePhotoButton onPhoto={file => void uploadPhotos([file])} onError={setError} disabled={uploading} className="index-secondary ml-auto mr-2" />
-          <label className={`${canTakePhoto ? '' : 'ml-auto'} cursor-pointer rounded-md px-3 py-1.5 text-sm font-semibold text-white ${uploading ? 'bg-slate-400' : 'bg-slate-900 hover:bg-slate-700'}`}>
-            {uploading ? 'Uploading…' : '+ Add photos'}
-            <input
-              type="file"
-              accept="image/*"
-              multiple
-              className="file-upload-input"
-              disabled={uploading}
-              onChange={(e) => {
-                if (e.target.files?.length) void uploadPhotos([...e.target.files])
-                e.target.value = ''
-              }}
-            />
+      <div
+        onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
+        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false) }}
+        onDrop={(e) => {
+          e.preventDefault()
+          setDragging(false)
+          void uploadPhotos([...e.dataTransfer.files].filter((f) => f.type.startsWith('image/')))
+        }}
+      >
+        <Panel title="Job photos" note={photos.length || undefined} className={dragging ? 'is-dropping' : ''} action={<div className="panel-buttons">
+          <TakePhotoButton onPhoto={file => void uploadPhotos([file])} onError={detail => setProblem({ title: 'The photo was not taken.', detail })} disabled={uploading} className="index-secondary" />
+          <label className="index-primary file-button" aria-disabled={uploading}>{uploading ? 'Uploading…' : '+ Add photos'}
+            <input type="file" accept="image/*" multiple className="file-upload-input" disabled={uploading} onChange={(e) => {
+              if (e.target.files?.length) void uploadPhotos([...e.target.files])
+              e.target.value = ''
+            }} />
           </label>
-        </div>
-        <div
-          onDragOver={(e) => {
-            e.preventDefault()
-            setDragging(true)
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(e) => {
-            e.preventDefault()
-            setDragging(false)
-            const images = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/'))
-            void uploadPhotos(images)
-          }}
-          className={`rounded-lg transition-colors ${dragging ? 'bg-emerald-50 outline-dashed outline-2 outline-emerald-600' : ''}`}
-        >
-        {photos.length === 0 ? (
-          <p className={`rounded-lg border-2 border-dashed bg-white p-5 text-center text-sm ${dragging ? 'border-emerald-600 font-semibold text-emerald-700' : 'border-slate-300 text-slate-500'}`}>
-            {dragging ? 'Drop the photos to upload' : phone ? 'No photos yet.' : 'No photos yet — drag pictures here, or installers add them right from their phone.'}
-          </p>
-        ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {photos.map((p) => (
-              <div key={p.id} className="overflow-hidden rounded-lg border-2 border-slate-800 bg-white">
-                {photoUrls.get(p.id) && (
-                  <a href={photoUrls.get(p.id)} target="_blank" rel="noreferrer">
-                    <img src={photoUrls.get(p.id)} alt={p.note ?? ''} className="aspect-square w-full object-cover" />
-                  </a>
-                )}
-                <div className="p-1.5">
-                  <input
-                    defaultValue={p.note ?? ''}
-                    placeholder="caption…"
-                    onBlur={(e) => e.target.value !== (p.note ?? '') && void patchPhoto(p, e.target.value)}
-                    className="w-full rounded border border-transparent px-1 py-0.5 text-xs focus:border-slate-800"
-                  />
-                  <div className="flex items-center gap-1 px-1 text-[10px] text-slate-400">
-                    <span className="truncate">{p.uploaded_by?.split('@')[0]}</span>
-                    <span className="ml-auto">{fmtDay(p.created_at.slice(0, 10))}</span>
-                    <button
-                      onClick={() => setRemovingPhoto(p)}
-                      title="Delete photo"
-                      className="ml-1 px-1 text-lg leading-none text-slate-400 hover:text-red-600"
-                    >
-                      ×
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-        </div>
-      </section>
+        </div>}>
+          {photos.length === 0 ? <p className="panel-text">{phone ? 'No photos yet.' : 'No photos yet. Drop pictures anywhere on this card, or installers can add them from their phones.'}</p> : <div className="field-photos">
+            {photos.map((p) => <figure key={p.id}>
+              {photoUrls.get(p.id) && <a href={photoUrls.get(p.id)} target="_blank" rel="noreferrer"><img src={photoUrls.get(p.id)} alt={p.note ?? ''} /></a>}
+              <figcaption>
+                <PhotoCaption photo={p} />
+                <span>{fmtDay(toDay(new Date(p.created_at)))}{p.uploaded_by && `, ${p.uploaded_by.split('@')[0]}`}</span>
+                <button type="button" onClick={() => setRemovingPhoto(p)} title="Delete photo" aria-label="Delete photo" className="panel-remove">×</button>
+              </figcaption>
+            </figure>)}
+          </div>}
+        </Panel>
+      </div>
 
-      {/* ---------- Time ---------- */}
-      <section>
-        <div className="mb-2 flex items-baseline">
-          <h2 className="font-mono text-[11px] uppercase tracking-widest text-slate-500">Time on this job</h2>
-          <span className="ml-auto text-sm font-semibold tabular-nums">{totalHours.toFixed(1)} hrs total</span>
-        </div>
-        <TimeEntryForm bidId={bid.id} onAdded={() => void load()} />
-        {times.length > 0 && (
-          <div className="mt-2 overflow-hidden rounded-lg border-2 border-slate-800 bg-white">
-            {times.map((t, i) => (
-              <div key={t.id} className={`flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2 text-sm ${i > 0 ? 'border-t border-slate-100' : ''}`}>
-                <span className="w-24 font-mono text-xs text-slate-500">{fmtDay(t.work_date)}</span>
-                <span className="font-medium">{t.worker}</span>
-                <span className="rounded border border-slate-200 px-1 font-mono text-[9px] uppercase text-slate-400">
-                  {timeCategoryLabel(t.kind)}{t.night ? ' night' : ''}
-                </span>
-                {t.note && <span className="min-w-0 flex-1 truncate text-xs text-slate-500">{t.note}</span>}
-                <span className="ml-auto flex items-center gap-x-3">
-                  <span className="font-semibold tabular-nums">{Number(t.hours).toFixed(1)} hrs</span>
-                  {isAdmin && <button
-                    onClick={() => {
-                      void supabase!.from('time_entries').delete().eq('id', t.id).then(() => void load())
-                    }}
-                    aria-label={`Delete ${t.worker}'s time on ${fmtDay(t.work_date)}`}
-                    className="text-slate-300 hover:text-red-600"
-                  >
-                    ×
-                  </button>}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+      {!photosOnly && <div className="split is-even">
+        <Panel title="Time on this job" note={times.length > 0 ? `${totalHours.toFixed(1)} hrs` : undefined}>
+          {times.length === 0 ? <p className="panel-text">No hours yet. Hours logged for this job on the <Link to="/time" className="underline">Time page</Link> show up here.</p> : <div className="panel-rows">
+            {times.map(t => <div key={t.id} className="panel-row">
+              <div className="is-main"><strong>{t.worker}</strong>
+                <small>{fmtDay(t.work_date)}, {timeCategoryLabel(t.kind).toLowerCase()}{t.night ? ' (night)' : ''}{t.note && `. ${t.note}`}</small></div>
+              <span className="tabular-nums">{Number(t.hours).toFixed(1)} hrs</span>
+              {isAdmin && <button type="button" onClick={() => setRemovingTime(t)} title="Delete" aria-label={`Delete ${t.worker}'s time on ${fmtDay(t.work_date)}`} className="panel-remove">×</button>}
+            </div>)}
+          </div>}
+        </Panel>
 
-      {/* ---------- Reports: paperwork, so not on a phone ---------- */}
-      <section hidden={phone}>
-        <div className="mb-2 flex items-center">
-          <h2 className="font-mono text-[11px] uppercase tracking-widest text-slate-500">Client reports</h2>
-          {canSchedule && (
-            <button
-              onClick={() => setEditing('new')}
-              className="ml-auto rounded-md bg-slate-900 px-3 py-1.5 text-sm font-semibold text-white hover:bg-slate-700"
-            >
-              + New report
-            </button>
-          )}
-        </div>
-        {reports.length === 0 ? (
-          <p className="rounded-lg border-2 border-dashed border-slate-300 bg-white p-5 text-center text-sm text-slate-500">
-            {canSchedule
-              ? 'No reports yet — fill one out and the app builds a printable report from your write-up and the photos you pick.'
-              : 'No reports yet.'}
-          </p>
-        ) : (
-          <div className="overflow-hidden rounded-lg border-2 border-slate-800 bg-white">
-            {reports.map((r, i) => (
-              <div key={r.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm ${i > 0 ? 'border-t border-slate-100' : ''}`}>
-                <span className="font-mono text-xs text-slate-500">{fmtDay(r.report_date)}</span>
-                <span className="min-w-0 flex-1 truncate">{r.work_performed || '—'}</span>
-                <span className="text-xs text-slate-400">{r.photo_ids.length} photo{r.photo_ids.length === 1 ? '' : 's'}</span>
-                <Link
-                  to={`/bids/${bid.id}/field/report/${r.id}`}
-                  className="rounded-md border-2 border-slate-900 px-2.5 py-0.5 text-xs font-semibold text-slate-900 hover:bg-slate-900 hover:text-white"
-                >
-                  View / print <UiIcon name="right" />
-                </Link>
-                {canSchedule && (
-                  <>
-                    <button onClick={() => setEditing(r)} className="text-xs text-slate-400 hover:text-slate-900">edit</button>
-                    <button onClick={() => setRemovingReport(r)} className="text-xs text-slate-300 hover:text-red-600">remove</button>
-                  </>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+        {/* Reports are paperwork, so not on a phone */}
+        {!phone && <Panel title="Client reports" note={reports.length || undefined} action={canSchedule && <button type="button" onClick={() => setEditing('new')} className="index-secondary">+ New report</button>}>
+          {reports.length === 0 ? <p className="panel-text">{canSchedule ? 'No reports yet. Write up the visit, pick photos, and the app makes a report you can print.' : 'No reports yet.'}</p> : <div className="panel-rows">
+            {reports.map(r => <div key={r.id} className="panel-row">
+              <div className="is-main"><Link to={`/bids/${bid.id}/field/report/${r.id}`} className="records-quiet file-name">{fmtDay(r.report_date)}</Link>
+                <small>{r.work_performed || 'Nothing written yet'}</small><small>{r.photo_ids.length} photo{r.photo_ids.length === 1 ? '' : 's'}</small></div>
+              {canSchedule && <>
+                <button type="button" className="records-pen" title="Edit" aria-label={`Edit the ${fmtDay(r.report_date)} report`} onClick={() => setEditing(r)}><UiIcon name="pen" /></button>
+                <button type="button" className="panel-remove" title="Remove" aria-label={`Remove the ${fmtDay(r.report_date)} report`} onClick={() => setRemovingReport(r)}>×</button>
+              </>}
+            </div>)}
+          </div>}
+        </Panel>}
+      </div>}
 
       {editing && (
         <ReportForm
@@ -316,8 +230,16 @@ export default function Field() {
         <ConfirmDialog
           title="Delete photo"
           message="Delete this photo? Reports that used it will lose it too."
-          onConfirm={() => void removePhoto(removingPhoto)}
+          onConfirm={() => removePhoto(removingPhoto)}
           onCancel={() => setRemovingPhoto(null)}
+        />
+      )}
+      {removingTime && (
+        <ConfirmDialog
+          title="Delete time"
+          message={`Delete ${removingTime.worker}'s ${Number(removingTime.hours).toFixed(1)} hours on ${fmtDay(removingTime.work_date)}? They come off this job's cost too.`}
+          onConfirm={() => removeTime(removingTime)}
+          onCancel={() => setRemovingTime(null)}
         />
       )}
       {removingReport && (
@@ -325,7 +247,7 @@ export default function Field() {
           title="Remove report"
           message={`Remove the ${fmtDay(removingReport.report_date)} report?`}
           confirmLabel="Remove"
-          onConfirm={() => void removeReport(removingReport)}
+          onConfirm={() => removeReport(removingReport)}
           onCancel={() => setRemovingReport(null)}
         />
       )}
@@ -333,100 +255,22 @@ export default function Field() {
   )
 }
 
-function TimeEntryForm({ bidId, onAdded }: { bidId: string; onAdded: () => void }) {
-  const { session, profile } = useAuth()
-  // time always logs against the signed-in account — no typing someone else's name
-  const worker = profile ? profileName(profile) : session?.user.email ?? 'unknown'
-  const [date, setDate] = useState(() => toDay(new Date()))
-  const [hours, setHours] = useState('')
-  const [note, setNote] = useState('')
-  const [kind, setKind] = useState<TimeCategory>('field')
-  const [night, setNight] = useState(false)
-  const [busy, setBusy] = useState(false)
-
-  const [timeError, setTimeError] = useState('')
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault()
-    if (!hours || busy) return
-    setBusy(true)
-    setTimeError('')
-    const { error } = await supabase!.from('time_entries').insert({
-      bid_id: bidId,
-      worker,
-      work_date: date,
-      hours: Number(hours),
-      note: note.trim() || null,
-      kind,
-      night,
-      created_by: session?.user.email ?? null,
-    })
-    if (error) {
-      setBusy(false)
-      setTimeError('Time could not be confirmed. Check recent entries before retrying. ' + error.message)
-      return
-    }
-    setHours('')
-    setNote('')
-    setNight(false)
-    setBusy(false)
-    onAdded()
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="field-time-form flex flex-wrap items-end gap-2 rounded-lg border-2 border-slate-800 bg-white p-3">
-      {timeError && <p role="alert" className="w-full text-sm">{timeError}</p>}
-      <div className="block">
-        <span className="font-mono text-[10px] uppercase tracking-widest text-slate-500">Logging as</span>
-        <div className="field-time-worker mt-0.5 rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 text-sm font-medium text-slate-600">
-          {profile ? profileName(profile) : worker}
-        </div>
-      </div>
-      <label className="block">
-        <span className="font-mono text-[10px] uppercase tracking-widest text-slate-500">Day</span>
-        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required className="input mt-0.5 w-40 py-1.5" />
-      </label>
-      <label className="block">
-        <span className="font-mono text-[10px] uppercase tracking-widest text-slate-500">Hours</span>
-        <input type="number" step="0.5" min="0.5" max="24" value={hours} onChange={(e) => setHours(e.target.value)} required className="input mt-0.5 w-24 py-1.5" />
-      </label>
-      <div className="block">
-        <span className="font-mono text-[10px] uppercase tracking-widest text-slate-500">Category</span>
-        <div className="field-time-category mt-0.5 flex flex-wrap gap-1">
-          {timeCategories.map(({ value: k, label }) => (
-            <button
-              type="button"
-              key={k}
-              onClick={() => setKind(k)}
-              aria-pressed={kind === k}
-              className={`rounded-md border px-2.5 py-1.5 text-sm font-medium ${
-                kind === k
-                  ? 'border-slate-900 bg-slate-900 text-white'
-                  : 'border-slate-300 bg-white text-slate-600 hover:border-slate-500'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-      <label className="field-time-night flex cursor-pointer items-center gap-1.5 pb-2.5">
-        <input
-          type="checkbox"
-          checked={night}
-          onChange={(e) => setNight(e.target.checked)}
-          className="h-5 w-5 rounded border-slate-300 accent-slate-900"
-        />
-        <span className="text-sm font-medium text-slate-700">Night</span>
-      </label>
-      <label className="field-time-note block min-w-0 flex-1 basis-40">
-        <span className="font-mono text-[10px] uppercase tracking-widest text-slate-500">What got done (optional)</span>
-        <input value={note} onChange={(e) => setNote(e.target.value)} className="input mt-0.5 py-1.5" />
-      </label>
-      <button type="submit" disabled={busy} className="rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-50">
-        {busy ? 'Adding…' : 'Add'}
-      </button>
-    </form>
-  )
+function PhotoCaption({ photo }: { photo: FieldPhoto }) {
+  const { saver } = useAutosave(`photo:${photo.id}`, {
+    label: 'Photo caption',
+    delay: 800,
+    write: fields => checkedWrite(supabase!.from('field_photos').update(fields).eq('id', photo.id).select('id').single()),
+    onDiscard: () => setNote(photo.note ?? ''),
+  })
+  const [note, setNote] = useState(() => String(saver.drafts().note ?? photo.note ?? ''))
+  return <input
+    aria-label="Photo caption"
+    value={note}
+    placeholder="caption…"
+    onChange={(e) => { setNote(e.target.value); saver.edit({ note: e.target.value.trim() || null }) }}
+    onBlur={() => saver.leave()}
+    className="w-full rounded border border-transparent px-1 py-0.5 text-xs focus:border-slate-800"
+  />
 }
 
 function ReportForm({

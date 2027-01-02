@@ -7,7 +7,7 @@ import type { Bid, BidStatus, Customer } from '../lib/types'
 import NewBidForm from '../components/NewBidForm'
 import Loading from '../components/Loading'
 import ProjectList, { type ListTab } from '../components/ProjectList'
-import { contractorsByBid, openBidOrder } from '../lib/projectList'
+import { contractorsByBid, groupOpenBids, openBidOrder } from '../lib/projectList'
 import { useNextSteps } from '../lib/useNextSteps'
 import { loadWorkingEstimateTotals } from '../lib/workingEstimates'
 import { loadBidArchives } from '../lib/bidArchives'
@@ -102,6 +102,7 @@ export default function Bids() {
         action={canEdit && !showArchived && <button className="index-primary" onClick={() => setShowNew(true)}>+ New bid</button>}
         tabs={tabs}
         bids={shown}
+        groups={!showArchived && !filter ? groupOpenBids : undefined}
         contractors={contractors}
         next={next}
         value={{ label: 'Estimate', loading: totalsLoading, of: b => estimateTotals?.get(b.id) ?? null }}

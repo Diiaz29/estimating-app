@@ -3,6 +3,9 @@
   "appName": "SpotOn Bid",
   "webDir": "mobile/web",
   "appendUserAgent": "SpotOnBidApp/1",
+  "ios": {
+    "appendUserAgent": "SpotOnBidApp/2"
+  },
   "backgroundColor": "#534741",
   "server": {
     "url": "https://spotonbid.com",

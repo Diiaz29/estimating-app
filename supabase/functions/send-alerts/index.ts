@@ -1,11 +1,13 @@
 // Sends waiting phone alerts through Apple and Google. The database calls this
 // every minute when there is something to send (private.run_phone_alerts).
-// Secrets: ALERTS_KEY, APNS_KEY, APNS_KEY_ID, APNS_TEAM_ID, FCM_SERVICE_ACCOUNT.
-// Deploy with JWT checking off: the caller proves itself with ALERTS_KEY instead.
+// Secrets: APNS_KEY, APNS_KEY_ID, FCM_SERVICE_ACCOUNT.
+// Deploy with JWT checking off: the caller proves itself with a password only the database knows.
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 import { appleRequest, googleRequest, readOutcome, signToken, type PhoneAlert, type PushOutcome } from '../_shared/phone-push.ts'
 
 const APP_ID = 'com.spotonbid.app'
+// ZAID Millwork's Apple team. Not a secret: it is part of every copy of the app.
+const APPLE_TEAM = 'AH7PMM6UGQ'
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
 // Apple turns away anyone who makes a new token too often, so one is kept for a while.
@@ -13,7 +15,7 @@ let apple: { jwt: string; made: number } | null = null
 async function appleToken(): Promise<string> {
   const now = Math.floor(Date.now() / 1000)
   if (apple && now - apple.made < 2400) return apple.jwt
-  const jwt = await signToken(Deno.env.get('APNS_KEY')!, { alg: 'ES256', kid: Deno.env.get('APNS_KEY_ID')! }, { iss: Deno.env.get('APNS_TEAM_ID')!, iat: now })
+  const jwt = await signToken(Deno.env.get('APNS_KEY')!, { alg: 'ES256', kid: Deno.env.get('APNS_KEY_ID')!.trim() }, { iss: APPLE_TEAM, iat: now })
   apple = { jwt, made: now }
   return jwt
 }
@@ -32,15 +34,17 @@ async function googleToken(account: { client_email: string; private_key: string 
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json(405, { error: 'Method not allowed' })
-  const key = Deno.env.get('ALERTS_KEY')
-  if (!key || req.headers.get('x-alerts-key') !== key) return json(401, { error: 'Not allowed' })
-
+  const key = req.headers.get('x-alerts-key')
+  if (!key) return json(401, { error: 'Not allowed' })
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
+  const { data: allowed } = await db.rpc('is_alerts_key', { p_key: key })
+  if (allowed !== true) return json(401, { error: 'Not allowed' })
+
   const { data, error } = await db.rpc('claim_phone_alerts')
   if (error) return json(500, { error: error.message })
   const alerts = (data ?? []) as PhoneAlert[]
 
-  const appleReady = Boolean(Deno.env.get('APNS_KEY') && Deno.env.get('APNS_KEY_ID') && Deno.env.get('APNS_TEAM_ID'))
+  const appleReady = Boolean(Deno.env.get('APNS_KEY') && Deno.env.get('APNS_KEY_ID'))
   const account = JSON.parse(Deno.env.get('FCM_SERVICE_ACCOUNT') || 'null')
   // One side being down must not hold up the other.
   const ready = { ios: appleReady ? appleToken() : null, android: account && alerts.some(a => a.platform === 'android') ? googleToken(account) : null }

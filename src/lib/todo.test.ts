@@ -53,13 +53,14 @@ describe('today list', () => {
     expect(titles('admin', { ...at_('ready'), reviews: [] })).toEqual([])
   })
   it('asks for missing receipts in one line, and only from whoever has them', () => {
-    const charge = (id: string, assigned_to: string | null, day = 21) => ({ id, assigned_to, merchant: id, amount: 84.1, charged_on: '2026-12-20', note: null, payment_method_id: null, created_at: at(day) })
+    const charge = (id: string, assigned_to: string | null, day = 21) => ({ id, assigned_to, merchant: id, amount: 84.1, charged_on: '2026-12-20', note: null, payment_method_id: null, quickbooks_category: null, created_at: at(day) })
     const charges = [charge('Uline', 'me'), charge('Lowes', 'other'), charge('Nobody', null, 20)]
     expect(titles('pm', { charges })).toEqual(['Upload the receipt for Uline'])
     const [todo] = list('admin', { charges })
     expect(todo).toMatchObject({ title: 'Upload 2 missing receipts', due: true, when: 'Waiting since Dec 20', to: '/receipts#card-charges' })
     expect(todo.detail).toBe('Uline $84.10 on Dec 20; Nobody $84.10 on Dec 20')
     expect(titles('admin', { charges: [charge('Lowes', 'other')] })).toEqual([])
+    expect(titles('admin', { purchases: [{ id: '1', vendor: 'Glass', amount: 5, date: '2026-12-20' }], charges: [charge('Uline', 'me')], bids: [bid('late', { due_at: at(1) })] })).toEqual(['Upload the receipt for Uline', 'Say which job a purchase was for', 'Finish pricing late'])
     expect(titles('admin', { charges: [charge('Uline', 'me')], bids: [bid('late', { due_at: at(1) })] })).toEqual(['Upload the receipt for Uline', 'Finish pricing late'])
   })
   it('groups material requests by job, for people who can order', () => {

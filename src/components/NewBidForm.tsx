@@ -12,6 +12,7 @@ import { toDay } from '../lib/schedule'
 import { planNotes } from '../lib/planSheets'
 import { distanceFromShop, readPlans } from '../lib/readPlans'
 import type { PlanDetails, PlanRoom } from '../../supabase/functions/_shared/plan-details'
+import '../text-effects.css'
 
 const blank = { name: '', address: '', miles: '', drawingsDate: '', dueDate: '', dueTime: '14:00', bidValue: '', shopHeads: '2', installHeads: '4', notes: '' }
 type FieldName = keyof typeof blank
@@ -235,10 +236,10 @@ export default function NewBidForm({
               <button type="button" aria-label={`Remove ${file.name}`} onClick={() => void changeFiles(files.filter((_, n) => n !== i))}><UiIcon name="close" /></button>
             </li>)}</ul>}
             <p role="status" className={`plan-drop-status is-${reading.state}`}>
-              {reading.state === 'reading' && <i aria-hidden="true" />}
+              {reading.state === 'reading' && <span className="wait-dots" aria-hidden="true"><i /><i /><i /></span>}
               {reading.state === 'done' && <UiIcon name="check" />}
               {reading.state === 'failed' && <UiIcon name="warning" />}
-              {reading.state !== 'idle' && <span>{reading.text}{reading.state === 'reading' && '…'}</span>}
+              {reading.state !== 'idle' && <span>{reading.text}</span>}
             </p>
           </section>}
 

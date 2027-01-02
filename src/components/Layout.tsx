@@ -1,25 +1,31 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { signOut, useAuth } from '../lib/auth'
 import { LOGO_URL } from '../lib/branding'
 import { supabase } from '../lib/supabase'
 import { inDemo } from '../lib/demo'
 import type { Role } from '../lib/types'
+import { useMenuCounts } from '../lib/useMenuCounts'
 import UiIcon from './UiIcon'
 import SaveStatus, { SaveFailed } from './SaveStatus'
 import { profileName } from '../lib/profileName'
 import { canUseChangeList } from '../lib/changeListAccess'
-import { computerOnlyPage, currentPlace, mainMenu, phoneMenu } from '../lib/navigation'
+import { computerOnlyPage, currentPlace, mainMenu, phoneMenu, shopDetour, shopMenu, shopPhoneMenu } from '../lib/navigation'
 import { setFullVersion, useVersion } from '../lib/phone'
 import { matchStatusBar } from '../lib/nativeApp'
+import { playIcon } from '../lib/iconMotion'
+import { useEntrance } from '../lib/useEntrance'
+import { useLiquidTabs } from '../lib/useLiquidTabs'
 import ComputerOnly from './ComputerOnly'
 import '../phone.css'
 import '../today.css'
+import Confetti from './Confetti'
+import PhoneApp from './PhoneApp'
 import { BidReviewNotificationsProvider, ReviewNotificationBadge } from './BidReviewNotifications'
 import { ProjectNavigationProvider, useProjectNavigation } from './ProjectNavigation'
 
 const pageTitles: Record<string, string> = {
-  '/': 'Today',
+  '/': 'Dashboard',
   '/bids': 'Your bids',
   '/jobs': 'Jobs',
   '/schedule': 'Calendar',
@@ -31,6 +37,8 @@ const pageTitles: Record<string, string> = {
   '/libraries/hardware': 'Libraries',
   '/libraries/finishes': 'Libraries',
   '/libraries/assemblies': 'Libraries',
+  '/finances': 'Accounting',
+  '/quickbooks': 'Accounting',
   '/reports': 'Reports',
   '/settings': 'Settings',
   '/team': 'Team',
@@ -46,14 +54,17 @@ export default function Layout() {
 }
 
 function WorkspaceLayout() {
-  const { session, profile, isAdmin, isOffice, realRole, viewAs, setViewAs } = useAuth()
+  const { session, profile, isAdmin, isOffice, isShop, realRole, viewAs, setViewAs } = useAuth()
   const version = useVersion()
   const phone = version === 'phone'
   const changeList = canUseChangeList(session?.user.id)
-  const menu = phone ? phoneMenu({ changeList }) : mainMenu({ isAdmin, isOffice, changeList })
+  const shopPhone = phone && isShop
+  const menu = isShop ? phone ? shopPhoneMenu() : shopMenu() : phone ? phoneMenu({ changeList, isAdmin }) : mainMenu({ isAdmin, isOffice, changeList })
   const { pathname, search } = useLocation()
+  const counts = useMenuCounts(!phone && !isShop, pathname)
   const { isJob } = useProjectNavigation()
   const place = currentPlace(menu, pathname, search, isJob)
+  const detour = isShop ? shopDetour(pathname, search, phone) : null
   const computerOnly = phone ? computerOnlyPage(pathname, search) : null
   const [menuIsOpen, setMenuOpen] = useState(false)
   const menuOpen = menuIsOpen && !phone
@@ -98,8 +109,13 @@ function WorkspaceLayout() {
       }
     }
   }
-  // the plan room wants every pixel of a big monitor
-  const fullWidth = pathname.endsWith('/plans/room') || pathname === '/schedule'
+  // The plan viewer needs the whole screen, so its menu folds away. The calendar only needs the width beside the menu.
+  const fullWidth = pathname.endsWith('/plans/room')
+  const wide = fullWidth || pathname === '/schedule'
+
+  const main = useRef<HTMLElement>(null)
+  useEntrance(main, pathname)
+  useLiquidTabs(main)
 
   // phone tab strip: keep the active tab in view
   const tabStrip = useRef<HTMLElement>(null)
@@ -133,22 +149,28 @@ function WorkspaceLayout() {
   useEffect(() => { matchStatusBar(dark) }, [dark])
 
   const currentPage = place?.page.label ?? 'Project workspace'
-  const pageTitle = place?.page.label === 'Shop inventory' ? 'Shop inventory' : pageTitles[pathname.replace(/\/$/, '') || '/']
+  const pageTitle = place?.page.label === 'Shop inventory' ? 'Shop inventory' : shopPhone && !pathname.startsWith('/bids/') ? place?.page.label : pageTitles[pathname.replace(/\/$/, '') || '/']
   const accountName = profile ? profileName(profile) : session?.user.email ?? 'My profile'
   const initials = [profile?.first_name?.[0], profile?.last_name?.[0]].filter(Boolean).join('').toUpperCase() || accountName[0]?.toUpperCase()
 
   return (
-    <div className={`zaid-app workspace-shell min-h-svh bg-slate-100 print:bg-white ${phone ? pageTitle ? 'phone-mode' : 'phone-mode phone-untitled' : ''} ${pageTitle ? 'workspace-title-in-header' : ''} ${dark ? 'dark' : ''} ${menuOpen ? 'workspace-menu-open' : ''} ${fullWidth ? 'workspace-plan-room' : ''}`}>
+    <div className={`zaid-app workspace-shell min-h-svh bg-slate-100 print:bg-white ${phone ? pageTitle ? 'phone-mode' : 'phone-mode phone-untitled' : ''} ${pageTitle ? 'workspace-title-in-header' : ''} ${dark ? 'dark' : ''} ${menuOpen ? 'workspace-menu-open' : ''} ${pathname === '/' ? 'is-today' : ''} ${pathname.startsWith('/bids/') ? 'is-project' : ''} ${fullWidth ? 'workspace-plan-room' : ''} ${pathname.endsWith('/plans/room') ? 'workspace-edge-to-edge' : ''}`}>
+      <Confetti />
+      <PhoneApp />
       {menuOpen && <button className="workspace-backdrop print:hidden" tabIndex={-1} aria-label="Close workspace navigation" onClick={() => setMenuOpen(false)} />}
       <aside id="workspace-navigation" ref={drawer} role={menuOpen ? 'dialog' : undefined} aria-modal={menuOpen || undefined} onKeyDown={handleDrawerKey} className="workspace-sidebar print:hidden" aria-label="Workspace navigation">
         <button className="workspace-drawer-close" aria-label="Close workspace navigation" onClick={() => setMenuOpen(false)}>Close</button>
-        <NavLink to="/" title="Today" className="workspace-brand" onClick={() => setMenuOpen(false)}>
+        <NavLink to="/" title={menu[0].label} className="workspace-brand" onClick={() => setMenuOpen(false)}>
           {logoOk && LOGO_URL ? <img src={LOGO_URL} alt={companyName || 'Company logo'} onError={() => setLogoOk(false)} /> : <span>{companyName}</span>}
         </NavLink>
         <nav ref={tabStrip} aria-label="Workspace pages">
           {menu.map(item => {
             const isActive = place?.item === item
-            return <Link key={item.label} to={item.pages[0].to} aria-current={isActive ? 'page' : undefined} className={item.label === 'Company' ? 'workspace-menu-apart' : undefined} onClick={() => setMenuOpen(false)}><UiIcon name={item.icon} /><span>{item.label}</span>{item.label === 'Today' && <ReviewNotificationBadge />}</Link>
+            const count = counts[item.label]
+            return <Fragment key={item.label}>
+              {item.group && <p className="workspace-menu-group">{item.group}</p>}
+              <Link to={item.pages[0].to} aria-current={isActive ? 'page' : undefined} onClick={event => { playIcon(event.currentTarget); setMenuOpen(false) }}><UiIcon name={item.icon} /><span>{item.label}</span>{item.label === 'Dashboard' && <ReviewNotificationBadge />}{count && count.n > 0 && <span className="workspace-menu-count" title={count.what} aria-label={count.what}>{count.n}</span>}</Link>
+            </Fragment>
           })}
         </nav>
         <div ref={accountArea} className="workspace-account" onKeyDown={event => {
@@ -168,7 +190,7 @@ function WorkspaceLayout() {
             <span className="workspace-account-avatar" aria-hidden="true">{initials}</span>
             <span className="workspace-account-name"><strong>{accountName}</strong><small>{realRole}</small></span>
           </NavLink>
-          <button ref={accountButton} className="workspace-account-toggle" aria-label="Account options" aria-expanded={accountOpen} aria-controls="workspace-account-options" onClick={() => setAccountOpen(!accountOpen)}><UiIcon name="gear" /></button>
+          <button ref={accountButton} className="workspace-account-toggle" aria-label="Account options" aria-expanded={accountOpen} aria-controls="workspace-account-options" onClick={event => { playIcon(event.currentTarget); setAccountOpen(!accountOpen) }}><UiIcon name="gear" /></button>
         </div>
       </aside>
       <header inert={menuOpen} className="zaid-header workspace-context sticky top-0 z-20 bg-white print:hidden">
@@ -203,16 +225,16 @@ function WorkspaceLayout() {
           </div>
         </div>
       </header>
-      <main inert={menuOpen} className={`zaid-main workspace-main mx-auto px-4 py-6 ${fullWidth ? 'max-w-none' : 'max-w-6xl'}`}>
+      <main ref={main} inert={menuOpen} className={`zaid-main workspace-main mx-auto px-4 py-6 ${wide ? 'max-w-none' : 'max-w-6xl'}`}>
         {place && place.item.pages.length > 1 && !(phone && (place.item.label === 'More' || !pageTitle)) && <nav className="workspace-section-tabs print:hidden" aria-label={`${place.item.label} pages`}>
           {place.item.pages.map(page => <Link key={page.to} to={page.to} aria-current={page === place.page ? 'page' : undefined}>{page.label}</Link>)}
         </nav>}
-        {computerOnly && !pathname.startsWith('/bids/') ? <ComputerOnly page={computerOnly} /> : <Outlet context={{ dark, toggleTheme } satisfies ShellContext} />}
+        {detour ? <Navigate to={detour} replace /> : computerOnly && !pathname.startsWith('/bids/') ? <ComputerOnly page={computerOnly} /> : <Outlet context={{ dark, toggleTheme } satisfies ShellContext} />}
         <SaveFailed />
       </main>
       {phone && <nav className="phone-bar print:hidden" aria-label="Main pages">
-        {menu.map(item => <Link key={item.label} to={item.pages[0].to} aria-current={place?.item === item ? 'page' : undefined}>
-          <UiIcon name={item.icon} /><span>{item.label}</span>{item.label === 'Today' && <ReviewNotificationBadge />}
+        {menu.map(item => <Link key={item.label} to={item.pages[0].to} aria-current={place?.item === item ? 'page' : undefined} onClick={event => playIcon(event.currentTarget)}>
+          <UiIcon name={item.icon} /><span>{item.label}</span>{item.label === 'Dashboard' && <ReviewNotificationBadge />}
         </Link>)}
       </nav>}
     </div>

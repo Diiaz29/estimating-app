@@ -5,20 +5,131 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>SpotOn Bid</title>
     <style>
-      body { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; min-height: 100svh; margin: 0; padding: 24px; background: #534741; color: #fff; font: 17px/1.5 -apple-system, system-ui, Roboto, sans-serif; text-align: center; }
-      svg { width: 72px; height: 72px; margin-bottom: 8px; }
-      h1 { margin: 0; font-size: 22px; font-weight: 600; }
-      p { margin: 0; max-width: 300px; }
-      a { box-sizing: border-box; margin-top: 12px; padding: 12px 28px; min-height: 48px; border-radius: 8px; background: #c7b299; color: #1e1a17; font-weight: 600; text-decoration: none; white-space: nowrap; }
-      a:active { background: #dfc8b2; }
-      a:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+      * { box-sizing: border-box; }
+      body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; min-height: 100svh; margin: 0; padding: calc(24px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom)); background: #534741; color: #fff; font: 16px/1.5 -apple-system, system-ui, Roboto, sans-serif; text-align: center; }
+      svg { width: 72px; height: 72px; }
+      h1 { margin: 0; font-size: 20px; font-weight: 600; }
+      p { margin: 0; max-width: 320px; }
+      [hidden] { display: none !important; }
+      .button { display: flex; align-items: center; justify-content: center; width: 100%; max-width: 320px; min-height: 48px; padding: 8px 28px; border: 0; border-radius: 24px; background: #c7b299; color: #1e1a17; font: inherit; font-weight: 600; text-decoration: none; white-space: nowrap; }
+      .button.plain { background: none; box-shadow: inset 0 0 0 1px #c7b299; color: #fff; }
+      .button:active { background: #dfc8b2; color: #1e1a17; }
+      a:focus-visible, button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+      #jobs { display: none; gap: 12px; width: 100%; max-width: 560px; margin: 0; padding: 0; list-style: none; text-align: left; }
+      .has-jobs { justify-content: flex-start; }
+      .has-jobs svg { width: 40px; height: 40px; }
+      .has-jobs #jobs { display: grid; }
+      article { padding: 16px; border-radius: 8px; background: #fff; color: #1e1a17; overflow-wrap: anywhere; }
+      h2 { margin: 0; font-size: 16px; font-weight: 600; }
+      small { display: block; color: #6b5d55; font-size: 14px; }
+      dl { margin: 12px 0; }
+      dl div, .call { display: flex; justify-content: space-between; gap: 16px; }
+      dd { margin: 0; text-align: right; font-weight: 600; }
+      article p { max-width: none; margin: 12px 0; }
+      .quiet { color: #6b5d55; }
+      .call { align-items: center; min-height: 48px; padding: 8px 0; border-top: 1px solid #e6ddd3; color: inherit; text-decoration: none; touch-action: manipulation; }
+      .call > :last-child { flex: none; max-width: 55%; text-decoration: underline; text-underline-offset: 3px; }
+      .call:focus-visible { outline-color: #534741; }
     </style>
   </head>
   <body>
     <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="#c7b299" /><path d="m15 24.500 6.300 6.300 12.300-13.300" fill="none" stroke="#534741" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" /></svg>
-    <h1>Can’t reach SpotOn Bid</h1>
-    <p>Check your Wi-Fi or cell signal, then try again.</p>
-    <a href="https://spotonbid.com/">Try again</a>
-    <script>addEventListener('online', () => location.replace('https://spotonbid.com/'))</script>
+    <h1>No signal</h1>
+    <p id="when">SpotOn Bid can’t be reached. Check your Wi-Fi or cell signal, then try again.</p>
+    <button id="show" class="button" type="button" hidden>See your saved jobs</button>
+    <p id="problem" role="alert"></p>
+    <ul id="jobs"></ul>
+    <a class="button plain" href="https://spotonbid.com/">Try again</a>
+    <!-- Opens the app again once there is signal, but never out from under someone reading the list. -->
+    <script>addEventListener('online', () => { if (!document.body.classList.contains('has-jobs')) location.replace('https://spotonbid.com/') })</script>
+    <script type="module">
+      // This page ships inside the app. Android serves only this one file with no signal, so its script has to
+      // stay in it, and it can only use what is here: the copy that src/lib/savedJobs.ts keeps on the phone, and the phone's own unlock.
+      const day = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+      const shortDay = (value, today) => new Date(`${value}T12:00`).toLocaleDateString(undefined, {
+        weekday: 'short', month: 'short', day: 'numeric', ...(value.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }),
+      })
+
+      /** "Today", "Tue, Dec 29" or "Now, until Sat, Jan 2". Null once it is over. */
+      export function dateLine({ from, to }, today) {
+        if (to < today) return null
+        if (from <= today) return to > today ? `Now, until ${shortDay(to, today)}` : 'Today'
+        return to > from ? `${shortDay(from, today)} to ${shortDay(to, today)}` : shortDay(from, today)
+      }
+
+      export function savedLine(savedAt, now = new Date()) {
+        const saved = new Date(savedAt), today = day(now)
+        const time = saved.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+        return `Saved ${day(saved) === today ? 'today' : shortDay(day(saved), today)} at ${time}`
+      }
+
+      export function telLink(phone) {
+        const [main, extension] = phone.split(/\s*(?:ext\.?|x)\s*(?=\d+\s*$)/i)
+        const digits = main.replace(/(?!^\+)\D/g, '')
+        return digits.replace('+', '').length < 7 ? null : `tel:${digits}${extension ? `,${extension.trim()}` : ''}`
+      }
+
+      function add(parent, tag, text, className) {
+        const made = document.createElement(tag)
+        if (text) made.textContent = text
+        if (className) made.className = className
+        parent.append(made)
+        return made
+      }
+
+      function showJob(list, job, today) {
+        const card = add(add(list, 'li'), 'article')
+        add(card, 'h2', job.name)
+        add(card, 'small', job.number)
+        const dates = job.dates.map(date => [date.what, dateLine(date, today)]).filter(([, when]) => when)
+        if (dates.length) {
+          const rows = add(card, 'dl')
+          for (const [what, when] of dates) { const row = add(rows, 'div'); add(row, 'dt', what); add(row, 'dd', when) }
+        } else add(card, 'p', 'No dates coming up', 'quiet')
+        if (job.address) add(card, 'p', job.address)
+        const people = job.people.map(person => ({ ...person, link: telLink(person.phone) })).filter(person => person.link)
+        for (const person of people) {
+          const call = add(card, 'a', '', 'call')
+          call.href = person.link
+          const words = add(call, 'span', person.name)
+          if (person.role) add(words, 'small', person.role)
+          add(call, 'span', person.phone)
+        }
+      }
+
+      async function start() {
+        const { Preferences, BiometricAuthNative } = window.Capacitor?.Plugins ?? {}
+        if (!Preferences) return
+        const [{ value }, { value: lock }] = await Promise.all([Preferences.get({ key: 'saved-jobs' }), Preferences.get({ key: 'saved-jobs-lock' })])
+        if (!value) return
+        const copy = JSON.parse(value)
+        const button = document.getElementById('show'), problem = document.getElementById('problem')
+        function show() {
+          const list = document.getElementById('jobs'), today = day(new Date())
+          for (const job of copy.jobs) showJob(list, job, today)
+          document.getElementById('when').textContent = copy.jobs.length ? `${savedLine(copy.savedAt)}. Anything changed since then isn’t here.` : 'There were no active jobs when your phone last had signal.'
+          document.body.classList.add('has-jobs')
+        }
+        // Anything but a clear "off" counts as locked.
+        if (lock === 'off') return show()
+        button.hidden = false
+        button.addEventListener('click', async () => {
+          problem.textContent = ''
+          try {
+            await BiometricAuthNative.internalAuthenticate({ reason: 'Unlock SpotOn Bid', androidTitle: 'Unlock SpotOn Bid', cancelTitle: 'Cancel', allowDeviceCredential: true })
+            button.hidden = true
+            show()
+          } catch { problem.textContent = 'Your phone didn’t unlock it. Try again.' }
+        })
+        // Leaving the app locks the list again, like the rest of the app.
+        let left = 0
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'hidden') left = Date.now()
+          else if (document.body.classList.contains('has-jobs') && Date.now() - left > 60_000) location.reload()
+        })
+      }
+
+      if (typeof document !== 'undefined' && document.getElementById('jobs')) start().catch(console.error)
+    </script>
   </body>
 </html>

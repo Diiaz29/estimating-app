@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { Customer } from '../lib/types'
 import UiIcon from './UiIcon'
+import Found from './Found'
 
 /** A drop-down that takes more than one contractor. It opens in place, so a
  * scrolling dialog never cuts it off. */
@@ -54,7 +55,7 @@ export default function ContractorPicker({ customers, selected, onChange, disabl
         <ul>
           {shown.map(c => <li key={c.id}><label>
             <input type="checkbox" checked={selected.includes(c.id)} onChange={() => toggle(c.id)} />
-            <span>{c.company}</span>
+            <span><Found query={search}>{c.company}</Found></span>
           </label></li>)}
         </ul>
         {!shown.length && <p className="detail-hint">No contractor matches “{search.trim()}”.</p>}

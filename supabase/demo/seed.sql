@@ -202,11 +202,22 @@ begin
     (1, 8, 1240.55, 'materials', 'Sheet goods', 4), (2, 9, 318.20, 'materials', 'Hardware', 8), (3, 10, 96.40, 'travel', 'Fuel', 2), (4, 11, 2210.00, 'materials', 'Sheet goods', 45)) v(n, b, amount, category, note, days);
   insert into public.card_charges (id, payment_method_id, charged_on, merchant, amount, note, assigned_to, created_by) values
     (demo.id(20, 1), demo.id(18, 1), demo.day(-3), 'Example Hardware', 84.17, null, sam, sam);
+  insert into public.quickbooks_job_links (quickbooks_job_id, bid_id, matched_by) select 'demo-' || n, demo.id(2, n), sam from generate_series(8, 11) n;
   insert into public.field_reports (id, bid_id, report_date, crew, work_performed, issues, next_steps, created_by, created_at) values
     (demo.id(21, 1), demo.id(2, 10), demo.day(-2), 'Casey, Jordan', 'Set base cabinets in the kitchen and day room.', 'Outlet in the day room is behind a cabinet.', 'Hang uppers.', 'demo@demo.spotonbid.com', demo.at(-2, '16:30'));
 
   perform set_config('session_replication_role', 'origin', true);
 end $$;
+
+-- Nobody can add themselves. A login that isn't one of the four would also stop the nightly reset.
+create or replace function demo.only_demo_logins() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if new.id not in (select demo.id(0, n) from generate_series(1, 4) n) or new.email not like '%@demo.spotonbid.com' then
+    raise exception 'The demo takes no new logins.';
+  end if;
+  return new;
+end $$;
+create or replace trigger only_demo_logins before insert or update of id, email on auth.users for each row execute function demo.only_demo_logins();
 
 -- bid, order, room, sheet, how many alike, priced as an option, "assembly:quantity"
 create table if not exists demo.rooms (b int, s int, name text, sheet text, times int, optional boolean, items text, primary key (b, s));

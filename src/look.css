@@ -1,0 +1,424 @@
+/* The shared look, on top of every page: soft light behind the page, one floating
+   menu, rounded cards, the shop at work beside each project, six text sizes on an 8px grid.
+   Screen only; customer documents (.light-doc) keep their own typesetting. */
+@media screen {
+  /* The scrollbar's track stays on short pages too, so nothing shifts sideways when a page gets shorter. */
+  html { overflow-y:scroll; }
+  .zaid-app:is(.workspace-shell, .zaid-login, .app-lock, .app-colors) {
+    /* ZAID brown, sand, and the neutrals used on every page. */
+    --z-canvas:#f3f0ee; --z-paper:#fff; --z-soft:#eee6df; --z-hover:#e7dbcf; --z-ink:#1e1a17; --z-muted:#655e56; --z-line:#e1d8cf; --z-control:#8f8173;
+    --z-accent:#534741; --z-action-hover:#403831; --z-on-accent:#fff;
+    --deep-1:#534741; --deep-2:#66594c; --deep-ink:#fff; --deep-muted:#e4d6c7; --pop:#534741; --bar:#c7b299; --menu-on:#c7b299;
+    --sky:#e1d8cf; --sky-2:#eee6df;
+    --lift-shadow:0 10px 24px oklch(30% .05 var(--hue) / .2); --card-shadow:0 1px 2px oklch(40% .05 var(--hue) / .05), 0 10px 28px oklch(40% .06 var(--hue) / .08);
+    --glass:rgb(255 255 255 / .72); --glass-edge:oklch(100% 0 0 / .8);
+    --r:20px;
+    background:var(--z-canvas);
+    grid-template-columns:256px minmax(0,1fr);
+    font-family:'Inter','Segoe UI Variable Display','SF Pro Display',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;
+  }
+  :root { --hue:50; }
+  /* Dark: a near-black page, clearly lighter cards, and the menu in the same brown as by day. */
+  .zaid-app:is(.workspace-shell, .zaid-login, .app-lock, .app-colors).dark {
+    --z-canvas:#14110f; --z-paper:#2b2723; --z-soft:#40382f; --z-hover:#51483f; --z-ink:#f4efea; --z-muted:#bdb2a7; --z-line:#48423b; --z-control:#9d8c7b;
+    --z-accent:#c7b299; --z-action-hover:#dfc8b2; --z-on-accent:#1e1a17;
+    --deep-1:#534741; --deep-2:#66594c; --deep-muted:#e4d6c7; --pop:#c7b299; --bar:#7d6e60;
+    --sky:#1e1a17; --sky-2:#181512; --glass:rgb(52 46 41 / .8); --glass-edge:rgb(199 178 153 / .24);
+    --card-shadow:0 0 0 1px rgb(199 178 153 / .13), 0 12px 32px rgb(0 0 0 / .4);
+  }
+  :root .zaid-app.dark .dash-actions > .index-primary { background:#c7b299; color:#1e1a17; box-shadow:none; }
+  :root .zaid-app.dark .dash-actions > .index-primary:hover { background:#dfc8b2; box-shadow:var(--lift-shadow); }
+
+  /* Ambient light: an eased fall-off, not a straight two-stop gradient. */
+  .zaid-app:is(.workspace-shell, .zaid-login, .app-lock)::before {
+    content:''; position:absolute; inset:0 0 auto; height:720px; z-index:0; pointer-events:none;
+    background:linear-gradient(180deg, var(--sky) 0%, color-mix(in oklab, var(--sky) 88%, var(--sky-2)) 22%, var(--sky-2) 48%, color-mix(in oklab, var(--sky-2) 45%, var(--z-canvas)) 74%, color-mix(in oklab, var(--sky-2) 12%, var(--z-canvas)) 90%, var(--z-canvas) 100%);
+  }
+  .zaid-app:is(.workspace-shell, .zaid-login) { position:relative; }
+  .zaid-app.workspace-shell > .workspace-main { position:relative; z-index:1; }
+
+  /* ---- menu ---- */
+  .zaid-app.workspace-shell .workspace-sidebar {
+    top:12px; height:calc(100svh - 24px); margin:12px 0 12px 12px; border-radius:24px; color:var(--deep-ink); z-index:30;
+    background:linear-gradient(180deg, var(--deep-1) 0%, color-mix(in oklab, var(--deep-1) 82%, var(--deep-2)) 45%, color-mix(in oklab, var(--deep-1) 35%, var(--deep-2)) 80%, var(--deep-2) 100%);
+    box-shadow:0 1px 0 oklch(100% 0 0 / .18) inset, 0 16px 40px oklch(35% .06 var(--hue) / .22);
+  }
+  .zaid-app .workspace-sidebar .workspace-brand { height:auto; min-height:72px; justify-content:center; padding:28px 20px 12px; background:none; color:#fff; font-size:var(--size-lead); font-weight:600; }
+  /* The full logo, straight on the menu; the crop drops the file's empty top and bottom. */
+  .zaid-app .workspace-brand img { width:119.34px; height:auto; max-height:none; aspect-ratio:1.9; object-fit:cover; }
+  .zaid-app.workspace-shell .workspace-sidebar nav { padding:8px 12px; gap:2px; }
+  .zaid-app.workspace-shell.workspace-menu-open .workspace-sidebar { z-index:60; margin:0; top:12px; left:12px; height:calc(100svh - 24px); }
+  .zaid-app .workspace-drawer-close { border:0; border-radius:20px; top:20px; right:12px; background:oklch(100% 0 0 / .16); color:#fff; }
+  .zaid-app.workspace-menu-open .workspace-sidebar .workspace-brand { justify-content:flex-start; padding-right:88px; }
+
+  .workspace-menu-group { margin:16px 12px 4px; color:var(--deep-muted); font-size:var(--size-text); font-weight:500; }
+  .zaid-app.workspace-shell .workspace-sidebar nav a { min-height:44px; padding:8px 12px; border-radius:12px; font-size:var(--size-text); font-weight:500; }
+  .zaid-app.workspace-shell .workspace-sidebar nav a:not([aria-current]):hover { background:oklch(100% 0 0 / .1); }
+  .zaid-app.workspace-shell .workspace-sidebar nav a[aria-current=page] { background:var(--menu-on); color:#1e1a17; box-shadow:0 4px 12px oklch(20% .05 var(--hue) / .2); }
+  .workspace-menu-count, .zaid-app .workspace-sidebar .review-count { margin-left:auto; min-width:26px; height:24px; padding:0 8px; display:inline-grid; place-items:center; border-radius:12px; background:oklch(100% 0 0 / .18); color:inherit; font-size:var(--size-note); font-weight:600; font-variant-numeric:tabular-nums; }
+  a[aria-current] > .workspace-menu-count, .zaid-app .workspace-sidebar a[aria-current] .review-count { background:rgb(255 255 255 / .5); }
+  .zaid-app .workspace-sidebar a:focus-visible, .zaid-app .workspace-sidebar button:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+  .workspace-account-avatar { background:var(--menu-on); color:oklch(28% .05 var(--hue)); }
+  .workspace-account-name small { color:var(--deep-muted); }
+  .zaid-app .workspace-account-identity:hover, .zaid-app .workspace-account-toggle:hover { background:oklch(100% 0 0 / .1); }
+  .workspace-account { padding:12px; }
+  .workspace-account-options { border:0; border-radius:16px; box-shadow:var(--card-shadow); }
+
+  /* ---- top bar and page title ---- */
+  .zaid-app.workspace-shell .workspace-context { background:transparent; }
+  /* The page's own color, so there is no bar to see: what scrolls up fades out behind the title. It runs on behind the menu, so it has no left edge either. */
+  .zaid-app.workspace-shell .workspace-context::before {
+    content:''; position:absolute; inset:0 0 -60px -100vw; z-index:-1; pointer-events:none; background:var(--z-canvas);
+    --fade:linear-gradient(180deg, #000 0%, #000 36%, rgb(0 0 0 / .94) 45%, rgb(0 0 0 / .78) 55%, rgb(0 0 0 / .52) 66%, rgb(0 0 0 / .27) 77%, rgb(0 0 0 / .09) 88%, transparent 100%);
+    -webkit-mask-image:var(--fade); mask-image:var(--fade);
+  }
+  .zaid-app.phone-untitled .workspace-context::before { display:none; }
+  @supports (animation-timeline:scroll()) {
+    /* The color follows the page's ambient light, which ends 720px down. A page too short to scroll runs no animation, so it starts unseen. */
+    .zaid-app.workspace-shell .workspace-context::before { opacity:0; animation:top-in linear both, top-color linear both; animation-timeline:scroll(), scroll(); animation-range:0 48px, 0 720px; }
+    @keyframes top-in { from { opacity:0; } to { opacity:1; } }
+    @keyframes top-color {
+      0% { background:var(--sky); } 22% { background:color-mix(in oklab, var(--sky) 88%, var(--sky-2)); } 48% { background:var(--sky-2); }
+      74% { background:color-mix(in oklab, var(--sky-2) 45%, var(--z-canvas)); } 90% { background:color-mix(in oklab, var(--sky-2) 12%, var(--z-canvas)); } 100% { background:var(--z-canvas); }
+    }
+  }
+  .zaid-app .workspace-context-inner { padding-inline:32px; }
+  .zaid-app .workspace-main { padding:16px 32px 64px; }
+  .zaid-app h1.workspace-page-title { font-size:var(--size-title); letter-spacing:-.03em; }
+  .zaid-app.is-today .workspace-page-title { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .zaid-app.is-project:not(.workspace-title-in-header) .workspace-context-label > span { visibility:hidden; }
+  .zaid-app .zaid-header-tools label { padding:0 0 0 14px; border-radius:18px; background:var(--glass); }
+  .zaid-app .zaid-header-tools label > span { color:var(--z-ink); }
+  .zaid-app .zaid-header-tools select { border-color:transparent; border-radius:18px; background-color:transparent; }
+
+  /* ---- shared pieces on every page ---- */
+  .zaid-app :is(.index-primary, .index-secondary):not(.light-doc *),
+  .zaid-app button[class*='bg-slate-9']:not(.rounded-full, .light-doc *) { border-radius:22px; }
+  .zaid-app :is(.index-primary, .index-secondary) { min-height:40px; padding:8px 18px; font-size:var(--size-text); }
+  .zaid-app .index-secondary { border-color:transparent; background:var(--z-soft); }
+  .zaid-app .index-secondary:hover { background:var(--z-hover); }
+  .zaid-app :is(button, a).rounded-md:not(.light-doc *) { border-radius:18px; }
+  .zaid-app :is(input:not([type=checkbox], [type=radio]), select, textarea):not(.light-doc *), .zaid-app .index-search { border-radius:12px; border-color:var(--z-line); }
+  .zaid-app .index-search input { border-radius:12px; }
+  .zaid-app :is(.input, .index-search):not(.light-doc *) { border-color:color-mix(in oklab, var(--z-control) 55%, var(--z-line)); }
+
+  .zaid-app :is(.rounded-lg, .rounded-xl).bg-white:not(.light-doc, .light-doc *, .fixed *),
+  .zaid-app :is(.project-list-card, .records, .detail-card, .award-card, .today-notice, .today-empty, .today-dates, .construction-card):not(.light-doc *) { border-radius:var(--r); box-shadow:var(--card-shadow); }
+  .zaid-app :is(.project-list, .records) thead th { background:transparent; border-bottom:1px solid var(--z-line); }
+  .zaid-app .workspace-section-tabs { gap:4px; }
+
+  /* Every panel is one of these cards, so no page keeps square ones. */
+  .zaid-app :is(.estimate-warnings, .bid-review-panel, .bid-follow-ups, .construction-time-entry, .construction-time-history, .construction-time-report, .project-index-column, .construction-profile-name-panel, .card-charges, .proposal-bar, .team-calendar-scroll):not(.light-doc *),
+  .zaid-app section.rounded-lg.bg-white:not(.light-doc *, .takeoff-area *) { border-radius:var(--r); box-shadow:var(--card-shadow); }
+  .zaid-app .workspace-main .rounded-lg:is(.bg-slate-50, .bg-slate-100, [class*='bg-slate-50/']):not(.light-doc *, .fixed *, .bg-white *) { background:var(--z-paper); border-color:transparent; border-radius:var(--r); box-shadow:var(--card-shadow); }
+  .zaid-app :is(.takeoff-area, .award-documents, .detail-card, .award-card) .bg-white:not(.light-doc *) { box-shadow:none; }
+  .zaid-app :is(.takeoff-area, .award-documents) > div.bg-white { border-radius:0; }
+  .zaid-app label.cursor-pointer.rounded-md:not(.light-doc *) { min-height:40px; display:inline-flex; align-items:center; justify-content:center; padding-inline:18px; border-radius:22px; white-space:nowrap; }
+  .zaid-app .workspace-main .index-search:not(.light-doc *), .zaid-app .workspace-main .price-button { border-radius:12px; }
+  .zaid-app .zaid-estimate details.estimate-warnings { border:0; border-radius:var(--r); }
+  .zaid-app :is(.text-emerald-700, .text-emerald-800, .text-blue-700, .detail-won):not(.light-doc *, .text-gain) { color:var(--z-accent); }
+  .zaid-app .workspace-main :is(.border-blue-400, .border-blue-300, .bg-blue-50, .bg-emerald-50):not(.light-doc *) { border-color:transparent; background-color:var(--z-soft); color:var(--z-ink); }
+  .zaid-app .workspace-main .text-slate-400:not(.light-doc *) { color:var(--z-muted); }
+  .zaid-app .workspace-main .font-mono.uppercase.rounded.border:not(.light-doc *) { border-color:transparent; border-radius:12px; padding-inline:10px; }
+  .zaid-app .workspace-main .bg-violet-50:not(.light-doc *) { background-color:var(--z-soft); color:var(--z-ink); }
+  .zaid-app .team-calendar-event { border-radius:8px; }
+  .zaid-app .team-signature-preview { border-radius:12px; }
+  .signature-pad { border:2px dashed #a89c90; border-radius:12px; background:#fff; color:#655e56; }
+  .signature-pad > .signature-line { border-color:#cfc5bb; }
+  .zaid-app .workspace-main .team-signature-preview span.text-slate-400:not(.light-doc *) { color:var(--z-muted); }
+  @media (min-width:801px) and (max-width:1720px) { .zaid-app .zaid-team > .overflow-hidden > .team-member-row { grid-template-columns:minmax(200px,1fr) minmax(0,1.4fr) auto 60px; } .zaid-app .zaid-team .team-member-row > .team-role-options { grid-column:1 / 3; grid-row:2; } }
+
+  /* Page tabs become one pill row, like the pills in the hero. */
+  .zaid-app .workspace-section-tabs, .zaid-app .workspace-project-nav .workspace-project-primary {
+    width:fit-content; max-width:100%; padding:4px; border-radius:26px; background:var(--glass); box-shadow:0 0 0 1px var(--glass-edge) inset, var(--card-shadow);
+  }
+  .zaid-app .workspace-section-tabs a, .zaid-app.workspace-shell .workspace-project-primary a { min-height:40px; padding:0 16px; border:0; border-radius:20px; font-weight:500; }
+  .zaid-app .workspace-section-tabs a:hover, .zaid-app.workspace-shell .workspace-project-primary a:hover { background:color-mix(in oklab, var(--z-soft) 70%, transparent); }
+  .zaid-app .workspace-section-tabs a[aria-current=page], .zaid-app.workspace-shell .workspace-project-primary a[aria-current=page] { background:var(--z-accent); color:var(--z-on-accent); }
+
+  /* The highlight flows from tab to tab (useLiquidTabs.ts). While it does, the tabs are plain and the blob above them carries the color. */
+  .zaid-app .is-flowing { position:relative; }
+  .zaid-app .is-flowing.is-flowing.is-flowing > :is(a, button) { background:transparent !important; box-shadow:none !important; color:var(--tab-idle) !important; transition:none !important; }
+  .zaid-app .is-settling > :is(a, button) { transition:none !important; }
+  .zaid-app .tab-blob { position:absolute; top:0; left:0; pointer-events:none; }
+  .zaid-app .tab-blob > :is(a, button) { position:absolute !important; display:flex; align-items:center; justify-content:center; box-sizing:border-box; margin:0; background:transparent !important; box-shadow:none !important; white-space:nowrap; transition:none !important; }
+
+  /* ---- Today ---- */
+  .dash { max-width:1480px; gap:24px; margin:0 auto; }
+  .dash-head { display:flex; align-items:flex-end; justify-content:space-between; gap:16px 32px; margin-bottom:8px; }
+  .dash-date { margin:0 0 4px; color:var(--z-muted); font-size:var(--size-lead); font-weight:500; }
+  .zaid-app .dash h2.dash-headline:not(.light-doc *) { margin:0; max-width:24ch; max-width:min(100%, 26em); font-size:var(--size-huge); line-height:1.08; font-weight:600; letter-spacing:-.04em; text-wrap:balance; }
+  .dash-headline > span { color:color-mix(in oklab, var(--z-accent) 82%, var(--z-muted)); }
+  .dash-actions { display:flex; flex:none; gap:8px; padding-bottom:4px; }
+  .zaid-app .dash-actions > * { min-height:48px; padding-inline:24px; border-radius:24px; font-size:var(--size-text); }
+  .zaid-app .dash-actions > .index-secondary { background:var(--glass); box-shadow:0 0 0 1px var(--glass-edge) inset; }
+  .zaid-app .dash-actions > .index-primary { border:0; background:linear-gradient(180deg, var(--deep-2), color-mix(in oklab, var(--deep-1) 60%, var(--deep-2)) 60%, var(--deep-1)); color:#fff; box-shadow:0 1px 0 oklch(100% 0 0 / .25) inset, 0 8px 20px oklch(38% .07 var(--hue) / .3); }
+  .dash-actions .index-primary > span { max-width:250px; overflow:hidden; text-overflow:ellipsis; }
+
+  .dash-week-card { padding:8px; border-radius:28px; background:var(--glass); box-shadow:0 0 0 1px var(--glass-edge) inset, var(--card-shadow); }
+  .dash-week { list-style:none; margin:0; padding:0; display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:8px; }
+  .dash-week > li { display:flex; flex-direction:column; gap:8px; min-width:0; min-height:204px; padding:16px 12px 12px; border-radius:20px; background:color-mix(in oklab, var(--z-paper) 70%, transparent); }
+  .zaid-app .dash-week h3 { display:flex; align-items:baseline; gap:6px; margin:0 0 4px; padding:0 6px; font-size:var(--size-lead); font-weight:600; }
+  .dash-week h3 > b { font-weight:500; font-variant-numeric:tabular-nums; }
+  .dash-week h3 > small { margin-left:auto; font-size:var(--size-text); }
+  .zaid-app .dash-week a { display:block; padding:10px 12px; border-radius:12px; background:var(--z-soft); color:var(--z-ink); line-height:1.35; }
+  .zaid-app .dash-week a:hover { background:var(--z-hover); }
+  .dash-week a > strong { display:block; font-size:var(--size-text); font-weight:600; overflow-wrap:anywhere; }
+  .dash-week a > span { color:var(--z-muted); font-size:var(--size-text); }
+  .dash-week > li > p { margin:0; padding:0 6px; color:var(--z-muted); font-size:var(--size-text); }
+  .dash-week > .is-today { color:#fff; background:linear-gradient(180deg, var(--deep-2), color-mix(in oklab, var(--deep-1) 55%, var(--deep-2)) 55%, var(--deep-1)); box-shadow:0 1px 0 oklch(100% 0 0 / .25) inset, 0 12px 24px oklch(35% .06 var(--hue) / .25); }
+  .zaid-app .dash-week > .is-today h3, .dash-week > .is-today > p { color:#fff; }
+  .zaid-app .dash-week > .is-today a { background:oklch(100% 0 0 / .13); color:#fff; }
+  .zaid-app .dash-week > .is-today a:hover { background:oklch(100% 0 0 / .22); }
+  .dash-week > .is-today a > span { color:oklch(94% .02 var(--hue)); }
+  .zaid-app .dash-week > .is-today a:focus-visible { outline-color:#fff; }
+
+  .dash-columns { display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:32px 24px; align-items:start; }
+  .dash-columns > section { min-width:0; display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
+  .dash-title { display:flex; align-items:baseline; justify-content:space-between; gap:16px; padding:0 8px; }
+  .dash-list + .dash-title, .dash-money + .dash-title { margin-top:12px; }
+  .zaid-app .dash .dash-title h2 { margin:0; font-size:var(--size-section); }
+  .dash-title > a { color:var(--z-muted); font-size:var(--size-text); font-weight:500; font-variant-numeric:tabular-nums; }
+  .dash-title > a:hover { color:var(--z-ink); text-decoration:underline; }
+  .dash-list, .dash-money { margin:0; border-radius:var(--r); background:var(--z-paper); box-shadow:var(--card-shadow); }
+  .dash-list { list-style:none; padding:4px 0; }
+  .dash-list > li { display:grid; grid-template-columns:40px minmax(0,1fr) auto; gap:12px; align-items:start; padding:14px 16px; }
+  .dash-list > li + li { box-shadow:0 1px 0 var(--z-line) inset; }
+  .dash-avatar, .dash-icon { width:40px; height:40px; display:grid; place-items:center; border-radius:50%; background:var(--z-soft); color:var(--z-ink); font-size:var(--size-text); font-weight:600; }
+  .dash-icon { border-radius:12px; background:linear-gradient(180deg, var(--deep-2), var(--deep-1)); color:#fff; }
+  .dash-icon svg { width:18px; height:18px; }
+  .dash-what > a { display:inline-block; color:var(--z-ink); font-size:var(--size-text); font-weight:600; line-height:1.35; overflow-wrap:anywhere; }
+  .dash-what > a:hover { text-decoration:underline; }
+  .dash-what > p { margin:2px 0 0; color:var(--z-muted); font-size:var(--size-text); line-height:1.4; overflow-wrap:anywhere; }
+  .zaid-app .dash-what .dash-when.is-due { display:inline-block; white-space:nowrap; margin:4px 0 0; padding:2px 10px; border-radius:12px; font-size:var(--size-text); }
+  .dash-do { display:grid; justify-items:end; gap:8px; }
+  .dash-do > b { font-size:var(--size-text); font-weight:600; font-variant-numeric:tabular-nums; }
+  .zaid-app .dash-do > .index-secondary { min-height:36px; padding:4px 14px; font-size:var(--size-text); }
+  .dash-money { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:8px 20px; padding:20px; }
+  .dash-money > p { align-self:center; margin:0; }
+  /* Centered in the whole card, the key under the bars included. */
+  .dash-money:has(> .dash-key) > p:first-child { grid-row:1 / 3; grid-column:1; }
+  .dash-money > p > strong { display:block; font-size:var(--size-title); line-height:1.1; font-weight:600; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
+  .dash-money > p > span { color:var(--z-muted); font-size:var(--size-text); }
+  .dash-bars { list-style:none; margin:0; padding:0; display:flex; align-items:flex-end; gap:6px; }
+  .zaid-app .dash-bars a { display:grid; justify-items:center; gap:4px; min-width:44px; color:var(--z-muted); font-size:var(--size-note); font-weight:500; }
+  .dash-bars i { display:block; width:24px; border-radius:6px 6px 3px 3px; background:var(--bar); }
+  .dash-bars small { font-size:var(--size-note); }
+  .dash-bars .is-booked i, .dash-key i { background:var(--pop); }
+  .dash-bars a:hover i { filter:brightness(1.1); }
+  .zaid-app .dash-money > .dash-key { grid-column:1 / -1; grid-row:2; display:flex; align-items:center; justify-content:flex-end; gap:8px; color:var(--z-muted); font-size:var(--size-text); }
+  .dash-key i { width:10px; height:10px; border-radius:3px; }
+  .dash-rate { margin:0; padding:0 8px; color:var(--z-muted); font-size:var(--size-text); }
+  .dash-rate strong { color:var(--z-ink); font-weight:600; }
+  .dash-rate a { margin-left:8px; text-decoration:underline; }
+  .zaid-app .dash .today-dates { background:var(--z-paper); }
+  .zaid-app .dash .today-list { border-radius:var(--r); }
+
+  /* ---- a project: photo, one big figure, glass card ---- */
+  .zaid-app.workspace-shell .project-header { position:relative; isolation:isolate; margin:-80px -32px 0; padding:80px 32px 0; border-radius:0; background:none; }
+  .zaid-app .project-header-top { align-items:flex-end; min-height:0; padding:0; }
+  .zaid-app .project-header.is-compact .project-header-top { min-height:0; padding:0 0 16px; }
+  .zaid-app .project-header-name > p { align-items:center; gap:8px; margin:0; color:var(--z-ink); font-size:var(--size-lead); }
+  .zaid-app .project-header-name > .project-header-who { gap:4px 16px; margin-top:8px; font-weight:500; }
+  .zaid-app .glass-pill, .zaid-app .project-header-name > p > a.glass-pill { display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:0 16px; border-radius:20px; background:var(--glass); color:var(--z-ink); font-size:var(--size-text); font-weight:600; text-decoration:none; box-shadow:0 0 0 1px var(--glass-edge) inset, 0 6px 18px oklch(35% .05 var(--hue) / .12); -webkit-backdrop-filter:blur(18px) saturate(1.4); backdrop-filter:blur(18px) saturate(1.4); }
+  .project-status::before { content:''; width:8px; height:8px; border-radius:50%; background:var(--pop); }
+  .project-status.is-won::before { background:oklch(62% .16 150); }
+  .project-status.is-lost::before { background:#dc2626; }
+  .zaid-app .project-header h1 { margin-top:24px; max-width:18em; font-size:var(--size-title); line-height:1.1; font-weight:600; letter-spacing:-.04em; }
+  .zaid-app .project-header.is-compact h1 { margin-top:16px; font-size:var(--size-title); }
+  .project-clock { flex:none; display:grid; gap:4px; margin:0; padding:20px 28px; border-radius:28px; background:var(--glass); box-shadow:0 0 0 1px var(--glass-edge) inset, 0 16px 40px oklch(30% .05 var(--hue) / .16); -webkit-backdrop-filter:blur(22px) saturate(1.4); backdrop-filter:blur(22px) saturate(1.4); font-size:var(--size-text); font-weight:500; }
+  .project-clock > strong { display:flex; align-items:baseline; gap:12px; font-size:var(--size-huge); line-height:1; font-weight:500; letter-spacing:-.05em; font-variant-numeric:tabular-nums; }
+  .project-clock small { margin-left:4px; color:var(--z-muted); font-size:var(--size-title); letter-spacing:-.02em; }
+  .is-compact .project-clock { grid-template-columns:auto auto; align-items:baseline; gap:4px 12px; padding:10px 20px; border-radius:22px; }
+  .is-compact .project-clock > strong { gap:8px; font-size:var(--size-title); font-weight:600; }
+  .is-compact .project-clock small { font-size:var(--size-lead); margin-left:2px; }
+  .is-compact .project-clock > strong ~ span { display:none; }
+  .zaid-app .project-header-progress { padding:20px 24px; border-radius:24px; background:var(--glass); box-shadow:0 0 0 1px var(--glass-edge) inset, 0 16px 40px oklch(30% .05 var(--hue) / .14); -webkit-backdrop-filter:blur(22px) saturate(1.4); backdrop-filter:blur(22px) saturate(1.4); }
+  .zaid-app .project-header .index-primary { min-height:44px; padding-inline:22px; }
+  /* One route line from received to complete, with a dot where the project is. */
+  .project-stages { gap:0; max-width:760px; }
+  .zaid-app .project-stages > li { position:relative; padding:16px 8px 0 0; border:0; font-size:var(--size-text); }
+  /* Each name sits centered under its place on the line, and the line runs from the first name's middle to the last's. */
+  @media (min-width:641px) { .project-stages > li > span { position:relative; width:max-content; margin-inline:auto; } }
+  .project-stages > li > span > svg { position:absolute; left:calc(100% + 4px); }
+  .project-stages > li::before { content:''; position:absolute; top:4px; left:50%; width:100%; height:4px; background:color-mix(in oklab, var(--z-control) 42%, transparent); }
+  .project-stages > li:first-child::before { border-radius:2px 0 0 2px; }
+  .project-stages > li:nth-last-child(2)::before { border-radius:0 2px 2px 0; }
+  .project-stages { --done:var(--z-accent); }
+  .dark .project-stages { --done:var(--pop); }
+  .project-stages > .is-done::before { background:linear-gradient(var(--done), var(--done)) 0 0 / 100% 100% no-repeat, color-mix(in oklab, var(--z-control) 42%, transparent); }
+  .project-stages > :is(.is-current, .is-lost)::after { content:''; position:absolute; top:-1px; left:calc(50% - 7px); width:14px; height:14px; border-radius:50%; background:var(--pop); box-shadow:0 0 0 3px var(--z-paper); }
+  /* The dot slides for anyone who may change the status. It is drawn at 14px with a finger-sized grip around it. */
+  /* One width at every stage, whatever the next step beside it says. The check sits after the name, so names never move. */
+  .zaid-app:not(.phone-mode) .project-header-progress { grid-template-columns:minmax(0,600px) minmax(0,1fr); min-height:104px; }
+  .stage-bar { position:relative; container-type:inline-size; }
+  /* The dot is placed by the bar's width, so the stages have to fill all of it. */
+  .stage-bar > .project-stages { max-width:none; }
+  .stage-bar > .project-stages > li:last-child::before { content:none; }
+  .zaid-app .stage-bar .project-stages > li { padding-right:0; white-space:nowrap; }
+  @container (max-width:460px) { .zaid-app .stage-bar .project-stages > li { font-size:var(--size-note); } }
+  @container (max-width:540px) { .project-stages > li > span > svg { display:none; } }
+  @media (max-width:1400px) {
+    .zaid-app:not(.phone-mode) .project-header-progress { grid-template-columns:minmax(0,1fr); align-content:start; min-height:136px; }
+    .zaid-app:not(.phone-mode) .project-next { justify-content:space-between; }
+    .zaid-app:not(.phone-mode) .project-next > p { text-align:left; }
+    .zaid-app:not(.phone-mode) .project-next .is-due { align-self:flex-start; }
+  }
+  .stage-lost-slot:empty { display:none; }
+  .zaid-app.phone-mode .stage-lost-slot > .index-secondary { min-height:44px; }
+  .stage-lost-reason { display:block; margin:16px 20px 0; font-size:var(--size-text); }
+  .stage-lost-reason > .input { width:100%; margin-top:6px; }
+  /* Phones name only the stage it is on, in the line below, so the names can't crowd. */
+  .zaid-app.phone-mode .project-stages > li { height:24px; padding:0; }
+  .phone-mode .project-stages > li > span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  /* No names on a phone, so the line uses the whole width and starts at the left edge. */
+  .phone-mode .project-stages > li::before { top:10px; left:0; }
+  .phone-mode .project-stages > li:not(:first-child)::before { left:2px; width:calc(100% - 2px); }
+  .phone-mode .stage-bar > .project-stages > li:last-child::before { content:''; width:12px; border-radius:0 2px 2px 0; }
+  .phone-mode .stage-pick { inset:-10px 0; }
+  .phone-mode .project-stages > :is(.is-current, .is-lost)::after { top:5px; left:0; }
+  .can-move > .project-stages > :is(.is-current, .is-lost)::after { content:none; }
+  .stage-dot { position:absolute; z-index:2; flex:none; top:-16px; left:calc((var(--at) + .5) * 100% / 6 - 22px); width:44px; height:44px; cursor:grab; touch-action:none; }
+  .stage-dot::before { content:''; position:absolute; inset:15px; width:14px; height:14px; border-radius:50%; background:var(--pop); box-shadow:0 0 0 3px var(--z-paper); }
+  .stage-dot.is-lost-dot::before { background:#b91c1c; }
+  .dark .stage-dot.is-lost-dot::before { background:#fca5a5; }
+  .is-dragging > .stage-dot { cursor:grabbing; }
+  .is-dragging > .project-stages > .is-done::before { animation:none; background:color-mix(in oklab, var(--z-control) 42%, transparent); }
+  .is-dragging > .project-stages::before { content:''; position:absolute; z-index:1; top:4px; left:calc(100% / 12); height:4px; width:calc(var(--at) * 100% / 6); border-radius:2px; background:var(--done); }
+  .zaid-app.phone-mode .stage-dot { top:-10px; left:calc(var(--at) * 100% / 6 - 15px); }
+  .phone-mode .is-dragging > .project-stages::before { top:10px; left:0; width:calc(var(--at) * 100% / 6 + 7px); }
+  .stage-pick { position:absolute; inset:-8px 0 -6px; border-radius:8px; background:none; cursor:pointer; }
+  .is-dragging .stage-pick { pointer-events:none; }
+  .project-stages > li:has(.stage-pick:hover:enabled) { color:var(--z-ink); text-decoration:underline; text-underline-offset:4px; }
+  .project-stage-note { margin:10px 0 0; color:var(--z-ink); font-size:var(--size-text); }
+  .project-stage-note a { font-weight:600; text-decoration:underline; }
+  .zaid-app .workspace-project-nav { position:relative; z-index:1; margin:16px 0 24px; padding:0; min-height:0; background:none; }
+  .zaid-app .workspace-shell-none, .zaid-app .project-header + .workspace-project-nav { border-radius:0; }
+  .zaid-app .project-header.is-loading { min-height:540px; }
+
+  /* The estimate is a work surface: solid panels, no glass behind figures. */
+  .zaid-app .estimate-summary-panel :is(.font-bold, strong) { letter-spacing:-.02em; }
+
+  @media (max-width:1240px) { .zaid-app.workspace-shell { grid-template-columns:232px minmax(0,1fr); } .zaid-app .workspace-main { padding-inline:24px; } .zaid-app.workspace-shell .project-header { margin-inline:-24px; padding-inline:24px; } }
+  @media (max-width:1000px) { .dash-week { grid-auto-flow:row; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); } .dash-week > li { min-height:0; } .dash-head { flex-direction:column; align-items:flex-start; } }
+  @media (max-width:800px) {
+    .zaid-app.workspace-shell .workspace-sidebar { top:0; height:auto; width:264px; margin:8px; }
+    .zaid-app .workspace-main { padding:8px 16px 48px; }
+    .zaid-app.workspace-shell .project-header { margin-inline:-16px; padding-inline:16px; }
+  }
+  @media (max-width:640px) {
+    .dash { gap:20px; }
+    .zaid-app .dash h2.dash-headline:not(.light-doc *) { font-size:var(--size-huge); }
+    .dash-actions { width:100%; }
+    .zaid-app .dash-actions > .index-primary { flex:1; min-width:0; order:-1; }
+    .dash-week { grid-template-columns:minmax(0,1fr); }
+    .dash-columns { grid-template-columns:minmax(0,1fr); }
+    .zaid-app .dash-do > .index-secondary { min-height:44px; }
+    .zaid-app .project-header-top { align-items:flex-start; min-height:0; gap:20px; padding:8px 0 16px; }
+    .project-clock { padding:0; background:none; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none; font-size:var(--size-lead); }
+    .zaid-app .workspace-project-nav .workspace-project-primary { width:100%; justify-content:space-between; }
+    .zaid-app.workspace-shell .workspace-project-primary a { padding:0 10px; }
+  }
+
+  /* ---- phone version ---- */
+  .zaid-app.phone-mode .workspace-main { padding-top:8px; }
+  .zaid-app.phone-mode.is-today .workspace-context { min-height:0; height:0; }
+  .zaid-app.phone-mode.is-today .workspace-main { padding-top:24px; }
+  .zaid-app .phone-bar { inset:auto 12px max(12px, env(safe-area-inset-bottom)); padding:4px 10px; border-radius:28px; background:var(--glass); box-shadow:0 0 0 1px var(--glass-edge) inset, 0 12px 32px oklch(25% .05 var(--hue) / .22); -webkit-backdrop-filter:blur(22px) saturate(1.5); backdrop-filter:blur(22px) saturate(1.5); }
+  .zaid-app .phone-bar a { min-height:56px; border-radius:24px; color:var(--z-ink); }
+  .zaid-app .phone-bar a[aria-current] .ui-icon { background:var(--z-accent); color:var(--z-on-accent); }
+  .zaid-app.phone-mode .project-header { margin-top:-8px; padding-top:16px; }
+  .zaid-app.phone-mode .project-header h1 { margin-top:16px; font-size:var(--size-title); }
+  .zaid-app.phone-mode .project-header.is-compact h1 { font-size:var(--size-section); }
+  /* The name, and the pencil that turns it into a box of the same size */
+  .project-title { display:flex; align-items:center; gap:8px 12px; margin-top:24px; }
+  .project-title.is-editing { flex-wrap:wrap; }
+  .project-header-name:has(> .is-editing) { flex:1; }
+  .is-compact .project-title, .phone-mode .project-title { margin-top:16px; }
+  .zaid-app .project-header .project-title > h1:not(.sr-only) { min-width:0; margin:0; }
+  .zaid-app .project-header .project-rename { display:grid; place-items:center; flex:none; width:36px; min-width:0; height:36px; min-height:36px; padding:0; border-radius:50%; }
+  /* Wraps at the same place as the name it stands in for, so nothing below it moves */
+  .zaid-app .project-title:not(.light-doc *) > textarea { --pencil:48px; field-sizing:content; resize:none; overflow:hidden; box-sizing:border-box; min-width:240px; max-width:min(calc(100% - var(--pencil) + 26px), calc(18em + 26px)); min-height:0; margin:-7px 0 -7px -13px; padding:6px 12px; border:1px solid var(--z-control); border-radius:14px; background:var(--z-paper); color:var(--z-ink); font-size:var(--size-title); line-height:1.1; font-weight:600; letter-spacing:-.04em; overflow-wrap:anywhere; }
+  .project-title > p { flex-basis:100%; margin:4px 0 0; color:var(--z-ink); font-size:var(--size-text); font-weight:600; }
+  .zaid-app.phone-mode .project-header .project-rename { width:44px; height:44px; min-height:44px; margin-block:-8px; }
+  .zaid-app.phone-mode .project-title:not(.light-doc *) > textarea { --pencil:56px; }
+  .zaid-app.phone-mode .project-header-progress { padding:16px; }
+  .zaid-app.phone-mode .project-header:not(.is-compact) .project-header-progress { margin-top:0; }
+  .zaid-app.phone-mode .workspace-project-nav { margin:12px 0 16px; padding:0; }
+  .zaid-app.phone-mode .workspace-project-primary { flex-wrap:nowrap; }
+  .zaid-app.phone-mode .workspace-project-primary:has(> a:nth-of-type(5)) a { padding:0 8px; font-size:var(--size-text); }
+  .zaid-app.phone-mode :is(.phone-estimate dl, .estimate-summary-panel, .phone-room, .phone-note-page, .phone-more > ul):not(.light-doc *) { border-radius:16px; box-shadow:var(--card-shadow); }
+
+  @media (prefers-reduced-transparency:reduce) { .zaid-app.workspace-shell { --glass:var(--z-paper); } }
+
+  /* A dark shadow can't show on a dark page, so dark mode lifts with a faint light edge over a deep, soft shadow. No glow. */
+  .zaid-app.workspace-shell.dark { --lift-shadow:0 0 0 1px rgb(199 178 153 / .2), 0 8px 18px rgb(0 0 0 / .5); }
+  .zaid-app.workspace-shell.dark :is(a.glass-pill, .dash-actions > .index-secondary):hover { background:var(--z-soft); }
+
+  /* ---- checkboxes: one look everywhere, drawn here so every browser shows the same box ---- */
+  .zaid-app.workspace-shell input[type=checkbox]:not(.light-doc *) {
+    --box:16px; appearance:none; position:relative; display:inline-grid; place-content:center; flex:none; box-sizing:border-box;
+    width:var(--box); height:var(--box); min-width:0; min-height:0; padding:0; vertical-align:-3px; cursor:pointer;
+    border:1px solid var(--z-control); border-radius:3px; background:var(--z-paper); box-shadow:none;
+  }
+  .zaid-app.workspace-shell.phone-mode input[type=checkbox]:not(.light-doc *) { --box:20px; }
+  .zaid-app.workspace-shell input[type=checkbox]:not(.light-doc *)::before {
+    content:''; width:calc(var(--box) - 2px); height:calc(var(--box) - 2px); background:var(--z-on-accent); opacity:0;
+    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='black' stroke-width='2.2'%3E%3Cpath d='m2.6 7.4 2.9 2.9 6-6.6'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  /* A larger place to click than the box itself. */
+  .zaid-app.workspace-shell input[type=checkbox]:not(.light-doc *)::after { content:''; position:absolute; inset:-6px; }
+  .zaid-app.workspace-shell input[type=checkbox]:checked:not(.light-doc *) { border-color:var(--z-accent); background:var(--z-accent); }
+  .zaid-app.workspace-shell input[type=checkbox]:checked:not(.light-doc *)::before { opacity:1; }
+  .zaid-app.workspace-shell input[type=checkbox]:disabled:not(.light-doc *) { opacity:.45; cursor:not-allowed; }
+  @media (hover:hover) and (pointer:fine) {
+    .zaid-app.workspace-shell input[type=checkbox]:not(:disabled, .light-doc *):hover { border-color:var(--z-accent); }
+    .zaid-app.workspace-shell input[type=checkbox]:checked:not(:disabled, .light-doc *):hover { border-color:var(--z-action-hover); background:var(--z-action-hover); }
+  }
+  @media (forced-colors:active) {
+    .zaid-app.workspace-shell input[type=checkbox]:not(.light-doc *) { appearance:auto; }
+    .zaid-app.workspace-shell input[type=checkbox]:not(.light-doc *)::before { content:none; }
+  }
+
+  /* ---- motion: a soft lift on hover, a short staggered fade-in on Today (other pages: lib/useEntrance.ts). Only position and opacity move, so it stays smooth. ---- */
+  @media (prefers-reduced-motion:no-preference) {
+    .zaid-app :is(.index-primary, .index-secondary, a.glass-pill, .dash-week a):not(.light-doc *) {
+      transition:translate 200ms var(--z-ease), box-shadow 200ms var(--z-ease), background-color 160ms var(--z-ease), border-color 160ms var(--z-ease), color 160ms var(--z-ease);
+    }
+    @media (hover:hover) and (pointer:fine) {
+      .zaid-app :is(.index-primary, .index-secondary, a.glass-pill, .dash-week a):not(:disabled, [aria-disabled=true], .light-doc *):hover { translate:0 -2px; box-shadow:var(--lift-shadow); }
+    }
+    .zaid-app :is(.index-primary, .index-secondary, a.glass-pill, .dash-week a):not(:disabled, [aria-disabled=true], .light-doc *):active { translate:0 0; box-shadow:none; transition-duration:80ms; }
+
+    .zaid-app input[type=checkbox]:not(.light-doc *) { transition:background-color 120ms var(--z-ease), border-color 120ms var(--z-ease); }
+    .zaid-app input[type=checkbox]:not(.light-doc *)::before { transition:opacity 80ms linear, scale 160ms var(--z-ease); scale:.6; }
+    .zaid-app input[type=checkbox]:checked:not(.light-doc *)::before { scale:1; }
+
+    @keyframes dash-in { from { opacity:0; translate:0 14px; } }
+    .dash > *, .dash-week > li, .dash-columns > section > * { animation:dash-in 480ms var(--z-ease) var(--in, 0ms) backwards; }
+    .dash > .dash-columns { animation:none; }
+    .dash > .dash-week-card { --in:60ms; }
+    .dash > .today-dates { --in:140ms; }
+    .dash-week > li:nth-child(1) { --in:90ms; } .dash-week > li:nth-child(2) { --in:130ms; } .dash-week > li:nth-child(3) { --in:170ms; }
+    .dash-week > li:nth-child(4) { --in:210ms; } .dash-week > li:nth-child(5) { --in:250ms; } .dash-week > li:nth-child(n+6) { --in:290ms; }
+    .dash-columns > section { --in:200ms; } .dash-columns > section:nth-child(2) { --in:270ms; } .dash-columns > section:nth-child(3) { --in:340ms; }
+
+    /* Graphs draw themselves: bars grow from their baseline, meters and the project's progress line fill from the left. */
+    @keyframes grow-up { from { scale:1 0; } }
+    @keyframes grow-across { from { scale:0 1; } }
+    @keyframes fill-across { from { background-size:0 100%, auto; } }
+    @keyframes appear { from { opacity:0; } }
+    @keyframes dot-in { from { opacity:0; scale:0; } }
+    .dash-bars i { transform-origin:bottom; animation:grow-up 800ms var(--z-ease) calc(var(--in) + 240ms + var(--n, 0) * 90ms) backwards; }
+    .dash-bars a > span { animation:appear 400ms ease-out calc(var(--in) + 520ms + var(--n, 0) * 90ms) backwards; }
+    .dash-bars > li:nth-child(2) { --n:1; } .dash-bars > li:nth-child(3) { --n:2; } .dash-bars > li:nth-child(4) { --n:3; } .dash-bars > li:nth-child(n+5) { --n:4; }
+    .report-rate i, .capacity-track > span { transform-origin:left; animation:grow-across 800ms var(--z-ease) calc(120ms + var(--n, 0) * 50ms) backwards; }
+    :is(.records tr, .capacity-week):nth-child(2) { --n:1; } :is(.records tr, .capacity-week):nth-child(3) { --n:2; } :is(.records tr, .capacity-week):nth-child(4) { --n:3; } :is(.records tr, .capacity-week):nth-child(5) { --n:4; } :is(.records tr, .capacity-week):nth-child(n+6) { --n:5; }
+    .project-stages > .is-done::before { animation:fill-across 140ms linear calc(150ms + var(--n, 0) * 130ms) backwards; }
+    .project-stages > li:nth-child(2) { --n:1; } .project-stages > li:nth-child(3) { --n:2; } .project-stages > li:nth-child(4) { --n:3; } .project-stages > li:nth-child(5) { --n:4; } .project-stages > li:nth-child(6) { --n:5; }
+    .project-stages > :is(.is-current, .is-lost)::after { animation:dot-in 320ms var(--z-ease) calc(150ms + var(--n, 0) * 130ms) backwards; }
+    .stage-dot::before { animation:dot-in 320ms var(--z-ease) 700ms backwards; transition:scale 160ms var(--z-ease); }
+    .stage-bar:not(.is-dragging) > .stage-dot { transition:left 260ms var(--z-ease); }
+    .stage-dot:hover::before, .is-dragging > .stage-dot::before { scale:1.3; }
+  }
+}

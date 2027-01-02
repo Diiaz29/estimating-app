@@ -12,6 +12,8 @@ export interface CardCharge {
   amount: number
   note: string | null
   assigned_to: string | null
+  /** QuickBooks' name, every word capitalized. The form always asks; charges from before it did have none */
+  quickbooks_category: string | null
   created_at: string
 }
 export type NewCardCharge = Omit<CardCharge, 'id' | 'created_at'>
@@ -36,7 +38,7 @@ export function likelyReceipt<R extends FiledReceipt>(charge: CardCharge, receip
 }
 
 /** "Home Depot $84.10 on Dec 20; Uline $32.00 on Dec 22; and 3 more" */
-export function chargeSummary(charges: CardCharge[], limit = 5) {
+export function chargeSummary(charges: Pick<CardCharge, 'merchant' | 'amount' | 'charged_on'>[], limit = 5) {
   const listed = charges.slice(0, limit).map(c =>
     `${c.merchant} ${fmtMoney(Number(c.amount))} on ${parseDay(c.charged_on).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`)
   if (charges.length > limit) listed.push(`and ${charges.length - limit} more`)
@@ -54,7 +56,7 @@ const isPreview = async () => import.meta.env.DEV
 export async function loadOpenCharges(): Promise<{ charges: CardCharge[]; preview: boolean }> {
   if (await isPreview()) return { charges: previewCharges(), preview: true }
   const rows = await readAll<CardCharge & { receipts: unknown }>((a, b) => supabase!.from('card_charges')
-    .select('id,payment_method_id,charged_on,merchant,amount,note,assigned_to,created_at,receipts(id)')
+    .select('id,payment_method_id,charged_on,merchant,amount,note,assigned_to,quickbooks_category,created_at,receipts(id)')
     .is('receipts', null).order('charged_on').order('created_at').order('id').range(a, b))
   return { charges: rows.map(({ receipts: _none, ...charge }) => charge), preview: false }
 }

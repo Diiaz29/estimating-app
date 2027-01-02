@@ -1,6 +1,8 @@
 import { fmtMoney } from '../lib/format'
 import { revenueProfit } from '../lib/projectRevenue'
 import { costRateBreakdown } from '../lib/costAllocation'
+import type { ContractRow } from '../lib/contractBreakdown'
+import ContractBreakdown from './ContractBreakdown'
 
 interface CostRow { label: string; estimated: number; actual: number | null }
 interface Props {
@@ -12,6 +14,7 @@ interface Props {
   receiptCount: number; missingAmounts: number; notes: string | null
   costSettings?: Record<string, number>
   scopeNote?: string; scopeIssues?: string[]
+  contractRows?: ContractRow[]; facts?: string
 }
 
 /** Internal job-cost document. Values come from the Actuals page's existing calculations. */
@@ -35,7 +38,7 @@ export default function ActualsPrintSheet(p: Props) {
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className="font-mono text-sm text-slate-500">{p.jobNumber}</span>
         <h2 className="text-xl font-bold tracking-tight">{p.jobName}</h2>
-        <span className="ml-auto text-xs text-slate-500">Actual job costs · {today}</span>
+        <span className="ml-auto text-xs text-slate-500">Job costs · {today}</span>
       </div>
       <p className="mt-1 text-[11px] text-slate-500">Internal job-cost report · {p.receiptCount} receipt{p.receiptCount === 1 ? '' : 's'} recorded</p>
       {p.scopeNote && <p className="mt-1 text-xs text-slate-500">{p.scopeNote}</p>}
@@ -70,6 +73,10 @@ export default function ActualsPrintSheet(p: Props) {
         <tr><th scope="row" className="py-1 text-left font-normal">Margin</th><td className="text-right">{estimated.margin != null ? `${(estimated.margin * 100).toFixed(1)}%` : '—'}</td><td className="text-right">{actual?.margin != null ? `${(actual.margin * 100).toFixed(1)}%` : '—'}</td><td /></tr>
       </tbody></table></div>
       <p className="mt-2 text-[10px] text-slate-500">{p.contractNote ?? (p.liveContract ? 'No snapshot found: contract amount uses live pricing.' : 'Contract amount uses the latest snapshot.')} {incomplete ? 'Actual profit and margin are provisional until all costs are recorded.' : ''}</p>
+    </section>}
+    {p.showProfit && !!p.contractRows?.length && <section className="mt-5 break-inside-avoid">
+      <h3 className="mb-2 text-sm font-semibold">What the customer pays</h3>
+      <ContractBreakdown rows={p.contractRows} facts={p.facts ?? ''} />
     </section>}
     {p.notes && <section className="mt-5"><h3 className="mb-2 text-sm font-semibold">Job notes</h3><p className="whitespace-pre-wrap break-words text-sm">{p.notes}</p></section>}
   </article>

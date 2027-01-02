@@ -1,21 +1,24 @@
-export type MenuIcon = 'more' | 'home' | 'register' | 'briefcase' | 'calendar' | 'clock' | 'receipt' | 'cart' | 'building'
+export type MenuIcon = 'more' | 'home' | 'register' | 'briefcase' | 'calendar' | 'clock' | 'receipt' | 'cart' | 'building' | 'truck' | 'chart'
 export interface MenuPage { to: string; label: string }
-export interface MenuItem { label: string; icon: MenuIcon; pages: MenuPage[] }
+/** `group` starts a titled section of the side menu. */
+export interface MenuItem { label: string; icon: MenuIcon; pages: MenuPage[]; group?: string }
 
 /** The main menu. An item with several pages opens the first one and shows the rest as tabs. */
 export function mainMenu({ isAdmin, isOffice, changeList }: { isAdmin: boolean; isOffice: boolean; changeList: boolean }): MenuItem[] {
   return [
-    { label: 'Today', icon: 'home', pages: [{ to: '/', label: 'Today' }] },
-    { label: 'Bids', icon: 'register', pages: [{ to: '/bids', label: 'Bids' }] },
+    { label: 'Dashboard', icon: 'home', pages: [{ to: '/', label: 'Dashboard' }] },
+    { label: 'Bids', group: 'Work', icon: 'register', pages: [{ to: '/bids', label: 'Bids' }] },
     { label: 'Jobs', icon: 'briefcase', pages: [{ to: '/jobs', label: 'Jobs' }] },
     { label: 'Calendar', icon: 'calendar', pages: [{ to: '/schedule', label: 'Calendar' }] },
     { label: 'Time', icon: 'clock', pages: [{ to: '/time', label: 'Time' }] },
-    { label: 'Receipts', icon: 'receipt', pages: [{ to: '/receipts', label: 'Receipts' }] },
+    // Cash, profit and what customers owe are for admins only.
+    ...(isAdmin ? [{ label: 'Accounting', group: 'Financials', icon: 'chart' as const, pages: [{ to: '/finances', label: 'Accounting' }] }] : []),
+    { label: 'Receipts', ...(isAdmin ? {} : { group: 'Financials' }), icon: 'receipt', pages: [{ to: '/receipts', label: 'Receipts' }] },
     { label: 'Purchasing', icon: 'cart', pages: [
       { to: '/material-orders', label: 'Material orders' },
       { to: '/material-orders?section=inventory', label: 'Shop inventory' },
     ] },
-    { label: 'Company', icon: 'building', pages: [
+    { label: 'Company', group: 'Office', icon: 'building', pages: [
       { to: '/contractors', label: 'Contractors' },
       // office never touches the pricing libraries
       ...(isOffice ? [] : [{ to: '/libraries', label: 'Libraries' }]),
@@ -55,18 +58,14 @@ export function projectTabs({ base, pathname, isJob, isAdmin, isOffice }: { base
     single('Proposal', `${base}/proposal`),
     single('Plans', `${base}/plans`),
   ]
-  const costs = [
-    ...(isAdmin ? [{ to: `${base}/budget`, label: 'Budget' }] : []),
-    ...(isAdmin || isOffice ? [{ to: `${base}/actuals`, label: 'Actuals' }] : []),
-  ]
   // a group of one is just that page
   const group = (label: string, pages: MenuPage[]): ProjectTab => ({ label: pages.length === 1 ? pages[0].label : label, pages })
   const building: ProjectTab[] = [
     group('Production', [
-      ...(isOffice ? [] : [{ to: `${base}/schedule`, label: 'Schedule' }, { to: `${base}/order`, label: 'Order sheet' }]),
+      ...(isOffice ? [] : [{ to: `${base}/order`, label: 'Order sheet' }]),
       { to: `${base}/field`, label: 'Field' },
     ]),
-    ...(costs.length ? [group('Costs', costs)] : []),
+    ...(isAdmin || isOffice ? [single('Costs', `${base}/actuals`)] : []),
   ]
   const early = isJob ? [] : building.flatMap(tab => tab.pages)
   const tabs = [...bidding, ...building.filter(tab => isJob || tab.pages.some(page => covers(page.to, pathname)))]
@@ -78,15 +77,16 @@ export function projectTabs({ base, pathname, isJob, isAdmin, isOffice }: { base
 }
 
 /** The phone's bottom bar. Everything else someone needs on the go is under More. */
-export function phoneMenu({ changeList }: { changeList: boolean }): MenuItem[] {
+export function phoneMenu({ changeList, isAdmin = false }: { changeList: boolean; isAdmin?: boolean }): MenuItem[] {
   return [
-    { label: 'Today', icon: 'home', pages: [{ to: '/', label: 'Today' }] },
+    { label: 'Dashboard', icon: 'home', pages: [{ to: '/', label: 'Dashboard' }] },
     { label: 'Jobs', icon: 'briefcase', pages: [{ to: '/jobs', label: 'Jobs' }, { to: '/bids', label: 'Bids' }] },
     { label: 'Calendar', icon: 'calendar', pages: [{ to: '/schedule', label: 'Calendar' }] },
     { label: 'Time', icon: 'clock', pages: [{ to: '/time', label: 'Time' }] },
     { label: 'Receipts', icon: 'receipt', pages: [{ to: '/receipts', label: 'Receipts' }] },
     { label: 'More', icon: 'more', pages: [
       { to: '/more', label: 'More' },
+      ...(isAdmin ? [{ to: '/finances', label: 'Accounting' }] : []),
       { to: '/material-orders', label: 'Material orders' },
       { to: '/contractors', label: 'Contractors' },
       ...(changeList ? [{ to: '/changes', label: 'Notes & plans' }] : []),
@@ -95,10 +95,58 @@ export function phoneMenu({ changeList }: { changeList: boolean }): MenuItem[] {
   ]
 }
 
+/** The shop's phone: what to build, hours and what is arriving. Nothing with a price on it. */
+export function shopPhoneMenu(): MenuItem[] {
+  return [
+    { label: 'Jobs', icon: 'briefcase', pages: [{ to: '/jobs', label: 'Jobs' }] },
+    { label: 'Hours', icon: 'clock', pages: [{ to: '/time', label: 'Hours' }] },
+    { label: 'Deliveries', icon: 'truck', pages: [{ to: '/material-orders', label: 'Deliveries' }] },
+    { label: 'More', icon: 'more', pages: [
+      { to: '/more', label: 'More' },
+      { to: '/schedule', label: 'Calendar' },
+      { to: '/account', label: 'My profile' },
+    ] },
+  ]
+}
+
+/** The shop's menu on a computer. Nothing with a price on it. */
+export function shopMenu(): MenuItem[] {
+  return [
+    { label: 'Jobs', icon: 'briefcase', pages: [{ to: '/jobs', label: 'Jobs' }] },
+    { label: 'Calendar', icon: 'calendar', pages: [{ to: '/schedule', label: 'Calendar' }] },
+    { label: 'Time', icon: 'clock', pages: [{ to: '/time', label: 'Time' }] },
+    { label: 'Purchasing', icon: 'cart', pages: [
+      { to: '/material-orders', label: 'Material orders' },
+      { to: '/material-orders?section=inventory', label: 'Shop inventory' },
+    ] },
+  ]
+}
+
+/** Where the shop goes instead of a page with prices, or one its phone leaves out. Null when the page is fine.
+ * This keeps the screens simple. It is not what protects a price: the database does that. */
+export function shopDetour(pathname: string, search = '', phone = false): string | null {
+  const path = pathname.replace(/\/$/, '') || '/'
+  const job = path.match(/^\/bids\/[^/]+/)?.[0]
+  if (job) {
+    if (!phone && path.startsWith(`${job}/field/report/`)) return null
+    return [job, `${job}/plans`, `${job}/plans/room`, `${job}/field`].includes(path) ? null : job
+  }
+  if (phone && path === '/material-orders' && new URLSearchParams(search).get('section') === 'inventory') return path
+  const pages = (phone ? shopPhoneMenu() : shopMenu()).flatMap(item => item.pages.map(page => page.to))
+  return path === '/account' || pages.includes(path) ? null : '/jobs'
+}
+
+/** Tabs inside one job for the shop. Its phone shows only the photos of the Field page. */
+export function shopTabs({ base, pathname, phone = false }: { base: string; pathname: string; phone?: boolean }) {
+  const tabs: ProjectTab[] = [['Job', base], ['Plans', `${base}/plans`], [phone ? 'Photos' : 'Field', `${base}/field`]].map(([label, to]) => ({ label, pages: [{ to, label }] }))
+  const path = pathname.replace(/\/$/, '')
+  return { tabs, tab: tabs.find(t => t.pages[0].to === base ? path === base : covers(t.pages[0].to, path)) ?? null }
+}
+
 /** The name of a page the phone version leaves to the computer, or null when it is on the phone. */
 export function computerOnlyPage(pathname: string, search = ''): string | null {
-  const inside = pathname.match(/^\/bids\/[^/]+\/(schedule|order|budget|actuals|math)(\/|$)/)
-  if (inside) return { schedule: 'The job schedule', order: 'The order sheet', budget: 'The budget', actuals: 'Actual costs', math: 'The pricing math' }[inside[1]]!
+  const inside = pathname.match(/^\/bids\/[^/]+\/(order|actuals|math)(\/|$)/)
+  if (inside) return { order: 'The order sheet', actuals: 'Job costs', math: 'The pricing math' }[inside[1]]!
   if (covers('/material-orders', pathname) && new URLSearchParams(search).get('section') === 'inventory') return 'Shop inventory'
   const page = [['/libraries', 'Libraries'], ['/reports', 'Reports'], ['/team', 'Team'], ['/settings', 'Settings']].find(([to]) => covers(to, pathname))
   return page?.[1] ?? null

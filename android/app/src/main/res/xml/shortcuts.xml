@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What shows when someone holds the app's icon. src/lib/appShortcuts.ts opens the page. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="receipts" android:enabled="true" android:icon="@drawable/ic_shortcut_receipts" android:shortcutShortLabel="@string/shortcut_receipts">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.spotonbid.app" android:targetClass="com.spotonbid.app.MainActivity" android:data="spotonbid://open/receipts" />
+    </shortcut>
+    <shortcut android:shortcutId="calendar" android:enabled="true" android:icon="@drawable/ic_shortcut_calendar" android:shortcutShortLabel="@string/shortcut_calendar">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.spotonbid.app" android:targetClass="com.spotonbid.app.MainActivity" android:data="spotonbid://open/calendar" />
+    </shortcut>
+    <shortcut android:shortcutId="today" android:enabled="true" android:icon="@drawable/ic_shortcut_today" android:shortcutShortLabel="@string/shortcut_today">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.spotonbid.app" android:targetClass="com.spotonbid.app.MainActivity" android:data="spotonbid://open/today" />
+    </shortcut>
+</shortcuts>

@@ -4,11 +4,13 @@ import { Link } from 'react-router-dom'
 import type { BidReview, BidReviewNote, ReviewAction, ReviewEstimator } from '../lib/bidReview'
 import { canReviewAction, reviewStageLabel } from '../lib/bidReview'
 
-export default function BidReviewPanel({ bidId, review, history = [], assignedEstimatorId, estimators = [], admin, editor, busy, blocked, error, available, onAction, onRetry, missingPrices = 0, children }: {
+export default function BidReviewPanel({ bidId, review, history = [], assignedEstimatorId, estimators = [], admin, editor, busy, blocked, stuck = blocked, error, available, onAction, onRetry, missingPrices = 0, children }: {
   missingPrices?: number
   /** the page's own steps after the review; replaces the link to the proposal */
   children?: ReactNode
   bidId: string; review: BidReview | null; admin: boolean; editor: boolean; busy: boolean; blocked: boolean
+  /** Edits failed to save. A save that is only under way says so elsewhere, so the page doesn't jump on every edit. */
+  stuck?: boolean
   history?: BidReviewNote[]
   assignedEstimatorId?: string | null; estimators?: ReviewEstimator[]
   error: string | null; available: boolean; onAction: (action: ReviewAction, note?: string, estimatorId?: string) => Promise<void>; onRetry: () => void
@@ -55,7 +57,7 @@ export default function BidReviewPanel({ bidId, review, history = [], assignedEs
       <div className="review-recipient-field"><label>Assigned estimator<select required className="input" value={recipient} onChange={e => setRecipient(e.target.value)} disabled={busy || !estimators.length}><option value="">Choose an estimator</option>{estimators.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label><p className="review-recipient-help">These notes will go to this person when you send the estimate back.</p></div>
       {!estimators.length && <p role="status">No eligible estimators are available. <button type="button" className="index-secondary" onClick={onRetry} disabled={busy}>Reload estimators</button></p>}
       <label>What needs to change?<textarea required maxLength={4000} value={note} onChange={e => setNote(e.target.value)} className="input" disabled={busy} /></label><div><button className="index-primary" disabled={busy || blocked || !note.trim() || !recipient}>Send back to estimator</button><button type="button" className="index-secondary" onClick={() => setReturning(false)} disabled={busy}>Cancel</button></div></form>}
-    {blocked && <p role="status">Finish saving or retry failed edits before submitting or reviewing.</p>}
+    {stuck && <p role="status">Finish saving or retry failed edits before submitting or reviewing.</p>}
     {error && <p role="alert">{error} <button className="index-secondary" onClick={onRetry} disabled={busy}>Reload review status</button></p>}
   </section>
 }

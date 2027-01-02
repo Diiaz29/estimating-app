@@ -1,14 +1,22 @@
 import { describe, expect, it } from 'vitest'
-import { computerOnlyPage, currentPlace, mainMenu, phoneMenu, phoneProjectTabs, projectTabs } from './navigation'
+import { computerOnlyPage, currentPlace, mainMenu, phoneMenu, phoneProjectTabs, projectTabs, shopDetour, shopMenu, shopPhoneMenu, shopTabs } from './navigation'
 
 const menu = (role: Partial<Parameters<typeof mainMenu>[0]> = {}) => mainMenu({ isAdmin: false, isOffice: false, changeList: false, ...role })
 const company = (items: ReturnType<typeof mainMenu>) => items.find(i => i.label === 'Company')!.pages.map(p => p.label)
 
 describe('main menu', () => {
-  it('has the same eight items for everyone', () => {
-    for (const items of [menu(), menu({ isAdmin: true }), menu({ isOffice: true })]) {
-      expect(items.map(i => i.label)).toEqual(['Today', 'Bids', 'Jobs', 'Calendar', 'Time', 'Receipts', 'Purchasing', 'Company'])
-    }
+  it('has the same eight items for everyone, plus Accounting for admins only', () => {
+    const everyone = ['Dashboard', 'Bids', 'Jobs', 'Calendar', 'Time', 'Receipts', 'Purchasing', 'Company']
+    for (const items of [menu(), menu({ isOffice: true })]) expect(items.map(i => i.label)).toEqual(everyone)
+    const admin = menu({ isAdmin: true })
+    expect(admin.map(i => i.label)).toEqual([...everyone.slice(0, 5), 'Accounting', ...everyone.slice(5)])
+    for (const items of [menu(), admin]) expect(items.filter(i => i.group === 'Financials')).toHaveLength(1)
+  })
+  it('offers Accounting on an admin phone and to nobody else', () => {
+    const pages = (isAdmin?: boolean) => phoneMenu({ changeList: false, isAdmin }).flatMap(i => i.pages.map(p => p.to))
+    expect(pages(true)).toContain('/finances')
+    expect(pages()).not.toContain('/finances')
+    expect(shopDetour('/finances')).toBe('/jobs')
   })
   it('keeps admin pages and libraries limited to the same roles as before', () => {
     expect(company(menu())).toEqual(['Contractors', 'Libraries'])
@@ -19,7 +27,7 @@ describe('main menu', () => {
   it('finds the item for nested pages, query sections and won projects', () => {
     const items = menu({ isAdmin: true })
     const at = (...args: [string, string?, boolean?]) => { const p = currentPlace(items, ...args); return p && [p.item.label, p.page.label] }
-    expect(at('/')).toEqual(['Today', 'Today'])
+    expect(at('/')).toEqual(['Dashboard', 'Dashboard'])
     expect(at('/libraries/assemblies/12')).toEqual(['Company', 'Libraries'])
     expect(at('/material-orders', '?job=1')).toEqual(['Purchasing', 'Material orders'])
     expect(at('/material-orders', '?section=inventory')).toEqual(['Purchasing', 'Shop inventory'])
@@ -38,14 +46,14 @@ describe('project tabs', () => {
     expect(labels(at('', { isAdmin: true, isJob: true }))).toEqual(['Details', 'Estimate', 'Proposal', 'Plans', 'Production', 'Costs'])
   })
   it('names a group after its only page', () => {
-    expect(labels(at('', { isOffice: true, isJob: true }))).toEqual(['Details', 'Proposal', 'Plans', 'Field', 'Actuals'])
+    expect(labels(at('', { isOffice: true, isJob: true }))).toEqual(['Details', 'Proposal', 'Plans', 'Field', 'Costs'])
   })
   it('keeps every page a role had before, and gives it no new ones', () => {
     const pages = (role: object) => at('', { isJob: true, ...role }).tabs.flatMap(t => t.pages.map(p => p.label))
-    expect(pages({})).toEqual(['Details', 'Estimate', 'Proposal', 'Plans', 'Schedule', 'Order sheet', 'Field'])
-    expect(pages({ isOffice: true })).toEqual(['Details', 'Proposal', 'Plans', 'Field', 'Actuals'])
-    expect(pages({ isAdmin: true })).toEqual(['Details', 'Estimate', 'Proposal', 'Plans', 'Schedule', 'Order sheet', 'Field', 'Budget', 'Actuals'])
-    expect(at('', { isAdmin: true }).early.map(p => p.label)).toEqual(['Schedule', 'Order sheet', 'Field', 'Budget', 'Actuals'])
+    expect(pages({})).toEqual(['Details', 'Estimate', 'Proposal', 'Plans', 'Order sheet', 'Field'])
+    expect(pages({ isOffice: true })).toEqual(['Details', 'Proposal', 'Plans', 'Field', 'Costs'])
+    expect(pages({ isAdmin: true })).toEqual(['Details', 'Estimate', 'Proposal', 'Plans', 'Order sheet', 'Field', 'Costs'])
+    expect(at('', { isAdmin: true }).early.map(p => p.label)).toEqual(['Order sheet', 'Field', 'Costs'])
   })
   it('shows a hidden group while someone is on one of its pages', () => {
     const result = at('/field/report/3')
@@ -64,7 +72,7 @@ describe('phone version', () => {
   const at = (pathname: string, isJob = false, isOffice = false) => phoneProjectTabs({ base: '/bids/a', pathname, isJob, isOffice })
 
   it('has six places, and every page belongs to one', () => {
-    expect(bar.map(i => i.label)).toEqual(['Today', 'Jobs', 'Calendar', 'Time', 'Receipts', 'More'])
+    expect(bar.map(i => i.label)).toEqual(['Dashboard', 'Jobs', 'Calendar', 'Time', 'Receipts', 'More'])
     expect(currentPlace(bar, '/bids/a')?.page.label).toBe('Bids')
     expect(currentPlace(bar, '/bids/a', '', true)?.page.label).toBe('Jobs')
     expect(currentPlace(bar, '/receipts')?.item.label).toBe('Receipts')
@@ -90,5 +98,40 @@ describe('phone version', () => {
     expect(at('/bids/a/revisions/r').tab?.label).toBe('Estimate')
     expect(at('/bids/a/plans/room').tab?.label).toBe('Plans')
     expect(at('/bids/a/field').tab?.label).toBe('Field')
+  })
+})
+
+describe("the shop's phone", () => {
+  it('has jobs, hours, deliveries and more', () => {
+    expect(shopPhoneMenu().map(i => i.label)).toEqual(['Jobs', 'Hours', 'Deliveries', 'More'])
+    expect(currentPlace(shopPhoneMenu(), '/bids/a/plans', '', true)?.item.label).toBe('Jobs')
+    expect(currentPlace(shopPhoneMenu(), '/material-orders', '?job=a')?.item.label).toBe('Deliveries')
+  })
+  it('opens every page it offers', () => {
+    for (const page of shopPhoneMenu().flatMap(i => i.pages)) expect(shopDetour(page.to, '', true)).toBeNull()
+    for (const tab of shopTabs({ phone: true, base: '/bids/a', pathname: '/bids/a' }).tabs) expect(shopDetour(tab.pages[0].to, '', true)).toBeNull()
+    expect(shopDetour('/bids/a/plans/room', '', true)).toBeNull()
+  })
+  it('skips pages with prices', () => {
+    for (const page of ['estimate', 'proposal', 'revisions/r', 'co/c', 'actuals', 'math', 'order', 'field/report/r']) expect(shopDetour(`/bids/a/${page}`, '', true)).toBe('/bids/a')
+    for (const page of ['/', '/bids', '/receipts', '/contractors/c', '/libraries', '/reports', '/nowhere']) expect(shopDetour(page, '', true)).toBe('/jobs')
+    expect(shopDetour('/material-orders', '?section=inventory', true)).toBe('/material-orders')
+  })
+  it('knows which job tab is open', () => {
+    expect(shopTabs({ phone: true, base: '/bids/a', pathname: '/bids/a/' }).tab?.label).toBe('Job')
+    expect(shopTabs({ phone: true, base: '/bids/a', pathname: '/bids/a/plans/room' }).tab?.label).toBe('Plans')
+    expect(shopTabs({ phone: true, base: '/bids/a', pathname: '/bids/a/field' }).tab?.label).toBe('Photos')
+  })
+})
+
+describe("the shop's computer", () => {
+  it('opens every page it offers', () => {
+    for (const page of shopMenu().flatMap(i => i.pages)) expect(shopDetour(...page.to.split('?') as [string, string])).toBeNull()
+    for (const page of ['', '/plans', '/plans/room', '/field', '/field/report/r']) expect(shopDetour(`/bids/a${page}`)).toBeNull()
+    expect(shopTabs({ base: '/bids/a', pathname: '/bids/a/field' }).tab?.label).toBe('Field')
+  })
+  it('skips pages with prices', () => {
+    for (const page of ['estimate', 'proposal', 'revisions/r', 'co/c', 'actuals', 'math', 'order']) expect(shopDetour(`/bids/a/${page}`)).toBe('/bids/a')
+    for (const page of ['/', '/bids', '/receipts', '/contractors/c', '/libraries', '/libraries/assemblies/a', '/reports', '/settings', '/nowhere']) expect(shopDetour(page)).toBe('/jobs')
   })
 })
