@@ -24,9 +24,17 @@ final class Features: XCTestCase {
     func test2IconShortcuts() {
         app.terminate()
         XCUIDevice.shared.press(.home)
-        let icon = home.icons["SpotOn Bid"].firstMatch
-        for _ in 0..<4 where !icon.isHittable { home.swipeLeft() }
-        icon.press(forDuration: 1.5)
+        // Icons on the other home screen pages are listed too, with a place outside the screen.
+        func iconInView() -> XCUIElement? {
+            home.icons.matching(identifier: "SpotOn Bid").allElementsBoundByIndex.first {
+                let place = $0.frame
+                return !place.isEmpty && home.frame.contains(CGPoint(x: place.midX, y: place.midY))
+            }
+        }
+        sleep(2)
+        for _ in 0..<4 where iconInView() == nil { home.swipeLeft(); sleep(1) }
+        guard let icon = iconInView() else { return XCTFail("No icon: \(home.debugDescription)") }
+        icon.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).press(forDuration: 1.5)
         for name in ["Add receipt", "Calendar", "Dashboard"] {
             XCTAssertTrue(home.buttons[name].waitForExistence(timeout: 10), "\(name): \(home.debugDescription)")
         }
