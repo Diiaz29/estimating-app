@@ -100,11 +100,12 @@
   .zaid-app .fin-groups > [aria-pressed=true] { background:var(--z-accent); }
   .zaid-app .fin-groups > [aria-pressed=true] > * { color:var(--z-on-accent); }
   /* Saying which job a purchase was for. */
-  .fin-places .fin-place { width:340px; }
-  .fin-place > p { margin:0 0 8px; font-size:var(--size-text); line-height:1.5; }
+  .fin-places .fin-place { width:500px; }
+  .fin-place > div { display:flex; align-items:center; justify-content:space-between; gap:8px 12px; }
+  .fin-place p { min-width:0; margin:0; font-size:var(--size-text); line-height:1.5; }
   .fin-place b { color:var(--z-ink); font-weight:600; }
-  .fin-place > div { display:flex; flex-wrap:wrap; gap:8px; }
-  .fin-place > p:has(+ div > .records-quiet) { margin:0; }
+  .fin-place div > div { flex:none; display:flex; gap:8px; }
+  .zaid-app .fin-place button { min-height:36px; padding:6px 14px; }
   /* Matching QuickBooks jobs to SpotOn jobs. */
   .fin-matches > ul { list-style:none; display:grid; gap:4px; margin:12px 0 0; padding:0; }
   .fin-matches li { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 24px; padding:8px 0; }
@@ -125,6 +126,9 @@
   .send-jobs li > div { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; color:var(--z-muted); }
   .send-jobs li > div > span { min-width:0; overflow-wrap:anywhere; }
   .send-jobs li p { display:flex; flex-wrap:wrap; gap:8px; margin:0; }
+  .send-jobs li > ul { list-style:disc; display:grid; gap:4px; margin:0; padding-left:18px; color:var(--z-ink); overflow-wrap:anywhere; }
+  .charge-details small { display:block; margin-top:6px; color:var(--z-muted); font-size:var(--size-small); font-weight:400; line-height:1.5; overflow-wrap:anywhere; }
+  .charge-details > .fin-quiet { margin:16px 0 0; padding:0 20px; }
   .send-jobs b { color:var(--z-ink); font-weight:600; }
   .send-jobs > .fin-quiet { margin:8px 0 0; padding:0 20px; }
   .send-done { padding:12px 20px 0; color:var(--z-muted); font-size:var(--size-text); line-height:1.5; }
