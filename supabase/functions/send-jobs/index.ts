@@ -13,9 +13,12 @@ forAdmins(async (body, userId, db) => {
   const row = ready ? await connection(db) : null
   if (!row) return json(200, { status: ready ? 'not_connected' : 'not_ready' })
 
-  const answers = await db.from('charge_jobs').select('charge_id, bid_id, category_id, note').in('charge_id', ids).not('bid_id', 'is', null)
+  const answers = await db.from('charge_jobs').select('charge_id, bid_id').in('charge_id', ids).not('bid_id', 'is', null)
   if (answers.error) throw new Error(`Reading the answers failed: ${answers.error.message}`)
-  const answerOf = new Map((answers.data as { charge_id: string; bid_id: string; category_id: string | null; note: string | null }[]).map(a => [a.charge_id, a]))
+  const answerOf = new Map((answers.data as { charge_id: string; bid_id: string }[]).map(a => [a.charge_id, a]))
+  const edits = await db.from('charge_edits').select('charge_id, category_id, note').in('charge_id', ids)
+  if (edits.error) throw new Error(`Reading the corrections failed: ${edits.error.message}`)
+  const editOf = new Map((edits.data as { charge_id: string; category_id: string | null; note: string | null }[]).map(e => [e.charge_id, e]))
   const links = await db.from('quickbooks_job_links').select('quickbooks_job_id, bid_id').in('bid_id', [...new Set([...answerOf.values()].map(a => a.bid_id))])
   if (links.error) throw new Error(`Reading the job matches failed: ${links.error.message}`)
   const bookOf = new Map((links.data as { quickbooks_job_id: string; bid_id: string }[]).map(l => [l.bid_id, l.quickbooks_job_id]))
@@ -24,12 +27,12 @@ forAdmins(async (body, userId, db) => {
   // One purchase can hold several lines. They are saved together.
   const txns = new Map<string, { path: string; entity: string; lines: Map<string, Want>; ids: Map<string, string> }>()
   for (const id of ids) {
-    const parts = partsOf(id), answer = answerOf.get(id), book = bookOf.get(answer?.bid_id ?? '')
+    const parts = partsOf(id), edit = editOf.get(id), book = bookOf.get(answerOf.get(id)?.bid_id ?? '')
     if (!parts) { results[id] = 'by_hand'; continue }
     if (!book) { results[id] = 'unmatched'; continue }
     const path = `${parts.kind}/${parts.txn}`
     const txn = txns.get(path) ?? { path, entity: ENTITY[parts.kind], lines: new Map(), ids: new Map() }
-    txn.lines.set(parts.line, { job: book, category: answer?.category_id, note: answer?.note }); txn.ids.set(parts.line, id)
+    txn.lines.set(parts.line, { job: book, category: edit?.category_id, note: edit?.note }); txn.ids.set(parts.line, id)
     txns.set(path, txn)
   }
 

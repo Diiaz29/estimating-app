@@ -11,7 +11,7 @@ const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
 
 /** Correcting a purchase before it goes to QuickBooks. Each field saves by itself; nothing reaches QuickBooks until Send. */
 export default function ChargeDetails({ charge: c, categories, onChange, onClose }: {
-  charge: ListedCharge; categories: BookCategory[]; onChange: (fields: ChargeEdit) => void; onClose: () => void
+  charge: ListedCharge; categories: BookCategory[]; onChange: (fields: Partial<Omit<ChargeEdit, 'charge_id'>>) => void; onClose: () => void
 }) {
   const note = useRef<HTMLTextAreaElement>(null)
   const books = { account: c.was?.account ?? c.account, note: c.was?.note ?? c.note }
@@ -20,12 +20,12 @@ export default function ChargeDetails({ charge: c, categories, onChange, onClose
     // Left empty, the purchase keeps the note QuickBooks has.
     const next = text && text !== oneLine(books.note) ? text : null
     note.current!.value = next ?? books.note
-    if (next !== (c.answer?.note ?? null)) onChange({ note: next })
+    if (next !== (c.edit?.note ?? null)) onChange({ note: next })
   }
   // Escape closes without leaving the field first, which is what saves it.
   const close = () => { saveNote(); onClose() }
   return <Modal title="Edit details" className="receipt-details charge-details" onClose={close}
-    description={`${c.vendor || 'No vendor name'}, ${fmtMoney(c.amount)} on ${parseDay(c.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}. Changes go to QuickBooks when you send it.`}>
+    description={`${c.vendor || 'No vendor name'}, ${fmtMoney(c.amount)} on ${parseDay(c.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}. Changes go to QuickBooks when you send it with its job.`}>
     <div className="receipt-fields">
       <label className="is-wide">Category
         <CategorySelect categories={categories} value={c.account} onPick={name => onChange({ category_id: name === books.account ? null : categories.find(k => k.name === name)?.quickbooks_id ?? null })} />

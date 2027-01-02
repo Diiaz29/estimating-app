@@ -310,7 +310,7 @@ function Charges({ books, matches, places, charges: listed, refresh }: { books: 
     .sort((a, b) => (byAmount ? 0 : b.date.localeCompare(a.date)) || b.amount - a.amount)
   const shown = all ? found : found.slice(0, FIRST_CHARGES)
   const tell = charges.filter(c => c.list === 'tell')
-  const edited = tell.find(c => c.id === editing)
+  const edited = charges.find(c => c.id === editing)
   function say(c: ListedCharge, bid: string | null | undefined) {
     setHeld(held => new Map(held).set(c.id, held.get(c.id) ?? c.list))
     setPicking(null)
@@ -329,18 +329,21 @@ function Charges({ books, matches, places, charges: listed, refresh }: { books: 
     <section className="records fin-places" aria-label={find ? 'Matching purchases' : list.label}>
       <div className="records-tools"><ListSearch label="Find a purchase" placeholder="Find a purchase" value={text} onChange={value => { setText(value); setAll(false) }} />
         <select aria-label="Sort by" value={byAmount ? 'amount' : 'date'} onChange={e => setByAmount(e.target.value === 'amount')}><option value="date">Newest first</option><option value="amount">Largest first</option></select>
-        {!find && list.key === 'tell' && tell.length > 0 && <><button type="button" className="records-quiet" onClick={download}>Download the list</button><button type="button" className="index-primary" onClick={() => setSending(true)}>Send to QuickBooks</button></>}</div>
+        {!find && list.key === 'tell' && tell.length > 0 && <><button type="button" className="index-secondary" onClick={download}>Download the list</button><button type="button" className="index-primary" onClick={() => setSending(true)}>Send to QuickBooks</button></>}</div>
       <p className="fin-about">{find ? `${count(found.length, 'purchase')} in all three lists, ${wholeDollars(total(found, c => c.amount))}` : list.key === 'tell' && !tell.length ? 'Once you pick a job for a purchase, it waits here until you send it.' : list.about}</p>
       {shown.length ? <table><thead><tr><th scope="col">Paid to</th><th scope="col">What it was</th><th scope="col" className="is-number">Amount</th><th scope="col">Job</th></tr></thead>
-        <tbody>{shown.map(c => { const who = `${c.vendor || 'No vendor name'}, ${fmtMoney(c.amount)}`; return <tr key={c.id}><td className="is-name"><strong><Found query={text}>{c.vendor || 'No vendor name'}</Found></strong><small>{shortDay(c.date)}</small></td>
+        <tbody>{shown.map(c => { const who = `${c.vendor || 'No vendor name'}, ${fmtMoney(c.amount)}`
+          // Overhead is never sent, so there is nothing to correct on it.
+          const edit = c.list !== 'overhead' && sendable(c.id) && <button type="button" className="index-secondary" aria-label={`Edit the details of ${who}`} onClick={() => setEditing(c.id)}>Edit details</button>
+          return <tr key={c.id}><td className="is-name"><strong><Found query={text}>{c.vendor || 'No vendor name'}</Found></strong><small>{shortDay(c.date)}</small></td>
           <td className="fin-was"><Found query={text}>{c.note || 'No note'}</Found><small><Found query={text}>{c.account}</Found>{c.was && ', edited'}</small></td>
           <td className="is-number is-end"><strong>{fmtMoney(c.amount)}</strong></td>
           <td className="fin-place">{c.answer
-            ? <><p><b><Found query={text}>{label(c.answer.bid_id)}</Found></b></p><div><button type="button" className="records-quiet" aria-label={`Change the job for ${who}`} onClick={() => setPicking(c)}>Change job</button>{c.list === 'tell' && sendable(c.id) && <button type="button" className="records-quiet" aria-label={`Edit the details of ${who}`} onClick={() => setEditing(c.id)}>Edit details</button>}<button type="button" className="records-quiet" aria-label={`Undo the job for ${who}`} onClick={() => say(c, undefined)}>Undo</button></div></>
+            ? <><p><b><Found query={text}>{label(c.answer.bid_id)}</Found></b></p><div><button type="button" className="index-secondary" aria-label={`Change the job for ${who}`} onClick={() => setPicking(c)}>Change job</button>{edit}<button type="button" className="index-secondary" aria-label={`Undo the job for ${who}`} onClick={() => say(c, undefined)}>Undo</button></div></>
             : <>{c.guess && c.list === 'ask' && <p>{c.guess.from === 'receipt' ? 'Your receipt says' : 'The note says'} <b>{label(c.guess.bid_id)}</b></p>}
               <div>{c.guess && c.list === 'ask' && <button type="button" className="index-primary" aria-label={`Yes, ${who} was for ${label(c.guess.bid_id)}`} onClick={() => say(c, c.guess!.bid_id)}>Yes</button>}
                 <button type="button" className="index-secondary" aria-label={`Pick the job for ${who}`} onClick={() => setPicking(c)}>{c.guess && c.list === 'ask' ? 'Something else' : 'Pick the job'}</button>
-                {c.list === 'ask' && !c.guess && <button type="button" className="index-secondary" aria-label={`${who} was overhead`} onClick={() => say(c, null)}>Overhead</button>}</div></>}</td></tr> })}</tbody></table>
+                {c.list === 'ask' && !c.guess && <button type="button" className="index-secondary" aria-label={`${who} was overhead`} onClick={() => say(c, null)}>Overhead</button>}{edit}</div></>}</td></tr> })}</tbody></table>
         : <ListEmpty title={find ? 'No purchase matches' : list.key === 'ask' ? 'Every purchase has a job' : 'Nothing here yet'}>{find ? 'Try a vendor, a word from the note or an amount.' : list.key === 'ask' ? 'New ones show up here once they’re in QuickBooks.' : list.key === 'tell' ? 'Purchases you pick a job for show up here.' : 'Shop costs show up here.'}</ListEmpty>}
       {found.length > FIRST_CHARGES && <div className="records-more"><button className="index-secondary" onClick={() => setAll(!all)}>{all ? `Show the first ${FIRST_CHARGES}` : `Show all ${found.length} purchases`}</button></div>}
     </section>
