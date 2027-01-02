@@ -97,14 +97,15 @@ export function useChargeJobs(enabled = true) {
       throw e
     }
   }, [])
-  /** Ties a receipt that is already in Receipts to the purchase. */
+  /** Ties a receipt that is already in Receipts to the purchase. A purchase with no job yet takes the receipt's. */
   const tieReceipt = useCallback(async (charge: ListedCharge, receipt: FiledReceipt) => {
     const place = now.current?.find(a => a.charge_id === charge.id)
     const next = { quickbooks_charge_id: charge.id, ...(place && { bid_id: place.bid_id, is_overhead: !place.bid_id }), ...(place?.bid_id === null && { category: 'other' }) }
     const { error } = await supabase!.from('receipts').update(next).eq('id', receipt.id).select('id').single()
     if (error) throw error
     setReceipts(all => all.map(r => r.id === receipt.id ? { ...r, ...next } : r))
-  }, [])
+    if (!place && (receipt.bid_id || receipt.is_overhead)) await answer(charge.id, receipt.bid_id)
+  }, [answer])
   /** Deletes a receipt added here with its file. One that came from Receipts goes back to being on its own. */
   const dropReceipt = useCallback(async (receipt: FiledReceipt) => {
     const own = addedHere(receipt), table = supabase!.from('receipts')

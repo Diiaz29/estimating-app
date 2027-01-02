@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { bookkeeperSheet, guessJobs, listCharges, receiptsFor, type FiledReceipt } from './chargeJobs'
+import { bookkeeperSheet, guessJobs, listCharges, pairReceipts, rankReceipts, receiptsFor, type FiledReceipt } from './chargeJobs'
 import type { Books } from './finances'
 const nothingDue = { asOf: '2026-12-31', year: 2026, banks: [], cards: [], months: [], invoices: [], payments: [], quotes: [], spending: [] }
 
@@ -46,4 +46,16 @@ it('finds the receipt on a purchase, or the one that is probably it', () => {
   const taken = [{ ...receipts[0], quickbooks_charge_id: 'z' }]
   expect(receiptsFor(taken, a).likely).toBeUndefined()
   expect(guessJobs(books, taken, jobs, links).has('a')).toBe(false)
+})
+
+it('pairs receipts with purchases only when there is one answer, and lists the rest by how close they are', () => {
+  const [a, b] = books.charges, near = { ...receipts[0], id: 'near' }
+  const only = pairReceipts([near], [a, b])
+  expect(only.map(p => [p.charge.id, p.receipt.id])).toEqual([['a', 'near']])
+  expect(pairReceipts([near, { ...near, id: 'twin' }], [a, b])).toEqual([])
+  expect(pairReceipts([near], [a, { ...a, id: 'a2' }])).toEqual([])
+  expect(pairReceipts([{ ...near, quickbooks_charge_id: 'a' }], [a])).toEqual([])
+  expect(pairReceipts([near], [{ ...a, answer: { charge_id: 'a', bid_id: 'someone else' } }])).toEqual([])
+  const far = { ...near, id: 'far', amount: a.amount + 50 }, later = { ...near, id: 'later', receipt_date: '2026-01-01' }, blank = { ...near, id: 'blank', amount: null, receipt_date: null }
+  expect(rankReceipts([blank, far, later, near, { ...near, id: 'gone', quickbooks_charge_id: 'b' }], a).map(r => r.id)).toEqual(['near', 'later', 'far', 'blank'])
 })
