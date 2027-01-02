@@ -14,6 +14,15 @@ when there is no signal.
 - After changing any of the native parts, run `npx cap sync` (Node 24).
 - No Mac needed: `.github/workflows/phone-apps.yml` builds both apps and opens them on simulated phones.
 
+## Sending a new version
+
+- **iPhone:** run the "Phone apps" workflow by hand with `send_to` set to `testflight`. It needs the repository secrets
+  `APPLE_KEY_ID`, `APPLE_ISSUER_ID` and `APPLE_API_KEY` (an Admin team key from App Store Connect). Apple keeps the
+  signing certificate, so there is none to renew here.
+- **Android:** the same workflow leaves `SpotOnBid-unsigned.aab` in its `android-app` download. Sign it with the upload
+  key (never in this repository) and add it to a release in Play Console.
+- The build number is the workflow's run number, so each new one is higher than the last.
+
 ## Phone alerts
 
 Triggers in `20261225050000_phone_alerts.sql` queue an alert, and the `send-alerts` function hands it to Apple or Google.
