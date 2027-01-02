@@ -22,7 +22,7 @@ expect 'and one shared while it is open' "$(kept)" 2
 
 adb shell dumpsys shortcut $APP > "$RUNNER_TEMP/shortcuts.txt"
 for page in receipts calendar today; do
-  grep -q "spotonbid://open/$page" "$RUNNER_TEMP/shortcuts.txt" || { echo "FAIL no $page shortcut"; cat "$RUNNER_TEMP/shortcuts.txt"; exit 1; }
+  grep -q "ShortcutInfo {id=$page," "$RUNNER_TEMP/shortcuts.txt" || { echo "FAIL no $page shortcut"; cat "$RUNNER_TEMP/shortcuts.txt"; exit 1; }
   echo "ok   the icon has a $page shortcut"
   adb shell am start -W -a android.intent.action.VIEW -d "spotonbid://open/$page" -n $APP/.MainActivity > /dev/null
   adb shell pidof $APP > /dev/null
