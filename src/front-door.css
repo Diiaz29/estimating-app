@@ -23,6 +23,8 @@
   .zaid-app .login-card form > button { justify-content:center; width:100%; min-height:48px; border-radius:24px; font-size:var(--size-lead); }
   .login-card .login-hint { margin-top:-8px; color:var(--z-muted); }
   .login-card .login-note { color:var(--z-muted); text-align:center; }
+  .login-card .login-policy { margin-top:8px; text-align:center; }
+  .login-policy a { display:inline-flex; align-items:center; min-height:44px; padding:0 8px; color:var(--z-muted); text-decoration:underline; text-underline-offset:3px; }
   .login-card .login-error { padding:12px 14px; border-radius:12px; background:var(--login-error); color:var(--login-error-ink); font-weight:500; }
   .zaid-login { --login-error:#fbeae6; --login-error-ink:#8f2a1a; }
   .zaid-login.dark { --login-error:#4a2620; --login-error-ink:#ffc9bd; }

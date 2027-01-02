@@ -4,6 +4,7 @@ import { ListEmpty, ListSearch, ListViews } from '../components/ListBits'
 import CategorySelect from '../components/CategorySelect'
 import ReceiptDetails from '../components/ReceiptDetails'
 import ReceiptList from '../components/ReceiptList'
+import { mayReadFiles } from '../lib/aiReading'
 import { filedUnder, type BookCategory } from '../lib/bookCategories'
 import { categoryName, inReceiptView, matchesReceipt, newestFirst, parseMoney, receiptName, sumReceipts, type Receipt, type ReceiptGrouping, type ReceiptView } from '../lib/receiptList'
 import CardCharges, { type ChargePerson } from '../components/CardCharges'
@@ -66,7 +67,7 @@ interface Pending {
   name: string
   previewUrl: string
   isPdf: boolean
-  read: { state: 'reading' | 'read' | 'failed'; detail?: string }
+  read: { state: 'reading' | 'read' | 'failed' | 'off'; detail?: string }
   found?: { date: string | null; total: number | null; merchant: string | null; cardId: string | null }
   applied: boolean // pushed into the form yet?
   charge?: CardCharge // the card charge this receipt answers
@@ -261,9 +262,10 @@ export default function Receipts() {
 
   // Ask the read-receipt function for date / total / store / card.
   async function readPending(key: string, path: string) {
+    const update = (patch: Partial<Pending>) => setPending((p) => p.map((x) => (x.key === key ? { ...x, ...patch } : x)))
+    if (!await mayReadFiles(myId)) return update({ read: { state: 'off' } })
     const { data, error } = await supabase!.functions.invoke('read-receipt', { body: { path } })
     const res = data as { ok: boolean; reason?: string; date: string | null; total: number | null; merchant: string | null; card_last4: string | null } | null
-    const update = (patch: Partial<Pending>) => setPending((p) => p.map((x) => (x.key === key ? { ...x, ...patch } : x)))
     if (error || !res?.ok) {
       update({ read: { state: 'failed', detail: res?.reason ?? error?.message ?? 'no answer' } })
       return
@@ -620,6 +622,7 @@ export default function Receipts() {
           {current.read.state === 'reading' && <p role="status">Reading the receipt…</p>}
           {current.read.state === 'read' && <p>Read: {current.read.detail}</p>}
           {current.read.state === 'failed' && <p title={current.read.detail}>Couldn't read this one. Fill in the fields by hand.</p>}
+          {current.read.state === 'off' && <p>Fill in the fields by hand. You can let AI read receipts under My profile.</p>}
           {current.charge && <p>For the {current.charge.merchant} charge of {fmtMoney(Number(current.charge.amount))}. {isOverhead ? 'Check it, then save.' : 'Pick the job, then save.'}</p>}
           {chargeDiffers && <p className="receipt-hint">This receipt says {fmtMoney(current.found!.total!)}, not {fmtMoney(Number(current.charge!.amount))}. Check that it is the right one.</p>}
           {noCard && <p>No card is on file for you. Save it anyway, and the office will sort out which card it went on.</p>}

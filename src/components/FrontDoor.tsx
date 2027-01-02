@@ -24,6 +24,7 @@ export default function FrontDoor({ title, children }: { title: string; children
         </div>
         <h1>{title}</h1>
         {children}
+        <p className="login-policy"><a href="/privacy.html" target="_blank" rel="noopener">Privacy policy</a></p>
       </div>
     </main>
     {roomy && <ShopScene act="won" />}

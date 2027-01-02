@@ -64,6 +64,8 @@ them by key. When adding a pricing behavior, add a setting — don't inline a co
 - `src/components/PhoneApp.tsx` — what only the phone app does on every page: keeps a price-free copy of active jobs for when there is no signal
   (`src/lib/savedJobs.ts`, shown by `mobile/web/offline.html`, which ships inside the app), asks about files shared into the app
   (`src/lib/sharedFiles.ts`) and follows the icon shortcuts (`src/lib/appShortcuts.ts`). In a browser it does nothing.
+- `src/lib/aiReading.ts` — in the phone app, anything that sends a person's files to an AI service asks `mayReadFiles` first (an Apple rule); the question and
+  its switch are `AiReading.tsx`. Keep `public/privacy.html` true when a feature sends information somewhere new.
 - `src/pages/*` — one file per screen; `src/pages/libraries/*` for the library screens.
 - `src/components/*` — shared UI (Layout, LibraryBits with staleness badges, ConfirmDialog, etc.).
 - `supabase/migrations/*` — ordered SQL (0001–0017). Each adds tables + RLS. Add new migrations,

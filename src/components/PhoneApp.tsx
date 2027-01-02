@@ -7,6 +7,7 @@ import { inApp } from '../lib/nativeApp'
 import { canSaveJobs, saveJobs, saveJobsLock } from '../lib/savedJobs'
 import { addToReceipts, removeSharedFile, waitingFiles, type SharedFile } from '../lib/sharedFiles'
 import { useOnReturn } from '../lib/useOnReturn'
+import { ReadingQuestion } from './AiReading'
 import Modal from './Modal'
 
 const SAVE_EVERY_MS = 10 * 60_000
@@ -32,7 +33,7 @@ function Extras() {
   useEffect(save, [save])
   useOnReturn(save)
 
-  return <><NoSignal />{realRole && <SharedFiles canAdd={realRole !== 'shop'} />}</>
+  return <><NoSignal /><ReadingQuestion />{realRole && <SharedFiles canAdd={realRole !== 'shop'} />}</>
 }
 
 const watchSignal = (tell: () => void) => {

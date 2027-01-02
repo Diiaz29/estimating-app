@@ -10,6 +10,7 @@ import type { Customer } from '../lib/types'
 import { nextJobNumber } from '../lib/format'
 import { toDay } from '../lib/schedule'
 import { planNotes } from '../lib/planSheets'
+import { mayReadFiles } from '../lib/aiReading'
 import { distanceFromShop, readPlans } from '../lib/readPlans'
 import type { PlanDetails, PlanRoom } from '../../supabase/functions/_shared/plan-details'
 import '../text-effects.css'
@@ -17,7 +18,7 @@ import '../text-effects.css'
 const blank = { name: '', address: '', miles: '', drawingsDate: '', dueDate: '', dueTime: '14:00', bidValue: '', shopHeads: '2', installHeads: '4', notes: '' }
 type FieldName = keyof typeof blank
 type Hints = Partial<Record<FieldName, string>>
-type Reading = { state: 'idle' } | { state: 'reading'; text: string } | { state: 'done'; text: string } | { state: 'failed'; text: string }
+type Reading = { state: 'idle' } | { state: 'reading'; text: string } | { state: 'done'; text: string } | { state: 'failed' | 'off'; text: string }
 /** Something saved after the bid itself. Kept so a failed one can be tried again. */
 interface FollowOn { label: string; run: () => Promise<void> }
 
@@ -117,6 +118,9 @@ export default function NewBidForm({
     if (!next.length) return setReading({ state: 'idle' })
     const run = reader.current = new AbortController()
     setReading({ state: 'reading', text: 'Opening the plans' })
+    const allowed = await mayReadFiles(session?.user.id ?? '')
+    if (run.signal.aborted) return
+    if (!allowed) return setReading({ state: 'off', text: 'Fill in the bid yourself. The plans will still be added to it. You can let AI read plans under My profile.' })
     try {
       const { details, skipped } = await readPlans(next, text => { if (!run.signal.aborted) setReading({ state: 'reading', text }) }, run.signal)
       if (run.signal.aborted) return
