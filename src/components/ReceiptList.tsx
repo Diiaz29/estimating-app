@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { fmtMoney } from '../lib/format'
 import { categoryName, groupReceipts, periodStart, receiptName, type Receipt, type ReceiptGrouping } from '../lib/receiptList'
@@ -8,7 +8,7 @@ import Found from './Found'
 
 export interface ReceiptJob { id: string; job_number: string | null; name: string }
 
-/** Receipts as plain rows. Pressing a name opens it, so nothing on the list itself needs a box around it. */
+/** Receipts as plain rows. Pressing a row opens it to edit. */
 export default function ReceiptList({ query, rows, by, span, jobs, cards, cardName, personName, checkbox, onOpen, onView }: {
   rows: Receipt[]
   by: ReceiptGrouping
@@ -47,19 +47,27 @@ export default function ReceiptList({ query, rows, by, span, jobs, cards, cardNa
   const year = new Date().getFullYear()
   const day = (iso: string) => parseDay(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(parseDay(iso).getFullYear() !== year && { year: 'numeric' }) })
 
+  function openRow(event: MouseEvent<HTMLTableRowElement>, r: Receipt) {
+    if ((event.target as HTMLElement).closest('a,button,input,label') || window.getSelection()?.toString()) return
+    onOpen(r)
+  }
+
   return <table className="receipts-table">
-    <thead><tr><th>Date</th><th>Receipt</th><th className="is-extra">Category</th><th>Paid with</th><th className="is-number">Amount</th>{checkbox && <th className="is-check">In QuickBooks</th>}<th><span className="sr-only">File</span></th></tr></thead>
+    <thead><tr><th>Date</th><th>Receipt</th><th className="is-extra">Category</th><th>Paid with</th><th className="is-number">Amount</th>{checkbox && <th className="is-check">In QuickBooks</th>}<th><span className="sr-only">Edit or view</span></th></tr></thead>
     {groups.map(group => <ListGroup key={group.key} columns={checkbox ? 7 : 6} title={title(group.key)} note={fmtMoney(group.total)}>
       {group.rows.map(r => {
         const name = receiptName(r), person = personName(r)
-        return <tr key={r.id}>
+        return <tr key={r.id} className="is-link" onClick={event => openRow(event, r)}>
           <td className="is-day">{r.receipt_date ? day(r.receipt_date) : 'No date'}</td>
           <td className="is-name"><button type="button" onClick={() => onOpen(r)}>{mark(name)}</button>{by !== 'job' && <small>{mark(place(r))}</small>}</td>
           <td className="is-extra">{mark(categoryName(r))}</td>
           <td>{mark(cardName(r.payment_method_id)) ?? <span className="is-muted">No card</span>}{person && <small>{mark(person)}</small>}</td>
           <td className="is-number is-end">{r.amount == null ? 'No amount' : <strong>{mark(fmtMoney(Number(r.amount)))}</strong>}</td>
           {checkbox && <td className="is-check" data-label="In QuickBooks">{checkbox(r)}</td>}
-          <td className="is-action"><button type="button" className="records-quiet" aria-label={`View the file: ${name}`} onClick={() => onView(r)}>View</button></td>
+          <td className="is-action"><div className="receipt-buttons">
+            <button type="button" className="index-secondary" aria-label={`Edit ${name}`} onClick={() => onOpen(r)}>Edit</button>
+            <button type="button" className="index-secondary" aria-label={`View the file: ${name}`} onClick={() => onView(r)}>View</button>
+          </div></td>
         </tr>
       })}
     </ListGroup>)}
