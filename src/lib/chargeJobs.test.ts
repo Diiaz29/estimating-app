@@ -29,3 +29,10 @@ it('writes the bookkeeper a list with the name QuickBooks uses', () => {
     `"2026-12-10","SUPPLY",5.00,"Materials","'=1+1, ""two""","26-01 Copper Kettle","NORTH: KETTLE REMODEL"`,
   ])
 })
+
+it('shows a corrected category and note, and remembers what QuickBooks has', () => {
+  const categories = [{ quickbooks_id: '9', name: 'Lodging', job_cost: 'travel' as const, usually_overhead: false, sort_order: 0 }]
+  const [fixed, plain] = listCharges(books, [{ charge_id: 'a', bid_id: 'oak', category_id: '9', note: 'hotel' }, { charge_id: 'b', bid_id: 'oak', category_id: null, note: null }], guesses, categories)
+  expect([fixed.account, fixed.note, fixed.was]).toEqual(['Lodging', 'hotel', { account: 'Materials', note: '' }])
+  expect([plain.account, plain.was]).toEqual(['Materials', undefined])
+})

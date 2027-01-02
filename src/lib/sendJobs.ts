@@ -1,6 +1,7 @@
 /** Sending "Which job was this for?" to QuickBooks: what is ready, what has to wait, and what came back. */
 import { suggestLinks, type JobLink, type SpotOnJob } from './bookLinks'
 import { count, total, type Books } from './finances'
+import { fmtMoney } from './format'
 import type { ListedCharge } from './chargeJobs'
 
 export type QbJob = { id: string; name: string; customer: string }
@@ -11,7 +12,13 @@ export const qbName = (job: QbJob) => job.name === job.customer ? job.name : `${
 /** Journal entries and payroll can't be changed from here. */
 export const sendable = (id: string) => /^(purchase|bill|credit)-\d+-\d+$/.test(id)
 
-export interface SendGroup { job: SpotOnJob; /** The QuickBooks job it goes on, once someone has matched the two. */ book?: QbJob; guess?: QbJob; ids: string[]; amount: number }
+export interface SendGroup { job: SpotOnJob; /** The QuickBooks job it goes on, once someone has matched the two. */ book?: QbJob; guess?: QbJob; ids: string[]; amount: number; /** Each purchase whose details were corrected, in words. */ edits: string[] }
+/** What was corrected on a purchase, for the look-over. */
+export function editLine({ vendor, amount, account, note, was }: ListedCharge): string | null {
+  if (!was) return null
+  const said = [was.account && `category ${account} instead of ${was.account}`, was.note != null && `note “${note}”`].filter(Boolean).join(', ')
+  return `${vendor || 'No vendor name'}, ${fmtMoney(amount)}: ${said}`
+}
 /** The answered purchases by job. Only the ones with a matched job are sent. */
 export function sendPlan(charges: ListedCharge[], jobs: SpotOnJob[], books: Books, links: JobLink[]): { groups: SendGroup[]; byHand: number } {
   const told = charges.filter(c => c.list === 'tell')
@@ -21,16 +28,17 @@ export function sendPlan(charges: ListedCharge[], jobs: SpotOnJob[], books: Book
     const mine = told.filter(c => c.answer?.bid_id === job.id && sendable(c.id))
     if (!mine.length) return []
     const link = links.find(l => l.bid_id === job.id)
-    return [{ job, book: all.find(b => b.id === link?.quickbooks_job_id), guess: all.find(b => guesses.get(b.id)?.id === job.id), ids: mine.map(c => c.id).sort(), amount: total(mine, c => c.amount) }]
+    return [{ job, book: all.find(b => b.id === link?.quickbooks_job_id), guess: all.find(b => guesses.get(b.id)?.id === job.id), ids: mine.map(c => c.id).sort(), amount: total(mine, c => c.amount), edits: mine.flatMap(c => editLine(c) ?? []) }]
   })
   return { groups: groups.sort((a, b) => b.amount - a.amount), byHand: told.filter(c => !sendable(c.id)).length }
 }
 
 /** What the send-jobs server function says about each purchase. */
-export type SendResult = 'sent' | 'taken' | 'gone' | 'unmatched' | 'by_hand' | 'closed' | 'changed' | 'check' | 'failed'
+export type SendResult = 'sent' | 'taken' | 'gone' | 'item' | 'unmatched' | 'by_hand' | 'closed' | 'changed' | 'check' | 'failed'
 const WHY: Record<Exclude<SendResult, 'sent'>, string> = {
   taken: 'already had a different job in QuickBooks, so it was left alone',
   gone: 'couldn’t be updated because the purchase or its job was changed or removed in QuickBooks',
+  item: 'is a product or service in QuickBooks, so its category can’t be changed from here. Put the category back and send it again',
   unmatched: 'needs its job matched first',
   by_hand: 'has to be done in QuickBooks',
   closed: 'is in a month your bookkeeper has closed',

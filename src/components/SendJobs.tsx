@@ -57,12 +57,13 @@ export default function SendJobs({ books, charges, matches, onClose }: {
       <div className="app-modal-actions"><button type="button" className="index-primary" data-modal-autofocus onClick={close}>Done</button></div>
     </Modal>
   }
-  return <Modal title="Send jobs to QuickBooks" description="This adds the job to each purchase. Amounts, dates and categories stay the same." onClose={close} className="send-jobs">
+  return <Modal title="Send jobs to QuickBooks" description="This adds the job to each purchase, and any details you changed. Amounts and dates stay the same." onClose={close} className="send-jobs">
     <ul>{groups.map(g => <li key={g.job.id}>
       <div><b>{jobLabel(g.job)}</b><span>{count(g.ids.length, 'purchase')}, {wholeDollars(g.amount)}</span></div>
       <div>{g.book ? <><span>Goes on <b>{qbName(g.book)}</b></span><button type="button" className="records-quiet" disabled={going != null} aria-label={`Change the QuickBooks job for ${g.job.name}`} onClick={() => setMatching(g)}>Change</button></>
         : g.guess ? <><span>Is this <b>{qbName(g.guess)}</b> in QuickBooks?</span><p><button type="button" className="index-secondary" disabled={matches.saving || going != null} aria-label={`Yes, ${g.job.name} is ${qbName(g.guess)}`} onClick={() => void matches.match(g.guess!.id, g.job.id)}>Yes</button><button type="button" className="index-secondary" disabled={going != null} aria-label={`Pick another QuickBooks job for ${g.job.name}`} onClick={() => setMatching(g)}>Something else</button></p></>
-          : <><span>Not matched to QuickBooks yet</span><p><button type="button" className="index-secondary" disabled={going != null} aria-label={`Match ${g.job.name}`} onClick={() => setMatching(g)}>Match it</button></p></>}</div></li>)}</ul>
+          : <><span>Not matched to QuickBooks yet</span><p><button type="button" className="index-secondary" disabled={going != null} aria-label={`Match ${g.job.name}`} onClick={() => setMatching(g)}>Match it</button></p></>}</div>
+      {g.edits.length > 0 && <ul aria-label="Details you changed">{g.edits.map(e => <li key={e}>{e}</li>)}</ul>}</li>)}</ul>
     {waiting > 0 && <p className="fin-quiet">{count(waiting, 'purchase')} will wait until you match {groups.length - ready.length === 1 ? 'the job' : 'the jobs'}.</p>}
     {byHand > 0 && <p className="fin-quiet">{count(byHand, 'journal entry').replace('entrys', 'entries')} can’t be changed from here. Download the list for your bookkeeper.</p>}
     {matches.error && <p className="fin-quiet" role="alert">{matches.error}</p>}

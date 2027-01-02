@@ -2,9 +2,11 @@
 import { jobLabel, suggestLinks, type JobLink, type SpotOnJob } from './bookLinks'
 import { jobInNote, sortCharges, type Books, type Charge, type SortedCharge } from './finances'
 import { parseDay } from './schedule'
+import type { BookCategory } from './bookCategories'
 
 /** `bid_id` is null for overhead. */
-export interface ChargeJob { charge_id: string; bid_id: string | null }
+export interface ChargeJob { charge_id: string; bid_id: string | null; /** Corrections to send with the job. Empty keeps what QuickBooks has. */ category_id?: string | null; note?: string | null }
+export type ChargeEdit = Pick<ChargeJob, 'category_id' | 'note'>
 export interface FiledReceipt { amount: number | null; receipt_date: string | null; bid_id: string | null; is_overhead: boolean }
 export interface Guess { bid_id: string | null; from: 'receipt' | 'note' }
 /** `ask`: still needs an answer. `tell`: has a job the bookkeeper hasn't entered yet. */
@@ -35,14 +37,17 @@ export function guessJobs(books: Books, receipts: FiledReceipt[], jobs: SpotOnJo
   return guesses
 }
 
-export interface ListedCharge extends SortedCharge { list: ChargeList; guess?: Guess; answer?: ChargeJob }
+export interface ListedCharge extends SortedCharge { list: ChargeList; guess?: Guess; answer?: ChargeJob; /** What QuickBooks says, where someone corrected it here. */ was?: { account?: string; note?: string } }
 /** Every charge with no job in QuickBooks, in the list it belongs to. One leaves by itself once the bookkeeper puts a job on it. */
-export function listCharges(books: Books, answers: ChargeJob[], guesses: Map<string, Guess>): ListedCharge[] {
+export function listCharges(books: Books, answers: ChargeJob[], guesses: Map<string, Guess>, categories: BookCategory[] = []): ListedCharge[] {
   const answered = new Map(answers.map(a => [a.charge_id, a]))
   return sortCharges(books).map(charge => {
     const answer = answered.get(charge.id), guess = guesses.get(charge.id)
     const list = answer ? answer.bid_id ? 'tell' : 'overhead' : charge.group === 'overhead' && !guess?.bid_id ? 'overhead' : 'ask'
-    return { ...charge, answer, guess, list }
+    const category = categories.find(c => c.quickbooks_id === answer?.category_id)?.name
+    const account = category && category !== charge.account ? category : undefined, note = answer?.note && answer.note !== charge.note ? answer.note : undefined
+    const was = account || note ? { ...(account && { account: charge.account }), ...(note && { note: charge.note }) } : undefined
+    return { ...charge, ...(account && { account }), ...(note && { note }), answer, guess, list, ...(was && { was }) }
   })
 }
 

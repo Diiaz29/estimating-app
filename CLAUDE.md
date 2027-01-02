@@ -35,7 +35,7 @@ them by key. When adding a pricing behavior, add a setting — don't inline a co
   zooming), and `src/lib/pdf.ts` is the only place that sets up pdf.js.
 - `src/pages/Finances.tsx` — the page named "Accounting" on screen, admin-only, read from QuickBooks. `src/lib/finances.ts` is its tested maths. Three
   admin-only server functions feed it: `quickbooks-connect` (signing in, disconnecting; back at `/quickbooks`) and `read-books` (GET only, never writes). `send-jobs` is the only one that
-  writes: it puts the job on a purchase, bill or vendor credit line when an admin presses Send, and nothing else (`_shared/tagging.ts`).
+  writes: it puts the job, and a corrected category or note (`ChargeDetails.tsx`), on a purchase, bill or vendor credit line when an admin presses Send, and nothing else (`_shared/tagging.ts`).
   They share `supabase/functions/_shared`: `quickbooks.ts` (tokens, encrypted in the one-row `quickbooks_connection` table) and `books.ts` (QuickBooks'
   answers into the page's figures, tested in `src/lib/quickbooks.test.ts`). Keys are the secrets `QUICKBOOKS_CLIENT_ID` and `QUICKBOOKS_CLIENT_SECRET`.
   `src/lib/bookLinks.ts` matches QuickBooks jobs to SpotOn jobs by id (`quickbooks_job_links`, admins only); a job's Costs page

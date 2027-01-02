@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import type { ListedCharge } from './chargeJobs'
 import type { Books } from './finances'
-import { sendBatches, sendPlan, sendProblems } from './sendJobs'
+import { editLine, sendBatches, sendPlan, sendProblems } from './sendJobs'
 
 const charge = (id: string, amount: number, bid_id: string | null, list = bid_id ? 'tell' : 'overhead') => ({ id, amount, list, answer: { charge_id: id, bid_id } }) as ListedCharge
 const jobs = [{ id: 'a', name: 'Oak Hill', job_number: null, status: 'won' }, { id: 'b', name: 'Copper Kettle', job_number: null, status: 'won' }]
@@ -23,4 +23,10 @@ it('keeps the lines of one purchase in one batch', () => {
 it('says what went wrong in plain words', () => {
   expect(sendProblems({ a: 'sent' })).toEqual([])
   expect(sendProblems({ a: 'taken', b: 'taken', c: 'closed' })).toEqual(['2 purchases: already had a different job in QuickBooks, so they were left alone.', '1 purchase: is in a month your bookkeeper has closed.'])
+})
+
+it('says what was corrected on a purchase', () => {
+  const c = { vendor: 'SUPPLY', amount: 30, account: 'Lodging', note: 'hotel' } as ListedCharge
+  expect(editLine(c)).toBeNull()
+  expect(editLine({ ...c, was: { account: 'Materials', note: '' } })).toBe('SUPPLY, $30.00: category Lodging instead of Materials, note “hotel”')
 })

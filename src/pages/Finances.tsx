@@ -19,12 +19,14 @@ import { supabase } from '../lib/supabase'
 import { useBooks } from '../lib/useBooks'
 import { useJobLinks } from '../lib/useJobLinks'
 import { useChargeJobs, useChargeList } from '../lib/useChargeJobs'
+import { sendable } from '../lib/sendJobs'
 import { bookkeeperSheet, type ChargeList, type ListedCharge } from '../lib/chargeJobs'
 import { useWonJobContracts } from '../lib/useWonJobContracts'
 import Found from '../components/Found'
 import CopyButton from '../components/CopyButton'
 import Headline from '../components/Headline'
 import ConnectBooks from '../components/ConnectBooks'
+import ChargeDetails from '../components/ChargeDetails'
 import ConfirmDialog from '../components/ConfirmDialog'
 import '../finances.css'
 import '../records.css'
@@ -39,7 +41,7 @@ const VIEWS: { key: FinanceView; label: string; short: string }[] = [
 ]
 const LISTS: { key: ChargeList; label: string; about: string }[] = [
   { key: 'ask', label: 'Which job?', about: 'Pick the job each one was for. You don’t need the receipt, and it saves as you go.' },
-  { key: 'tell', label: 'Ready for QuickBooks', about: 'You’ve picked a job for these. Look them over, then send them to QuickBooks.' },
+  { key: 'tell', label: 'Ready for QuickBooks', about: 'You’ve picked a job for these. Fix any details, then send them to QuickBooks.' },
   { key: 'overhead', label: 'Shop and overhead', about: 'Shop supplies, insurance, payroll and repairs. Most of these don’t need a job.' },
 ]
 const STEP_ICON = { late: 'clock', card: 'receipt', ask: 'briefcase', quotes: 'phone' } as Record<string, 'clock' | 'receipt' | 'briefcase' | 'phone'>
@@ -290,6 +292,7 @@ function Charges({ books, matches, places, charges: listed, refresh }: { books: 
   const [byAmount, setByAmount] = useState(false)
   const [all, setAll] = useState(false)
   const [picking, setPicking] = useState<ListedCharge | null>(null)
+  const [editing, setEditing] = useState<string | null>(null)
   // A charge just answered stays where it is, with its answer, so the list doesn't jump under the next tap.
   const [held, setHeld] = useState<Map<string, ChargeList>>(new Map())
   const jobs = useMemo(() => matches.bids.filter(b => b.status !== 'lost').map(b => ({ ...b, rank: b.status !== 'won' ? 2 : b.completed_at ? 1 : 0 })).sort((a, b) => a.rank - b.rank), [matches.bids])
@@ -307,6 +310,7 @@ function Charges({ books, matches, places, charges: listed, refresh }: { books: 
     .sort((a, b) => (byAmount ? 0 : b.date.localeCompare(a.date)) || b.amount - a.amount)
   const shown = all ? found : found.slice(0, FIRST_CHARGES)
   const tell = charges.filter(c => c.list === 'tell')
+  const edited = tell.find(c => c.id === editing)
   function say(c: ListedCharge, bid: string | null | undefined) {
     setHeld(held => new Map(held).set(c.id, held.get(c.id) ?? c.list))
     setPicking(null)
@@ -329,10 +333,10 @@ function Charges({ books, matches, places, charges: listed, refresh }: { books: 
       <p className="fin-about">{find ? `${count(found.length, 'purchase')} in all three lists, ${wholeDollars(total(found, c => c.amount))}` : list.key === 'tell' && !tell.length ? 'Once you pick a job for a purchase, it waits here until you send it.' : list.about}</p>
       {shown.length ? <table><thead><tr><th scope="col">Paid to</th><th scope="col">What it was</th><th scope="col" className="is-number">Amount</th><th scope="col">Job</th></tr></thead>
         <tbody>{shown.map(c => { const who = `${c.vendor || 'No vendor name'}, ${fmtMoney(c.amount)}`; return <tr key={c.id}><td className="is-name"><strong><Found query={text}>{c.vendor || 'No vendor name'}</Found></strong><small>{shortDay(c.date)}</small></td>
-          <td className="fin-was"><Found query={text}>{c.note || 'No note'}</Found><small><Found query={text}>{c.account}</Found></small></td>
+          <td className="fin-was"><Found query={text}>{c.note || 'No note'}</Found><small><Found query={text}>{c.account}</Found>{c.was && ', edited'}</small></td>
           <td className="is-number is-end"><strong>{fmtMoney(c.amount)}</strong></td>
           <td className="fin-place">{c.answer
-            ? <><p><b><Found query={text}>{label(c.answer.bid_id)}</Found></b></p><div><button type="button" className="records-quiet" aria-label={`Change the job for ${who}`} onClick={() => setPicking(c)}>Change</button><button type="button" className="records-quiet" aria-label={`Undo the job for ${who}`} onClick={() => say(c, undefined)}>Undo</button></div></>
+            ? <><p><b><Found query={text}>{label(c.answer.bid_id)}</Found></b></p><div><button type="button" className="records-quiet" aria-label={`Change the job for ${who}`} onClick={() => setPicking(c)}>Change job</button>{c.list === 'tell' && sendable(c.id) && <button type="button" className="records-quiet" aria-label={`Edit the details of ${who}`} onClick={() => setEditing(c.id)}>Edit details</button>}<button type="button" className="records-quiet" aria-label={`Undo the job for ${who}`} onClick={() => say(c, undefined)}>Undo</button></div></>
             : <>{c.guess && c.list === 'ask' && <p>{c.guess.from === 'receipt' ? 'Your receipt says' : 'The note says'} <b>{label(c.guess.bid_id)}</b></p>}
               <div>{c.guess && c.list === 'ask' && <button type="button" className="index-primary" aria-label={`Yes, ${who} was for ${label(c.guess.bid_id)}`} onClick={() => say(c, c.guess!.bid_id)}>Yes</button>}
                 <button type="button" className="index-secondary" aria-label={`Pick the job for ${who}`} onClick={() => setPicking(c)}>{c.guess && c.list === 'ask' ? 'Something else' : 'Pick the job'}</button>
@@ -341,6 +345,7 @@ function Charges({ books, matches, places, charges: listed, refresh }: { books: 
       {found.length > FIRST_CHARGES && <div className="records-more"><button className="index-secondary" onClick={() => setAll(!all)}>{all ? `Show the first ${FIRST_CHARGES}` : `Show all ${found.length} purchases`}</button></div>}
     </section>
     {sending && <SendJobs books={books} charges={charges} matches={matches} onClose={done => { setSending(false); if (done.length) { setSent(all => new Set([...all, ...done])); refresh() } }} />}
+    {edited && <ChargeDetails charge={edited} categories={places.categories} onChange={fields => void places.edit(edited.id, fields)} onClose={() => setEditing(null)} />}
     {picking && <MatchJob title="Which job was this for?" description={`${picking.vendor || 'No vendor name'}, ${fmtMoney(picking.amount)} on ${shortDay(picking.date)}`} current={picking.answer?.bid_id ?? undefined} saving={false} error={null}
       choices={jobs.map(j => ({ id: j.id, name: jobLabel(j), about: ['Open job', 'Finished job', 'Not won yet'][j.rank] }))}
       onPick={id => say(picking, id)} onNone={picking.answer && !picking.answer.bid_id ? undefined : () => say(picking, null)} noneLabel="Overhead, no job" onClose={() => setPicking(null)} />}
