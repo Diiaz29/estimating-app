@@ -33,7 +33,7 @@
   .project-list td:is(.is-name,.is-contractor) { text-wrap:balance; }
   .project-list .is-name > a { color:var(--z-ink); font-size:var(--size-text); font-weight:600; }
   .project-list tr:hover .is-name > a, .project-list .is-name > a:focus-visible { text-decoration:underline; text-underline-offset:3px; }
-  .project-list td.is-due { white-space:nowrap; }
+  .project-list :is(td.is-due, .due-date) { white-space:nowrap; }
   .project-list td.is-next { min-width:170px; max-width:260px; }
   /* The step, how long it has waited beside it where it fits, and what it's about underneath. */
   .next-step { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; }

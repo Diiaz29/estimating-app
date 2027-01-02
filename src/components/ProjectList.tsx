@@ -145,7 +145,7 @@ function DueDate({ bid }: { bid: Bid }) {
   if (bid.status === 'sent' && bid.sent_at) return <span className="is-muted">Sent {fmtFollowUp(new Date(bid.sent_at))}</span>
   if (!bid.due_at) return <span className="is-muted">No due date</span>
   const [date, time] = fmtDueDate(bid.due_at).split(' · ')
-  return <span className={isOverdue(bid) ? 'is-late' : bid.status === 'lost' ? 'is-muted' : undefined}>{isOverdue(bid) ? 'Overdue, ' : ''}{date}<small>{time}</small></span>
+  return <span className={isOverdue(bid) ? 'is-late' : bid.status === 'lost' ? 'is-muted' : undefined}>{isOverdue(bid) ? 'Overdue, ' : ''}<span className="due-date">{date}</span><small>{time}</small></span>
 }
 
 function Step({ step, bid }: { step: NextStep | null | undefined; bid: Bid }) {
