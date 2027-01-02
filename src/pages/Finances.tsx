@@ -9,7 +9,7 @@ import MonthChart from '../components/MonthChart'
 import SpendingRing from '../components/SpendingRing'
 import UiIcon from '../components/UiIcon'
 import { jobLabel, suggestLinks } from '../lib/bookLinks'
-import { count, dueDays, invoiceHeadline, jobProfits, nextSteps, openInvoices, openingYear, reminder, sortCharges, spendingParts, standing, total, wholeDollars, type Account, type Books, type ChargeGroup, type FinanceView, type JobProfit, type OpenInvoice, type Payment } from '../lib/finances'
+import { count, dueDays, invoiceHeadline, jobProfits, nextSteps, openInvoices, openingYear, reminder, spendingParts, standing, total, wholeDollars, type Account, type Books, type FinanceView, type JobProfit, type OpenInvoice, type Payment } from '../lib/finances'
 import { fmtMoney } from '../lib/format'
 import { usePhone } from '../lib/phone'
 import { parseDay, toDay } from '../lib/schedule'
@@ -17,6 +17,8 @@ import { initials } from '../lib/todayView'
 import { supabase } from '../lib/supabase'
 import { useBooks } from '../lib/useBooks'
 import { useJobLinks } from '../lib/useJobLinks'
+import { useChargeJobs, useChargeList } from '../lib/useChargeJobs'
+import { bookkeeperSheet, type ChargeList, type ListedCharge } from '../lib/chargeJobs'
 import { useWonJobContracts } from '../lib/useWonJobContracts'
 import Found from '../components/Found'
 import CopyButton from '../components/CopyButton'
@@ -34,18 +36,18 @@ const VIEWS: { key: FinanceView; label: string; short: string }[] = [
   { key: 'jobs', label: 'Profit per job', short: 'Jobs' },
   { key: 'charges', label: 'No job yet', short: 'No job' },
 ]
-const GROUPS: { key: ChargeGroup; label: string; about: string }[] = [
-  { key: 'named', label: 'Note names a job', about: 'The note on each of these already mentions a job. The match is a guess from the note, so check it before you tag it in QuickBooks.' },
-  { key: 'unclear', label: 'Job not clear', about: 'These look like job costs, but the note is blank or names something that isn’t one of your jobs.' },
+const LISTS: { key: ChargeList; label: string; about: string }[] = [
+  { key: 'ask', label: 'Which job?', about: 'Pick the job each one was for. You don’t need the receipt, and it saves as you go.' },
+  { key: 'tell', label: 'For the bookkeeper', about: 'You’ve picked a job for these. Send your bookkeeper the list, and each one drops off once its job is in QuickBooks.' },
   { key: 'overhead', label: 'Shop and overhead', about: 'Shop supplies, insurance, payroll and repairs. Most of these don’t need a job.' },
 ]
-const STEP_ICON = { late: 'clock', card: 'receipt', named: 'briefcase', unclear: 'search', quotes: 'phone' } as Record<string, 'clock' | 'receipt' | 'briefcase' | 'search' | 'phone'>
-const FIRST = 8
+const STEP_ICON = { late: 'clock', card: 'receipt', ask: 'briefcase', quotes: 'phone' } as Record<string, 'clock' | 'receipt' | 'briefcase' | 'phone'>
+const FIRST = 8, FIRST_CHARGES = 20
 const shortDay = (day: string) => parseDay(day).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const monthOf = (month: string) => parseDay(`${month}-01`).toLocaleDateString('en-US', { month: 'long' })
 /** A job's money is on its Costs tab, which phones don't have. */
 const jobPage = (bid: string, phone: boolean) => `/bids/${bid}${phone ? '' : '/actuals'}`
-const at = (view: FinanceView, group?: ChargeGroup) => view === 'overview' ? '/finances' : `/finances?view=${view}${group ? `&group=${group}` : ''}`
+const at = (view: FinanceView) => view === 'overview' ? '/finances' : `/finances?view=${view}`
 
 /** The shop's money, read from QuickBooks. Admins only (App.tsx); it never changes the books. */
 export default function Finances() {
@@ -55,6 +57,8 @@ export default function Finances() {
   const [year, setYear] = useState(() => openingYear(today))
   const { books, status, loading, failed, refresh } = useBooks(true, year)
   const matches = useJobLinks()
+  const places = useChargeJobs()
+  const charges = useChargeList(books, matches, places)
   const [writing, setWriting] = useState<OpenInvoice | null>(null)
   const [company, setCompany] = useState('')
   const [leaving, setLeaving] = useState(false)
@@ -81,11 +85,11 @@ export default function Finances() {
         <select aria-label="Year" value={year} disabled={loading} onChange={e => setYear(Number(e.target.value))}>{[Number(today.slice(0, 4)), Number(today.slice(0, 4)) - 1].map(y => <option key={y}>{y}</option>)}</select></p>
     </div>
     <div className="today dash finances" key={view}>
-      {view === 'overview' && <Overview books={books} today={today} remind={setWriting} />}
+      {view === 'overview' && <Overview books={books} charges={charges} today={today} remind={setWriting} />}
       {view === 'coming-in' && <ComingIn books={books} today={today} remind={setWriting} matches={matches} />}
       {view === 'cash' && <Cash books={books} today={today} />}
       {view === 'jobs' && <Jobs books={books} matches={matches} />}
-      {view === 'charges' && <Charges books={books} />}
+      {view === 'charges' && <Charges key={year} books={books} matches={matches} places={places} charges={charges} />}
       {view === 'overview' && <p className="fin-foot"><button className="records-quiet" onClick={() => setLeaving(true)}>Disconnect QuickBooks</button>{problem && <span role="alert"> {problem}</span>}</p>}
     </div>
     {leaving && <ConfirmDialog title="Disconnect QuickBooks?" message="SpotOn stops reading your books and deletes its copy of the figures. Nothing changes in QuickBooks, and you can connect again any time." confirmLabel="Disconnect" onConfirm={() => void disconnect()} onCancel={() => setLeaving(false)} />}
@@ -94,6 +98,7 @@ export default function Finances() {
 }
 
 type Matches = ReturnType<typeof useJobLinks>
+type Places = ReturnType<typeof useChargeJobs>
 
 function Head({ title, sub, figure, label }: { title: string; sub: ReactNode; figure?: number; label?: string }) {
   return <header className="fin-head"><div><h2>{title}</h2><p>{sub}</p></div>
@@ -114,13 +119,13 @@ function Payments({ payments }: { payments: Payment[] }) {
 }
 const newest = (payments: Payment[]) => [...payments].sort((a, b) => b.date.localeCompare(a.date))
 
-function Overview({ books, today, remind }: { books: Books; today: string; remind: (i: OpenInvoice) => void }) {
+function Overview({ books, charges, today, remind }: { books: Books; charges: ListedCharge[] | null; today: string; remind: (i: OpenInvoice) => void }) {
   const invoices = openInvoices(books, today)
   const [lead, more] = invoiceHeadline(invoices)
   const late = invoices.filter(i => i.days < 0)
   const days = dueDays(invoices, today)
   const soon = total(days, d => d.amount)
-  const steps = nextSteps(books, today)
+  const steps = nextSteps(books, today, charges?.filter(c => c.list === 'ask'))
   const s = standing(books, today)
   const spent = spendingParts(books.spending)
   return <>
@@ -143,8 +148,8 @@ function Overview({ books, today, remind }: { books: Books; today: string; remin
 
     <div className="fin-overview"><div className="dash-columns">
       <section aria-labelledby="fin-next"><div className="dash-title"><h2 id="fin-next">Do these next</h2></div>
-        {steps.length ? <ul className="dash-list">{steps.map(step => <Row key={step.key} icon={STEP_ICON[step.key]} title={<Link to={at(step.view, step.group)}>{step.title}</Link>}
-          end={<Link className="index-secondary" aria-label={`${step.action}: ${step.title}`} to={at(step.view, step.group)}>{step.action}</Link>}><p>{step.detail}</p></Row>)}</ul>
+        {steps.length ? <ul className="dash-list">{steps.map(step => <Row key={step.key} icon={STEP_ICON[step.key]} title={<Link to={at(step.view)}>{step.title}</Link>}
+          end={<Link className="index-secondary" aria-label={`${step.action}: ${step.title}`} to={at(step.view)}>{step.action}</Link>}><p>{step.detail}</p></Row>)}</ul>
           : <p className="today-empty">Nothing is waiting on you.</p>}
       </section>
       <section aria-labelledby="fin-stand"><div className="dash-title"><h2 id="fin-stand">Where you stand</h2><Link to={at('cash')}>See cash</Link></div>
@@ -276,31 +281,63 @@ function Jobs({ books, matches }: { books: Books; matches: Matches }) {
   </>
 }
 
-function Charges({ books }: { books: Books }) {
+/** Charges with no job in QuickBooks. The person who bought it says which job, and the bookkeeper gets the list. */
+function Charges({ books, matches, places, charges }: { books: Books; matches: Matches; places: Places; charges: ListedCharge[] | null }) {
   const [search, setSearch] = useSearchParams()
-  const group = GROUPS.find(g => g.key === search.get('group')) ?? GROUPS[0]
+  const list = LISTS.find(l => l.key === search.get('list')) ?? LISTS[0]
   const [text, setText] = useState('')
-  const [byDate, setByDate] = useState(false)
+  const [byAmount, setByAmount] = useState(false)
   const [all, setAll] = useState(false)
-  const charges = sortCharges(books)
+  const [picking, setPicking] = useState<ListedCharge | null>(null)
+  // A charge just answered stays where it is, with its answer, so the list doesn't jump under the next tap.
+  const [held, setHeld] = useState<Map<string, ChargeList>>(new Map())
+  const jobs = useMemo(() => matches.bids.filter(b => b.status !== 'lost').map(b => ({ ...b, rank: b.status !== 'won' ? 2 : b.completed_at ? 1 : 0 })).sort((a, b) => a.rank - b.rank), [matches.bids])
+  const problem = places.error ?? matches.error
+  if (!charges) return problem ? <p className="fin-quiet" role="alert">{problem}</p> : <Loading />
+
+  const label = (id: string | null) => { const job = id && matches.bids.find(b => b.id === id); return job ? jobLabel(job) : 'Overhead' }
   const find = text.trim().toLowerCase()
-  const found = charges.filter(c => find ? `${c.vendor} ${c.note} ${c.account} ${c.job ?? ''} ${c.amount.toFixed(2)}`.toLowerCase().includes(find) : c.group === group.key)
-    .sort((a, b) => (byDate ? b.date.localeCompare(a.date) : 0) || b.amount - a.amount)
-  const shown = all ? found : found.slice(0, FIRST)
+  const inList = (c: ListedCharge, key: ChargeList) => (held.get(c.id) ?? c.list) === key
+  const found = charges.filter(c => find ? `${c.vendor} ${c.note} ${c.account} ${c.answer ? label(c.answer.bid_id) : ''} ${c.amount.toFixed(2)}`.toLowerCase().includes(find) : inList(c, list.key))
+    .sort((a, b) => (byAmount ? 0 : b.date.localeCompare(a.date)) || b.amount - a.amount)
+  const shown = all ? found : found.slice(0, FIRST_CHARGES)
+  const tell = charges.filter(c => c.list === 'tell')
+  function say(c: ListedCharge, bid: string | null | undefined) {
+    setHeld(held => new Map(held).set(c.id, held.get(c.id) ?? c.list))
+    setPicking(null)
+    void places.answer(c.id, bid)
+  }
+  function download() {
+    const url = URL.createObjectURL(new Blob([bookkeeperSheet(tell, matches.bids, books, matches.links ?? [])], { type: 'text/csv;charset=utf-8' }))
+    Object.assign(document.createElement('a'), { href: url, download: `Jobs for purchases ${toDay(new Date())}.csv` }).click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
   return <>
-    <Head title="Charges with no job yet" sub={`${count(charges.length, 'cost')} in ${books.year} with no job on them in QuickBooks`} figure={total(charges, c => c.amount)} label="not put to a job" />
-    <div className="fin-groups" role="group" aria-label="Which charges to show">{GROUPS.map(g => { const rows = charges.filter(c => c.group === g.key); return <button key={g.key} type="button" aria-pressed={!find && g === group}
-      onClick={() => { setText(''); setAll(false); setSearch({ view: 'charges', group: g.key }, { replace: true }) }}><span>{g.label}</span><strong><RollingMoney>{wholeDollars(total(rows, c => c.amount))}</RollingMoney></strong><span>{count(rows.length, 'charge')}</span></button> })}</div>
-    <section className="records" aria-label={find ? 'Matching charges' : group.label}>
-      <div className="records-tools"><ListSearch label="Find a charge" placeholder="Find a charge" value={text} onChange={value => { setText(value); setAll(false) }} />
-        <select aria-label="Sort by" value={byDate ? 'date' : 'amount'} onChange={e => setByDate(e.target.value === 'date')}><option value="amount">Largest first</option><option value="date">Newest first</option></select></div>
-      <p className="fin-about">{find ? `${count(found.length, 'charge')} in all three groups, ${wholeDollars(total(found, c => c.amount))}` : group.about}</p>
-      {shown.length ? <table><thead><tr><th scope="col">Paid to</th><th scope="col">Note</th><th scope="col">Account</th><th scope="col" className="is-number">Amount</th></tr></thead>
-        <tbody>{shown.map(c => <tr key={c.id}><td className="is-name"><strong><Found query={text}>{c.vendor || 'No vendor name'}</Found></strong><small>{shortDay(c.date)}</small></td>
-          <td><Found query={text}>{c.note || 'No note'}</Found>{c.job && <small>Looks like <b><Found query={text}>{c.job}</Found></b></small>}</td><td data-label="Account"><Found query={text}>{c.account}</Found></td><td className="is-number is-end"><strong>{fmtMoney(c.amount)}</strong></td></tr>)}</tbody></table>
-        : <ListEmpty title={find ? 'No charge matches' : 'Nothing here'}>{find ? 'Try a vendor, a word from the note or an amount.' : 'Every charge in this group is on a job.'}</ListEmpty>}
-      {found.length > FIRST && <div className="records-more"><button className="index-secondary" onClick={() => setAll(!all)}>{all ? `Show the first ${FIRST}` : `Show all ${found.length} charges`}</button></div>}
+    <Head title="Purchases with no job yet" sub={`${count(charges.length, 'cost')} in ${books.year} with no job on them in QuickBooks`} figure={total(charges, c => c.amount)} label="not put to a job" />
+    <div className="fin-groups" role="group" aria-label="Which purchases to show">{LISTS.map(l => { const rows = charges.filter(c => c.list === l.key); return <button key={l.key} type="button" aria-pressed={!find && l === list}
+      onClick={() => { setText(''); setAll(false); setHeld(new Map()); setSearch({ view: 'charges', list: l.key }, { replace: true }) }}><span>{l.label}</span><strong><RollingMoney>{wholeDollars(total(rows, c => c.amount))}</RollingMoney></strong><span>{count(rows.length, 'purchase')}</span></button> })}</div>
+    {problem && <p className="records-alert" role="alert">{problem}</p>}
+    <section className="records fin-places" aria-label={find ? 'Matching purchases' : list.label}>
+      <div className="records-tools"><ListSearch label="Find a purchase" placeholder="Find a purchase" value={text} onChange={value => { setText(value); setAll(false) }} />
+        <select aria-label="Sort by" value={byAmount ? 'amount' : 'date'} onChange={e => setByAmount(e.target.value === 'amount')}><option value="date">Newest first</option><option value="amount">Largest first</option></select>
+        {!find && list.key === 'tell' && tell.length > 0 && <button type="button" className="index-primary" onClick={download}>Download the list</button>}</div>
+      <p className="fin-about">{find ? `${count(found.length, 'purchase')} in all three lists, ${wholeDollars(total(found, c => c.amount))}` : list.about}</p>
+      {shown.length ? <table><thead><tr><th scope="col">Paid to</th><th scope="col">What it was</th><th scope="col" className="is-number">Amount</th><th scope="col">Job</th></tr></thead>
+        <tbody>{shown.map(c => { const who = `${c.vendor || 'No vendor name'}, ${fmtMoney(c.amount)}`; return <tr key={c.id}><td className="is-name"><strong><Found query={text}>{c.vendor || 'No vendor name'}</Found></strong><small>{shortDay(c.date)}</small></td>
+          <td className="fin-was"><Found query={text}>{c.note || 'No note'}</Found><small><Found query={text}>{c.account}</Found></small></td>
+          <td className="is-number is-end"><strong>{fmtMoney(c.amount)}</strong></td>
+          <td className="fin-place">{c.answer
+            ? <><p><b><Found query={text}>{label(c.answer.bid_id)}</Found></b></p><div><button type="button" className="records-quiet" aria-label={`Change the job for ${who}`} onClick={() => setPicking(c)}>Change</button><button type="button" className="records-quiet" aria-label={`Undo the job for ${who}`} onClick={() => say(c, undefined)}>Undo</button></div></>
+            : <>{c.guess && c.list === 'ask' && <p>{c.guess.from === 'receipt' ? 'Your receipt says' : 'The note says'} <b>{label(c.guess.bid_id)}</b></p>}
+              <div>{c.guess && c.list === 'ask' && <button type="button" className="index-primary" aria-label={`Yes, ${who} was for ${label(c.guess.bid_id)}`} onClick={() => say(c, c.guess!.bid_id)}>Yes</button>}
+                <button type="button" className="index-secondary" aria-label={`Pick the job for ${who}`} onClick={() => setPicking(c)}>{c.guess && c.list === 'ask' ? 'Something else' : 'Pick the job'}</button>
+                {c.list === 'ask' && !c.guess && <button type="button" className="index-secondary" aria-label={`${who} was overhead`} onClick={() => say(c, null)}>Overhead</button>}</div></>}</td></tr> })}</tbody></table>
+        : <ListEmpty title={find ? 'No purchase matches' : list.key === 'ask' ? 'Every purchase has a job' : 'Nothing here yet'}>{find ? 'Try a vendor, a word from the note or an amount.' : list.key === 'ask' ? 'New ones show up here once they’re in QuickBooks.' : list.key === 'tell' ? 'Purchases you pick a job for show up here.' : 'Shop costs show up here.'}</ListEmpty>}
+      {found.length > FIRST_CHARGES && <div className="records-more"><button className="index-secondary" onClick={() => setAll(!all)}>{all ? `Show the first ${FIRST_CHARGES}` : `Show all ${found.length} purchases`}</button></div>}
     </section>
+    {picking && <MatchJob title="Which job was this for?" description={`${picking.vendor || 'No vendor name'}, ${fmtMoney(picking.amount)} on ${shortDay(picking.date)}`} current={picking.answer?.bid_id ?? undefined} saving={false} error={null}
+      choices={jobs.map(j => ({ id: j.id, name: jobLabel(j), about: ['Open job', 'Finished job', 'Not won yet'][j.rank] }))}
+      onPick={id => say(picking, id)} onNone={picking.answer && !picking.answer.bid_id ? undefined : () => say(picking, null)} noneLabel="Overhead, no job" onClose={() => setPicking(null)} />}
   </>
 }
 

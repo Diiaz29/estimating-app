@@ -8,6 +8,7 @@ import JobDateReminder from '../components/JobDateReminder'
 import NewBidForm from '../components/NewBidForm'
 import { useAuth } from '../lib/auth'
 import { usePhone } from '../lib/phone'
+import { useChargesToPlace } from '../lib/useChargeJobs'
 import { loadBidArchives } from '../lib/bidArchives'
 import { canReviewEstimate, reviewBelongsTo, reviewStageLabel, type ReviewQueueItem } from '../lib/bidReview'
 import { fmtMoney } from '../lib/format'
@@ -29,7 +30,7 @@ import '../today.css'
 
 interface GcLink { bid_id: string; won_through: boolean; customer: { company: string } | null }
 const FIRST_ROWS = 6
-const TODO_ICON = { review: 'register', returned: 'pen', send: 'right', 'follow-up': 'phone', price: 'pen', order: 'cart', award: 'briefcase', receipt: 'receipt' } as const
+const TODO_ICON = { review: 'register', returned: 'pen', send: 'right', 'follow-up': 'phone', price: 'pen', order: 'cart', award: 'briefcase', receipt: 'receipt', purchase: 'cart' } as const
 const dollars = (n: number) => `$${Math.round(n).toLocaleString()}`
 
 export default function Dashboard() {
@@ -76,6 +77,7 @@ export default function Dashboard() {
   }, [])
 
   const reviews = useReviewNotifications()
+  const purchases = useChargesToPlace(isAdmin)
   const records = useToday(day, weekEnd, { canEdit, canSchedule, canDate: canSchedule || isOffice, canFile: canSchedule || isOffice })
   const sent = useMemo(() => (bids ?? []).filter(b => b.status === 'sent' && !archivedIds.has(b.id)), [bids, archivedIds])
   const feed = useProposalFollowUps(canManageBids ? sent.map(b => b.id) : [])
@@ -99,7 +101,7 @@ export default function Dashboard() {
     today, userId, role: { isAdmin, canEdit, canManageBids, canSchedule },
     bids, archived: archivedIds, estimators: records.estimators, reviews: reviews.items, stages: records.stages,
     // Reminder dates come from the history, so don't guess them when it is missing.
-    history: feed.history, followupDays, requests: records.requests, charges: records.charges,
+    history: feed.history, followupDays, requests: records.requests, charges: records.charges, purchases,
     unconfirmed: awardsReady ? jobs.filter(j => !awards.contracts.has(j.id)) : [],
   }).filter(t => t.kind !== 'follow-up' || !feed.error)
   const firstRows = phone ? 4 : FIRST_ROWS
@@ -142,7 +144,7 @@ export default function Dashboard() {
   const contactNext = contactBid && followUpSummary(contactBid, feed.history.get(contactBid.id) ?? [], followupDays).next
   const [lead, more] = todayHeadline(agenda.find(d => d.day === day), dueCount)
   const first = todos.find(t => t.due)
-  const firstName = first && (first.bidId ? bids.find(b => b.id === first.bidId)?.name : first.kind === 'receipt' ? 'receipts' : 'the shop order')
+  const firstName = first && (first.bidId ? bids.find(b => b.id === first.bidId)?.name : first.kind === 'receipt' ? 'receipts' : first.kind === 'purchase' ? 'your purchases' : 'the shop order')
   const followUp = new Map(todos.filter(t => t.kind === 'follow-up').map(t => [t.bidId, t]))
   // Overdue follow-ups first, then the ones that have waited longest.
   const waiting = [...sent].sort((a, b) => Number(followUp.has(b.id)) - Number(followUp.has(a.id)) || (a.sent_at ?? '').localeCompare(b.sent_at ?? ''))

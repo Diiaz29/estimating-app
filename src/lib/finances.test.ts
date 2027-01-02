@@ -51,7 +51,8 @@ it('reads a job from a note only when it can be just one', () => {
 it('adds up where the shop stands', () => {
   expect(standing(books, today)).toMatchObject({ cash: 29000, short: 3000, paid: 300, paidLast: 200, profit: 12000 })
   expect(standing(books, '2027-01-02')).toMatchObject({ paid: 0, paidLast: 300 })
-  expect(nextSteps(books, today).map(s => s.key)).toEqual(['card', 'named', 'unclear'])
+  expect(nextSteps(books, today).map(s => s.key)).toEqual(['card'])
+  expect(nextSteps(books, today, books.charges.slice(0, 1))[1]).toMatchObject({ key: 'ask', title: 'Say which job 1 purchase was for' })
 })
 
 it('draws round grid lines around every value', () => {

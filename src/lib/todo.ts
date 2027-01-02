@@ -7,7 +7,7 @@ import { chargesFor, chargeSummary, type CardCharge } from './cardCharges'
 import type { Bid } from './types'
 
 export interface OpenRequest { id: string; bid_id: string | null; title: string; quantity: number; unit: string; created_at: string }
-export type TodoKind = 'review' | 'returned' | 'send' | 'follow-up' | 'price' | 'order' | 'award' | 'receipt'
+export type TodoKind = 'review' | 'returned' | 'send' | 'follow-up' | 'price' | 'order' | 'award' | 'receipt' | 'purchase'
 export interface Todo {
   key: string
   kind: TodoKind
@@ -55,6 +55,8 @@ export interface TodoInput {
   requests: OpenRequest[]
   /** card charges with no receipt yet */
   charges: CardCharge[]
+  /** charges in QuickBooks that nobody has said a job for */
+  purchases?: { id: string; vendor: string; amount: number; date: string }[]
   /** active jobs with no recorded contract */
   unconfirmed: Bid[]
 }
@@ -128,13 +130,21 @@ export function buildTodos(input: TodoInput): Todo[] {
       when: `Waiting since ${shortDay(oldest)}`, due: true, at: Date.parse(oldest) })
   }
 
+  const purchases = input.purchases ?? []
+  if (purchases.length) {
+    const newest = [...purchases].sort((a, b) => b.date.localeCompare(a.date))
+    todos.push({ key: 'purchases', kind: 'purchase', bidId: null, title: purchases.length === 1 ? 'Say which job a purchase was for' : `Say which job ${purchases.length} purchases were for`,
+      detail: chargeSummary(newest.map(c => ({ merchant: c.vendor || 'No vendor name', amount: c.amount, charged_on: c.date })), 2), action: 'Pick jobs', to: '/finances?view=charges',
+      when: 'From QuickBooks', due: false, at: 0 })
+  }
+
   if (role.canEdit) for (const job of input.unconfirmed) {
     todos.push({ key: `award-${job.id}`, kind: 'award', title: `Record the contract for ${job.name}`, action: 'Record contract',
       to: `/bids/${job.id}#awarded-contract`, when: 'No due date', due: false, at: Infinity, bidId: job.id })
   }
 
-  // Missing receipts lead, so a long list of late bids never hides them.
-  const first = (t: Todo) => Number(t.kind === 'receipt')
+  // Missing receipts and purchases with no job lead, so a long list of late bids never hides them.
+  const first = (t: Todo) => t.kind === 'receipt' ? 2 : Number(t.kind === 'purchase')
   return todos.sort((a, b) => first(b) - first(a) || Number(b.due) - Number(a.due) || (a.at === b.at ? a.title.localeCompare(b.title) : a.at - b.at))
 }
 
