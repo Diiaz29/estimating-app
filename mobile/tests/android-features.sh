@@ -38,10 +38,9 @@ P
 adb push "$RUNNER_TEMP/CapacitorStorage.xml" /data/local/tmp/saved.xml && adb shell chmod 644 /data/local/tmp/saved.xml
 in_app 'mkdir -p shared_prefs && cp /data/local/tmp/saved.xml shared_prefs/CapacitorStorage.xml'
 adb shell cmd connectivity airplane-mode enable; sleep 5
-adb shell am start -W -n $APP/.MainActivity; sleep 12
+adb logcat -c
+adb shell am start -W -n $APP/.MainActivity
+adb forward tcp:9333 "localabstract:webview_devtools_remote_$(adb shell pidof $APP | tr -d '[:space:]')"
+node "$HERE/read-screen.mjs" 'No signal' 'Willow Creek Library' 'Alex Rivera' || { adb logcat -d | grep -iE 'Capacitor|chromium|AndroidRuntime' | tail -40; exit 1; }
 adb exec-out screencap -p > "$SHOTS/android-no-signal.png"
-adb shell uiautomator dump /sdcard/screen.xml > /dev/null; adb pull /sdcard/screen.xml "$SHOTS/android-no-signal.xml" > /dev/null
 adb shell cmd connectivity airplane-mode disable
-for words in 'No signal' 'Willow Creek Library' 'Alex Rivera'; do
-  grep -q "$words" "$SHOTS/android-no-signal.xml" && echo "ok   with no signal it shows $words" || { echo "FAIL no $words"; head -c 3000 "$SHOTS/android-no-signal.xml"; exit 1; }
-done
