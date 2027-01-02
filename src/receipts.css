@@ -13,7 +13,7 @@
   .receipts-error { display:flex; justify-content:space-between; gap:16px; color:var(--z-ink); font-size:var(--size-text); }
 
   .zaid-app .zaid-receipts .records thead th { background:transparent; }
-  .receipts-table .is-day { width:88px; white-space:nowrap; color:var(--z-muted); font-variant-numeric:tabular-nums; }
+  .receipts-table .is-day { width:136px; white-space:nowrap; color:var(--z-muted); font-variant-numeric:tabular-nums; }
   .receipts-table strong { font-weight:600; }
   .zaid-app .receipts-table .is-name > button { max-width:100%; padding:0; color:var(--z-ink); font-size:var(--size-text); font-weight:600; text-align:left; overflow-wrap:anywhere; }
   .receipts-table .is-name > button:hover { text-decoration:underline; text-underline-offset:3px; }

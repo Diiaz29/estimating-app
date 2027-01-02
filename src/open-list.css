@@ -52,9 +52,11 @@
   }
 
   /* Columns keep their place whatever rows are showing, so pressing a tab never moves the names above them. The name column takes what is left. */
-  @container (min-width:660.1px) {
+  @container (min-width:800.1px) {
     .zaid-app .records > .receipts-table { table-layout:fixed; }
-    .receipts-table th:nth-child(1) { width:88px; }
+  }
+  @container (min-width:660.1px) {
+    .receipts-table th:nth-child(1) { width:136px; }
     .receipts-table th:nth-child(3), .receipts-table th:nth-child(4) { width:15%; }
     .zaid-app .receipts-table .is-name > button { white-space:normal; }
     .receipts-table th:nth-child(5) { width:13%; }
@@ -74,10 +76,12 @@
     .is-bids th:nth-child(5) { width:13%; }
     .is-bids th:nth-child(6) { width:20%; }
     .is-bids th:nth-child(7) { width:12%; }
+    .zaid-app .is-bids td.is-due { white-space:normal; }
     .price-list th:nth-child(2) { width:14%; }
     .price-list th:nth-child(3) { width:24%; }
     .price-list th:nth-child(5) { width:76px; }
   }
+  @container (min-width:1040px) { .is-bids th:nth-child(5) { width:184px; } }
   @container (min-width:900px) {
     .zaid-app .material-order-list table { table-layout:fixed; }
     .material-order-list th:nth-child(2) { width:9%; }
