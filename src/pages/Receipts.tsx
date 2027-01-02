@@ -584,8 +584,8 @@ export default function Receipts() {
       </div>}
 
       {!phone && !reportOpen && !current && <div className="print:hidden">
-        <ReceiptDrop over={dragging} busy={uploading ? 'Uploading…' : null} multiple onFiles={files => void stageFiles(files)} onError={setError}
-          hint={dragging ? 'Drop to add and read it' : 'or drop photos or PDFs here. SpotOn reads the date, total and store for you.'} />
+        <ReceiptDrop title="Add a receipt" over={dragging} busy={uploading ? 'Uploading…' : null} multiple onFiles={files => void stageFiles(files)} onError={setError}
+          hint={dragging ? 'Drop to add and read it' : 'Drop photos or PDFs here. SpotOn reads the date, total and store.'} />
       </div>}
 
       {/* The receipt being added: its picture, what was read off it, and the fields to check */}
@@ -736,7 +736,7 @@ export default function Receipts() {
             checkbox={reconciles ? quickBooksCheckbox : undefined} onOpen={(r) => setOpenId(r.id)} onView={(r) => void viewFile(r)} />
             : <ListEmpty title={filtered || inMonth.length ? 'Nothing here' : month === 'all' ? 'No receipts yet' : `No receipts in ${monthTitle}`}
               action={filtered ? <button type="button" className="index-secondary" onClick={clearFilters}>Clear search and filters</button> : undefined}>
-              {filtered ? 'No receipt matches what you picked.' : inMonth.length ? 'Every receipt here is taken care of.' : 'Add one with the box above.'}
+              {filtered ? 'No receipt matches what you picked.' : inMonth.length ? 'Every receipt here is taken care of.' : 'Drop one above to add it.'}
             </ListEmpty>}
         </section>
       </>}
