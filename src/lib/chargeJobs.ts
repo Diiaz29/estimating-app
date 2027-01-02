@@ -25,6 +25,24 @@ export function receiptsFor(receipts: FiledReceipt[], charge: Charge): { mine?: 
   const like = mine ? [] : receipts.filter(r => fits(r, charge))
   return { mine, likely: like.length === 1 ? like[0] : undefined }
 }
+/** Every receipt that can only be one purchase's, and the other way round. Left out where the two already name different jobs. */
+export function pairReceipts<C extends Charge & { answer?: ChargeJob }>(receipts: FiledReceipt[], charges: C[]): { charge: C; receipt: FiledReceipt }[] {
+  const taken = new Set(receipts.map(r => r.quickbooks_charge_id)), free = receipts.filter(r => !r.quickbooks_charge_id)
+  const found = charges.filter(c => !taken.has(c.id)).map(charge => ({ charge, like: free.filter(r => fits(r, charge)) }))
+  const times = new Map<string, number>()
+  for (const { like } of found) for (const r of like) times.set(r.id, (times.get(r.id) ?? 0) + 1)
+  return found.flatMap(({ charge, like: [receipt, other] }) => !receipt || other || times.get(receipt.id) !== 1 || (charge.answer && charge.answer.bid_id !== receipt.bid_id) ? [] : [{ charge, receipt }])
+}
+/** Receipts not on a purchase yet, the closest amount first and then the closest day. */
+export function rankReceipts(receipts: FiledReceipt[], charge: Charge): FiledReceipt[] {
+  const day = parseDay(charge.date).getTime()
+  const off = (r: FiledReceipt) => r.amount == null ? Infinity : Math.abs(cents(Number(r.amount)) - cents(charge.amount))
+  const days = (r: FiledReceipt) => r.receipt_date ? Math.abs(parseDay(r.receipt_date).getTime() - day) : Infinity
+  const by = (a: number, b: number) => a === b ? 0 : a - b
+  return receipts.filter(r => !r.quickbooks_charge_id).sort((a, b) => by(off(a), off(b)) || by(days(a), days(b)))
+}
+/** What a receipt is called: what it was for, or its file's own name. */
+export const filedName = (r: FiledReceipt) => r.note?.trim() || r.file_path.split('/').pop()!.replace(/^[\d.]+_/, '')
 
 /** What a charge was probably for: a receipt for the same amount within a week, or else the job its note names. Two possible answers are no answer. */
 export function guessJobs(books: Books, receipts: FiledReceipt[], jobs: SpotOnJob[], links: JobLink[]): Map<string, Guess> {

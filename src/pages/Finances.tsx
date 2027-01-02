@@ -20,13 +20,14 @@ import { useBooks } from '../lib/useBooks'
 import { useJobLinks } from '../lib/useJobLinks'
 import { useChargeJobs, useChargeList } from '../lib/useChargeJobs'
 import { sendable } from '../lib/sendJobs'
-import { receiptsFor, bookkeeperSheet, type ChargeList, type ListedCharge } from '../lib/chargeJobs'
+import { bookkeeperSheet, pairReceipts, rankReceipts, receiptsFor, type ChargeList, type FiledReceipt, type ListedCharge } from '../lib/chargeJobs'
 import { useWonJobContracts } from '../lib/useWonJobContracts'
 import Found from '../components/Found'
 import CopyButton from '../components/CopyButton'
 import Headline from '../components/Headline'
 import ConnectBooks from '../components/ConnectBooks'
 import ChargeDetails from '../components/ChargeDetails'
+import LinkReceipts from '../components/LinkReceipts'
 import ConfirmDialog from '../components/ConfirmDialog'
 import '../finances.css'
 import '../records.css'
@@ -297,6 +298,7 @@ function Charges({ books, matches, places, charges: listed, refresh }: { books: 
   const [held, setHeld] = useState<Map<string, ChargeList>>(new Map())
   const jobs = useMemo(() => matches.bids.filter(b => b.status !== 'lost').map(b => ({ ...b, rank: b.status !== 'won' ? 2 : b.completed_at ? 1 : 0 })).sort((a, b) => a.rank - b.rank), [matches.bids])
   const problem = places.error ?? matches.error
+  const [linking, setLinking] = useState(false)
   const [sending, setSending] = useState(false)
   // Just sent: gone from the lists while QuickBooks is asked again.
   const [sent, setSent] = useState<Set<string>>(new Set())
@@ -311,12 +313,15 @@ function Charges({ books, matches, places, charges: listed, refresh }: { books: 
   const shown = all ? found : found.slice(0, FIRST_CHARGES)
   const tell = charges.filter(c => c.list === 'tell')
   const edited = charges.find(c => c.id === editing)
+  const pairs = pairReceipts(places.receipts, charges)
+  const placeName = (r: FiledReceipt) => r.bid_id || r.is_overhead ? label(r.bid_id) : 'No job yet'
   const withReceipt = new Set(places.receipts.map(r => r.quickbooks_charge_id))
   function say(c: ListedCharge, bid: string | null | undefined) {
     setHeld(held => new Map(held).set(c.id, held.get(c.id) ?? c.list))
     setPicking(null)
     void places.answer(c.id, bid)
   }
+  const hold = (rows: ListedCharge[]) => setHeld(held => { const next = new Map(held); for (const c of rows) next.set(c.id, next.get(c.id) ?? c.list); return next })
   function download() {
     const url = URL.createObjectURL(new Blob([bookkeeperSheet(tell, matches.bids, books, matches.links ?? [])], { type: 'text/csv;charset=utf-8' }))
     Object.assign(document.createElement('a'), { href: url, download: `Jobs for purchases ${toDay(new Date())}.csv` }).click()
@@ -332,12 +337,13 @@ function Charges({ books, matches, places, charges: listed, refresh }: { books: 
         <select aria-label="Sort by" value={byAmount ? 'amount' : 'date'} onChange={e => setByAmount(e.target.value === 'amount')}><option value="date">Newest first</option><option value="amount">Largest first</option></select>
         {!find && list.key === 'tell' && tell.length > 0 && <><button type="button" className="index-secondary" onClick={download}>Download the list</button><button type="button" className="index-primary" onClick={() => setSending(true)}>Send to QuickBooks</button></>}</div>
       <p className="fin-about">{find ? `${count(found.length, 'purchase')} in all three lists, ${wholeDollars(total(found, c => c.amount))}` : list.key === 'tell' && !tell.length ? 'Once you pick a job for a purchase, it waits here until you send it.' : list.about}</p>
+      {pairs.length > 0 && <div className="fin-pairs"><p>{pairs.length === 1 ? '1 receipt looks like one of these purchases.' : `${pairs.length} receipts look like these purchases.`}</p><button type="button" className="index-secondary" onClick={() => setLinking(true)}>Link {pairs.length === 1 ? 'it' : 'them'}</button></div>}
       {shown.length ? <table><thead><tr><th scope="col">Paid to</th><th scope="col">What it was</th><th scope="col" className="is-number">Amount</th><th scope="col">Job</th></tr></thead>
         <tbody>{shown.map(c => { const who = `${c.vendor || 'No vendor name'}, ${fmtMoney(c.amount)}`
-          // Overhead is never sent, so there is nothing to correct on it.
-          const edit = c.list !== 'overhead' && sendable(c.id) && <button type="button" className="index-secondary" aria-label={`Edit the details of ${who}`} onClick={() => setEditing(c.id)}>Edit</button>
+          // Overhead is never sent, so there is nothing to correct on it but its receipt.
+          const edit = sendable(c.id) && <button type="button" className="index-secondary" aria-label={`${c.list === 'overhead' ? 'Receipt for' : 'Edit the details of'} ${who}`} onClick={() => setEditing(c.id)}>{c.list === 'overhead' ? 'Receipt' : 'Edit'}</button>
           return <tr key={c.id}><td className="is-name"><strong><Found query={text}>{c.vendor || 'No vendor name'}</Found></strong><small>{shortDay(c.date)}</small></td>
-          <td className="fin-was"><Found query={text}>{c.note || 'No note'}</Found><small><Found query={text}>{c.account}</Found>{c.was && ', edited'}{withReceipt.has(c.id) && ', receipt added'}</small></td>
+          <td className="fin-was"><Found query={text}>{c.note || 'No note'}</Found><small><Found query={text}>{c.account}</Found>{c.was && ', edited'}{withReceipt.has(c.id) && ', has a receipt'}</small></td>
           <td className="is-number is-end"><strong>{fmtMoney(c.amount)}</strong></td>
           <td className="fin-place"><div>{c.answer
             ? <><p><b><Found query={text}>{label(c.answer.bid_id)}</Found></b></p><div><button type="button" className="index-secondary" aria-label={`Change the job for ${who}`} onClick={() => setPicking(c)}>Change</button>{edit}<button type="button" className="index-secondary" aria-label={`Undo the job for ${who}`} onClick={() => say(c, undefined)}>Undo</button></div></>
@@ -349,7 +355,8 @@ function Charges({ books, matches, places, charges: listed, refresh }: { books: 
       {found.length > FIRST_CHARGES && <div className="records-more"><button className="index-secondary" onClick={() => setAll(!all)}>{all ? `Show the first ${FIRST_CHARGES}` : `Show all ${found.length} purchases`}</button></div>}
     </section>
     {sending && <SendJobs books={books} charges={charges} matches={matches} onClose={done => { setSending(false); if (done.length) { setSent(all => new Set([...all, ...done])); refresh() } }} />}
-    {edited && <ChargeDetails charge={edited} categories={places.categories} receipts={receiptsFor(places.receipts, edited)} onChange={fields => void places.edit(edited, fields)} onAdd={file => places.addReceipt(edited, file)} onUse={r => places.tieReceipt(edited, r)} onDrop={places.dropReceipt} onClose={() => setEditing(null)} />}
+    {linking && <LinkReceipts pairs={pairs} placeName={placeName} onLink={(c, r) => { hold([c]); return places.tieReceipt(c, r) }} onClose={() => setLinking(false)} />}
+    {edited && <ChargeDetails charge={edited} categories={places.categories} receipts={{ ...receiptsFor(places.receipts, edited), others: rankReceipts(places.receipts, edited) }} placeName={placeName} onChange={fields => void places.edit(edited, fields)} onAdd={file => places.addReceipt(edited, file)} onUse={r => { hold([edited]); return places.tieReceipt(edited, r) }} onDrop={places.dropReceipt} onClose={() => setEditing(null)} />}
     {picking && <MatchJob title="Which job was this for?" description={`${picking.vendor || 'No vendor name'}, ${fmtMoney(picking.amount)} on ${shortDay(picking.date)}`} current={picking.answer?.bid_id ?? undefined} saving={false} error={null}
       choices={jobs.map(j => ({ id: j.id, name: jobLabel(j), about: ['Open job', 'Finished job', 'Not won yet'][j.rank] }))}
       onPick={id => say(picking, id)} onNone={picking.answer && !picking.answer.bid_id ? undefined : () => say(picking, null)} noneLabel="Overhead, no job" onClose={() => setPicking(null)} />}
