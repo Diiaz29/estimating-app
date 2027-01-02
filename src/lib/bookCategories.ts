@@ -10,12 +10,11 @@ export interface BookCategory {
   sort_order: number
 }
 
-/** What to save when a filed receipt moves to another job, or to overhead when there is none. It keeps its category. */
-export const movedTo = (list: BookCategory[], r: Pick<Receipt, 'quickbooks_category' | 'category' | 'overhead_category'>, jobId: string | null) => ({
+/** What to save when a filed receipt moves to another job, or to overhead when there is none. It keeps its category, so moving it back loses nothing. */
+export const movedTo = (list: BookCategory[], r: Pick<Receipt, 'quickbooks_category' | 'category'>, jobId: string | null) => ({
   bid_id: jobId,
   is_overhead: !jobId,
-  category: r.quickbooks_category ? filedUnder(list, r.quickbooks_category, !jobId).category : jobId ? r.category : 'other' as const,
-  overhead_category: jobId ? null : r.overhead_category,
+  category: r.quickbooks_category ? filedUnder(list, r.quickbooks_category, !jobId).category : r.category,
 })
 
 /** What to save on a receipt: the QuickBooks name, and the job cost it counts as. It takes the place of an older overhead name. */
