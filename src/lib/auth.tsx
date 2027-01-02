@@ -4,6 +4,7 @@ import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import { setShopLogin } from './priceFree'
 import { stopAlerts } from './phoneAlerts'
+import { forgetJobs } from './savedJobs'
 import type { Profile, Role } from './types'
 
 interface AuthState {
@@ -65,8 +66,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(data.session)
       if (!data.session) setLoading(false)
     })
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s)
+      // Not when a sign-in only couldn't be checked for lack of signal: that is when the copy is needed.
+      if (event === 'SIGNED_OUT') void forgetJobs().catch(console.error)
       if (!s) {
         setProfile(null)
         setLoading(false)

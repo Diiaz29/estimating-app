@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core'
 import { App } from '@capacitor/app'
 import { BiometricAuth, BiometryError, BiometryErrorType, BiometryType } from '@aparajita/capacitor-biometric-auth'
 import { inApp } from './nativeApp'
+import { saveJobsLock } from './savedJobs'
 
 /** Long enough to answer a text without unlocking again. */
 export const GRACE_MS = 60_000
@@ -14,7 +15,10 @@ export function readLock(userId: string): 'on' | 'off' | null {
   const saved = localStorage.getItem(key(userId))
   return saved === 'on' || saved === 'off' ? saved : null
 }
-export const saveLock = (userId: string, choice: 'on' | 'off') => localStorage.setItem(key(userId), choice)
+export function saveLock(userId: string, choice: 'on' | 'off') {
+  localStorage.setItem(key(userId), choice)
+  void saveJobsLock(choice === 'on').catch(console.error)
+}
 
 export function unlockName(type: BiometryType) {
   switch (type) {

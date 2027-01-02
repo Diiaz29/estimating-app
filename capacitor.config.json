@@ -15,10 +15,7 @@
     "SplashScreen": {
       "launchAutoHide": true,
       "launchShowDuration": 800,
-      "ios": {
-    "appendUserAgent": "SpotOnBidApp/2"
-  },
-  "backgroundColor": "#534741"
+      "backgroundColor": "#534741"
     },
     "PushNotifications": {
       "presentationOptions": [

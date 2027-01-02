@@ -37,3 +37,13 @@ The database makes its own password for calling the function. Alerts stay off in
 5. Turn on Push Notifications for `com.spotonbid.app` in the Apple developer account.
 
 `supabase/tests/phone_alerts.sql` checks who gets which alert on a scratch database.
+
+## Features that live in the apps
+
+- **No signal:** the site keeps a copy of active jobs, dates and contacts on the phone. `web/offline.html` shows it, behind Face ID
+  when that is on. Signing out removes it.
+- **Sharing:** the iPhone's Share button is its own small program, `ios/App/ShareExtension`. It and the app pass files through the app
+  group `group.com.spotonbid.app`. On Android `SharedFilesPlugin.java` takes the files itself. The site asks before adding them to Receipts.
+- **Icon shortcuts:** listed in `ios/App/App/Info.plist` and `android/app/src/main/res/xml/shortcuts.xml`.
+
+`tests/` tries all three on simulated phones as part of the "Phone apps" workflow.

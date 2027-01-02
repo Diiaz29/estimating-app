@@ -15,13 +15,14 @@ import { useReceiptQuickBooks } from '../lib/useReceiptQuickBooks'
 import { useSaveQueue, useUnsavedWarning } from '../lib/useSaveQueue'
 import { toDay } from '../lib/schedule'
 import { isReceiptFile, receiptPath, shrinkImage } from '../lib/receiptFile'
+import { openSharedFile, peekComing, removeSharedFile, takeComing, watchComing } from '../lib/sharedFiles'
 import { receiptInList } from '../lib/jobReporting'
 import { checkedWrite } from '../lib/saveQueue'
 import { requireLoaded, errorMessage } from '../lib/loadResults'
 import ReceiptDrop from '../components/ReceiptDrop'
 import TakePhotoButton from '../components/TakePhotoButton'
 import UiIcon from '../components/UiIcon'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router-dom'
 import JSZip from 'jszip'
 import { supabase } from '../lib/supabase'
@@ -212,9 +213,10 @@ export default function Receipts() {
     const ok = files.filter(isReceiptFile)
     if (ok.length === 0) {
       setError(`That file type isn't supported (${files.map((f) => f.type || f.name).join(', ')}) — use a photo or PDF.`)
-      return
+      return false
     }
     setUploading(true)
+    let stored = 0
     try {
       for (const raw of ok) {
         const file = await shrinkImage(raw)
@@ -231,13 +233,31 @@ export default function Receipts() {
           { key, path, name: raw.name || 'photo', previewUrl: URL.createObjectURL(file), isPdf: file.type === 'application/pdf', read: { state: 'reading' }, applied: false, charge },
         ])
         void readPending(key, path)
+        stored++
       }
     } catch (e) {
       setError(`Upload failed: ${e instanceof Error ? e.message : String(e)}`)
     } finally {
       setUploading(false)
     }
+    return stored === ok.length
   }
+
+  // Files sent here with the phone's Share button.
+  const comingFiles = useSyncExternalStore(watchComing, peekComing)
+  async function stageShared() {
+    for (const shared of takeComing()) {
+      try {
+        if (await stageFiles([await openSharedFile(shared)])) await removeSharedFile(shared)
+      } catch (e) {
+        setError(`${shared.name} could not be opened: ${e instanceof Error ? e.message : String(e)}`)
+      }
+    }
+  }
+  useEffect(() => {
+    if (comingFiles.length && !loading && !uploading && !savingReceipt) void stageShared()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [comingFiles, loading, uploading, savingReceipt])
 
   // Ask the read-receipt function for date / total / store / card.
   async function readPending(key: string, path: string) {
