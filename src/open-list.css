@@ -58,7 +58,6 @@
   @container (min-width:660.1px) {
     .receipts-table th:nth-child(1) { width:136px; }
     .receipts-table th:nth-child(3), .receipts-table th:nth-child(4) { width:15%; }
-    .zaid-app .receipts-table .is-name > button { white-space:normal; }
     .receipts-table th:nth-child(5) { width:13%; }
     .zaid-app .receipts-table th.is-check { width:140px; }
     .receipts-table th:last-child { width:184px; }

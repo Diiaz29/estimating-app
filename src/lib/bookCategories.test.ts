@@ -11,11 +11,11 @@ describe('QuickBooks categories', () => {
     expect(filedUnder(list, 'Gone from QuickBooks', false).category).toBe('other')
   })
   it('moves a receipt to another job or to overhead, keeping its category', () => {
-    const filed = { quickbooks_category: 'Materials - COGS', category: 'other' as const, overhead_category: null }
-    expect(movedTo(list, filed, 'job1')).toEqual({ bid_id: 'job1', is_overhead: false, category: 'materials', overhead_category: null })
-    expect(movedTo(list, filed, null)).toEqual({ bid_id: null, is_overhead: true, category: 'other', overhead_category: null })
-    const older = { quickbooks_category: null, category: 'travel' as const, overhead_category: null }
+    const filed = { quickbooks_category: 'Materials - COGS', category: 'other' as const }
+    expect(movedTo(list, filed, 'job1')).toEqual({ bid_id: 'job1', is_overhead: false, category: 'materials' })
+    expect(movedTo(list, filed, null)).toEqual({ bid_id: null, is_overhead: true, category: 'other' })
+    const older = { quickbooks_category: null, category: 'travel' as const }
     expect(movedTo(list, older, 'job1').category).toBe('travel')
-    expect(movedTo(list, older, null).category).toBe('other')
+    expect(movedTo(list, older, null).category).toBe('travel')
   })
 })
