@@ -24,7 +24,6 @@
   .zaid-app .project-list tbody tr:last-child td { border-bottom:0; }
   .zaid-app .project-list :is(th,td):first-child { padding-left:20px; }
   .zaid-app .project-list :is(th,td):last-child { padding-right:20px; }
-  .project-list tbody tr { cursor:pointer; }
   .project-list td small { display:block; color:var(--z-muted); font-size:var(--size-text); }
   .project-list td.is-number { white-space:nowrap; color:var(--z-muted); font-variant-numeric:tabular-nums; }
   .project-list td.is-status > * { white-space:nowrap; }
