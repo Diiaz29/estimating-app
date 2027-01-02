@@ -422,3 +422,7 @@
     .stage-dot:hover::before, .is-dragging > .stage-dot::before { scale:1.3; }
   }
 }
+
+/* The privacy policy, on My profile and where the phone app asks about AI. */
+:is(.profile-policy, .reading-policy) { margin:8px 0 0; padding:0 20px; }
+:is(.profile-policy, .reading-policy) a { display:inline-flex; align-items:center; min-height:44px; color:var(--z-accent); text-decoration:underline; text-underline-offset:3px; }
