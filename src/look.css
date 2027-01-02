@@ -105,7 +105,6 @@
   .zaid-app :is(.rounded-lg, .rounded-xl).bg-white:not(.light-doc, .light-doc *, .fixed *),
   .zaid-app :is(.project-list-card, .records, .detail-card, .award-card, .today-notice, .today-empty, .today-dates, .construction-card):not(.light-doc *) { border-radius:var(--r); box-shadow:var(--card-shadow); }
   .zaid-app :is(.project-list, .records) thead th { background:transparent; border-bottom:1px solid var(--z-line); }
-  .zaid-app .project-list tbody tr:hover { background:color-mix(in oklab, var(--z-soft) 45%, transparent); }
   .zaid-app .workspace-section-tabs { gap:4px; }
 
   /* Every panel is one of these cards, so no page keeps square ones. */
