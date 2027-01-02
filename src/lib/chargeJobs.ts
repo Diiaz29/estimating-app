@@ -8,13 +8,23 @@ import type { BookCategory } from './bookCategories'
 export interface ChargeJob { charge_id: string; bid_id: string | null }
 /** A correction to send along with the job. Empty keeps what QuickBooks has. */
 export interface ChargeEdit { charge_id: string; category_id: string | null; note: string | null }
-export interface FiledReceipt { amount: number | null; receipt_date: string | null; bid_id: string | null; is_overhead: boolean }
+export interface FiledReceipt { id: string; file_path: string; note: string | null; amount: number | null; receipt_date: string | null; bid_id: string | null; is_overhead: boolean; quickbooks_charge_id: string | null }
 export interface Guess { bid_id: string | null; from: 'receipt' | 'note' }
 /** `ask`: still needs an answer. `tell`: has a job the bookkeeper hasn't entered yet. */
 export type ChargeList = 'ask' | 'tell' | 'overhead'
 
 const WEEK = 7.1 * 86_400_000
 const cents = (n: number) => Math.round(n * 100)
+
+/** The same amount within a week, and not already another purchase's. */
+const fits = (r: FiledReceipt, c: Charge) => r.quickbooks_charge_id ? r.quickbooks_charge_id === c.id
+  : r.amount != null && !!r.receipt_date && cents(Number(r.amount)) === cents(c.amount) && Math.abs(parseDay(r.receipt_date).getTime() - parseDay(c.date).getTime()) <= WEEK
+/** The receipt added to a charge, and one already in Receipts that looks like it, so the same one isn't added twice. */
+export function receiptsFor(receipts: FiledReceipt[], charge: Charge): { mine?: FiledReceipt; likely?: FiledReceipt } {
+  const mine = receipts.find(r => r.quickbooks_charge_id === charge.id)
+  const like = mine ? [] : receipts.filter(r => fits(r, charge))
+  return { mine, likely: like.length === 1 ? like[0] : undefined }
+}
 
 /** What a charge was probably for: a receipt for the same amount within a week, or else the job its note names. Two possible answers are no answer. */
 export function guessJobs(books: Books, receipts: FiledReceipt[], jobs: SpotOnJob[], links: JobLink[]): Map<string, Guess> {
@@ -24,9 +34,7 @@ export function guessJobs(books: Books, receipts: FiledReceipt[], jobs: SpotOnJo
   for (const [id, job] of suggestLinks(books.jobs, jobs, links)) linked.set(id, job.id)
   for (const l of links) if (l.bid_id) linked.set(l.quickbooks_job_id, l.bid_id)
   for (const charge of books.charges) {
-    const day = parseDay(charge.date).getTime()
-    const places = new Set(receipts.filter(r => r.amount != null && r.receipt_date && cents(Number(r.amount)) === cents(charge.amount)
-      && Math.abs(parseDay(r.receipt_date).getTime() - day) <= WEEK && (r.is_overhead || (r.bid_id && known.has(r.bid_id)))).map(r => r.is_overhead ? null : r.bid_id))
+    const places = new Set(receipts.filter(r => fits(r, charge) && (r.is_overhead || (r.bid_id && known.has(r.bid_id)))).map(r => r.is_overhead ? null : r.bid_id))
     if (places.size === 1) { guesses.set(charge.id, { bid_id: [...places][0], from: 'receipt' }); continue }
     if (places.size) continue
     const said = jobInNote(charge.note, books.jobs)

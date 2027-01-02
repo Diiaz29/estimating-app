@@ -14,6 +14,7 @@ import SaveFeedback from '../components/SaveFeedback'
 import { useReceiptQuickBooks } from '../lib/useReceiptQuickBooks'
 import { useSaveQueue, useUnsavedWarning } from '../lib/useSaveQueue'
 import { toDay } from '../lib/schedule'
+import { isReceiptFile, receiptPath, shrinkImage } from '../lib/receiptFile'
 import { receiptInList } from '../lib/jobReporting'
 import { checkedWrite } from '../lib/saveQueue'
 import { requireLoaded, errorMessage } from '../lib/loadResults'
@@ -67,27 +68,6 @@ interface Pending {
   found?: { date: string | null; total: number | null; merchant: string | null; cardId: string | null }
   applied: boolean // pushed into the form yet?
   charge?: CardCharge // the card charge this receipt answers
-}
-/** Phone photos run 4–8 MB; shrink big images to ≤2000px JPEG before upload so
- *  they store small and the reader (5 MB image cap) can take them. Anything that
- *  can't be decoded (HEIC on non-Safari, etc.) goes up untouched. */
-async function shrinkImage(file: File): Promise<File> {
-  if (!/^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type) || file.size < 1_200_000) return file
-  try {
-    const bmp = await createImageBitmap(file)
-    const max = 2000
-    const scale = Math.min(1, max / Math.max(bmp.width, bmp.height))
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.round(bmp.width * scale)
-    canvas.height = Math.round(bmp.height * scale)
-    canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height)
-    bmp.close()
-    const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/jpeg', 0.85))
-    if (!blob || blob.size >= file.size) return file
-    return new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' })
-  } catch {
-    return file
-  }
 }
 /** Company-wide receipt inbox: upload against any job; every receipt lands on
  *  that job's Actuals tab (same table). */
@@ -228,10 +208,7 @@ export default function Receipts() {
   // Step 1: drop/choose files → upload to storage and read them. Nothing is
   // filed yet; each file waits in `pending` until the uploader hits Save.
   async function stageFiles(files: File[], charge?: CardCharge) {
-    // phone cameras sometimes hand over a file with no type at all — go by the name then
-    const looksLikeReceipt = (f: File) =>
-      /^image\//.test(f.type) || f.type === 'application/pdf' || (!f.type && /\.(jpe?g|png|heic|heif|webp|pdf)$/i.test(f.name))
-    const ok = files.filter(looksLikeReceipt)
+    const ok = files.filter(isReceiptFile)
     if (ok.length === 0) {
       setError(`That file type isn't supported (${files.map((f) => f.type || f.name).join(', ')}) — use a photo or PDF.`)
       return
@@ -241,11 +218,8 @@ export default function Receipts() {
       for (const raw of ok) {
         const file = await shrinkImage(raw)
         const folder = isOverhead ? 'overhead' : jobId || 'unsorted'
-        const ext = file.name.includes('.') ? '' : file.type === 'application/pdf' ? '.pdf' : '.jpg'
-        const path = `${folder}/${Date.now()}_${file.name.replace(/[^\w.\-]/g, '_')}${ext}`
-        const { error: upErr } = await supabase!.storage.from('receipts').upload(path, file, {
-          contentType: file.type || (ext === '.pdf' ? 'application/pdf' : 'image/jpeg'),
-        })
+        const { path, contentType } = receiptPath(folder, file, Date.now())
+        const { error: upErr } = await supabase!.storage.from('receipts').upload(path, file, { contentType })
         if (upErr) {
           setError(`Upload failed: ${upErr.message}`)
           continue
@@ -488,10 +462,12 @@ export default function Receipts() {
   const repPeopleAll = [...new Set(receipts.map(personOf))].sort()
   const repJobsAll = [
     ...(receipts.some((r) => r.is_overhead) ? ['overhead'] : []),
+    ...(receipts.some((r) => !r.is_overhead && !r.bid_id) ? ['none'] : []),
     ...[...new Set(receipts.filter((r) => r.bid_id).map((r) => r.bid_id!))].filter((id) => jobById.has(id)),
   ]
   const repJobLabel = (id: string) => {
     if (id === 'overhead') return 'Overhead / office / shop'
+    if (id === 'none') return 'No job yet'
     const j = jobById.get(id)
     return j ? `${j.job_number} ${j.name}` : '—'
   }
@@ -501,9 +477,9 @@ export default function Receipts() {
         const d = r.receipt_date ?? r.created_at.slice(0, 10)
         if (d < repFrom || d > repTo) return false
         if (repPeople.length > 0 && !repPeople.includes(personOf(r))) return false
-        const key = r.is_overhead ? 'overhead' : r.bid_id ?? ''
+        const key = r.is_overhead ? 'overhead' : r.bid_id ?? 'none'
         if (repJobs.length > 0 && !repJobs.includes(key)) return false
-        if (!r.is_overhead && !(r.bid_id && jobById.has(r.bid_id))) return false
+        if (r.bid_id && !r.is_overhead && !jobById.has(r.bid_id)) return false
         return true
       })
       .sort((a, b) => (a.receipt_date ?? '').localeCompare(b.receipt_date ?? ''))
@@ -512,7 +488,7 @@ export default function Receipts() {
   const reportGroups = useMemo(() => {
     const m = new Map<string, Receipt[]>()
     for (const r of report) {
-      const key = r.is_overhead ? 'overhead' : r.bid_id!
+      const key = r.is_overhead ? 'overhead' : r.bid_id ?? 'none'
       if (!m.has(key)) m.set(key, [])
       m.get(key)!.push(r)
     }
@@ -537,7 +513,7 @@ export default function Receipts() {
   }
 
   // the job name may belong to a finished job, or the receipt to no job at all
-  const placeOf = (r: Receipt) => r.is_overhead ? 'overhead' : jobById.get(r.bid_id ?? '')?.name ?? 'another job'
+  const placeOf = (r: Receipt) => r.is_overhead ? 'overhead' : jobById.get(r.bid_id ?? '')?.name ?? (r.bid_id ? 'another job' : 'no job yet')
   const cardCharges = <CardCharges charges={charges} error={chargesError} retry={() => void loadCharges()} preview={chargesPreview}
     receipts={receipts} cards={methods} people={people} categories={categories} placeOf={placeOf} canAdd={reconciles} adding={addingCharge} onAdding={setAddingCharge} canUpload={canSchedule || isOffice} uploading={uploading}
     onFile={(charge, file) => void stageFiles([file], charge)} onUse={settleCharge} />
@@ -859,7 +835,7 @@ export default function Receipts() {
         <ReceiptDetails
           key={opened.id}
           receipt={opened}
-          place={opened.is_overhead ? 'Overhead' : <Link to={`/bids/${opened.bid_id}/actuals`}>{jobById.get(opened.bid_id ?? '')?.name ?? 'Job'}</Link>}
+          place={opened.is_overhead ? 'Overhead' : !opened.bid_id ? 'No job yet. Pick it in Accounting, under No job yet.' : <Link to={`/bids/${opened.bid_id}/actuals`}>{jobById.get(opened.bid_id ?? '')?.name ?? 'Job'}</Link>}
           categories={categories}
           cards={reconciles ? methods.filter((m) => m.active || m.id === opened.payment_method_id) : undefined}
           people={reconciles ? people.map((p) => ({ id: p.id, name: profileName(p) })) : undefined}
@@ -892,7 +868,7 @@ function PhoneReceipts({ receipts, jobs }: { receipts: Receipt[]; jobs: Bid[] })
   return <section className="phone-estimate" aria-labelledby="latest-receipts">
     <h2 id="latest-receipts">Latest receipts</h2>
     <dl>{latest.map(r => <div key={r.id}>
-      <dt>{r.note || categoryName(r)}<small>{r.is_overhead ? 'Overhead' : jobs.find(job => job.id === r.bid_id)?.name ?? 'No job'}{r.receipt_date && `, ${fmtDay(r.receipt_date).replace(`, ${new Date().getFullYear()}`, '')}`}</small></dt>
+      <dt>{r.note || categoryName(r)}<small>{r.is_overhead ? 'Overhead' : jobs.find(job => job.id === r.bid_id)?.name ?? 'No job yet'}{r.receipt_date && `, ${fmtDay(r.receipt_date).replace(`, ${new Date().getFullYear()}`, '')}`}</small></dt>
       <dd>{r.amount == null ? 'No amount' : fmtMoney(Number(r.amount))}</dd>
     </div>)}</dl>
   </section>

@@ -20,7 +20,7 @@ import { useBooks } from '../lib/useBooks'
 import { useJobLinks } from '../lib/useJobLinks'
 import { useChargeJobs, useChargeList } from '../lib/useChargeJobs'
 import { sendable } from '../lib/sendJobs'
-import { bookkeeperSheet, type ChargeList, type ListedCharge } from '../lib/chargeJobs'
+import { receiptsFor, bookkeeperSheet, type ChargeList, type ListedCharge } from '../lib/chargeJobs'
 import { useWonJobContracts } from '../lib/useWonJobContracts'
 import Found from '../components/Found'
 import CopyButton from '../components/CopyButton'
@@ -311,6 +311,7 @@ function Charges({ books, matches, places, charges: listed, refresh }: { books: 
   const shown = all ? found : found.slice(0, FIRST_CHARGES)
   const tell = charges.filter(c => c.list === 'tell')
   const edited = charges.find(c => c.id === editing)
+  const withReceipt = new Set(places.receipts.map(r => r.quickbooks_charge_id))
   function say(c: ListedCharge, bid: string | null | undefined) {
     setHeld(held => new Map(held).set(c.id, held.get(c.id) ?? c.list))
     setPicking(null)
@@ -336,7 +337,7 @@ function Charges({ books, matches, places, charges: listed, refresh }: { books: 
           // Overhead is never sent, so there is nothing to correct on it.
           const edit = c.list !== 'overhead' && sendable(c.id) && <button type="button" className="index-secondary" aria-label={`Edit the details of ${who}`} onClick={() => setEditing(c.id)}>Edit</button>
           return <tr key={c.id}><td className="is-name"><strong><Found query={text}>{c.vendor || 'No vendor name'}</Found></strong><small>{shortDay(c.date)}</small></td>
-          <td className="fin-was"><Found query={text}>{c.note || 'No note'}</Found><small><Found query={text}>{c.account}</Found>{c.was && ', edited'}</small></td>
+          <td className="fin-was"><Found query={text}>{c.note || 'No note'}</Found><small><Found query={text}>{c.account}</Found>{c.was && ', edited'}{withReceipt.has(c.id) && ', receipt added'}</small></td>
           <td className="is-number is-end"><strong>{fmtMoney(c.amount)}</strong></td>
           <td className="fin-place"><div>{c.answer
             ? <><p><b><Found query={text}>{label(c.answer.bid_id)}</Found></b></p><div><button type="button" className="index-secondary" aria-label={`Change the job for ${who}`} onClick={() => setPicking(c)}>Change</button>{edit}<button type="button" className="index-secondary" aria-label={`Undo the job for ${who}`} onClick={() => say(c, undefined)}>Undo</button></div></>
@@ -348,7 +349,7 @@ function Charges({ books, matches, places, charges: listed, refresh }: { books: 
       {found.length > FIRST_CHARGES && <div className="records-more"><button className="index-secondary" onClick={() => setAll(!all)}>{all ? `Show the first ${FIRST_CHARGES}` : `Show all ${found.length} purchases`}</button></div>}
     </section>
     {sending && <SendJobs books={books} charges={charges} matches={matches} onClose={done => { setSending(false); if (done.length) { setSent(all => new Set([...all, ...done])); refresh() } }} />}
-    {edited && <ChargeDetails charge={edited} categories={places.categories} onChange={fields => void places.edit(edited.id, fields)} onClose={() => setEditing(null)} />}
+    {edited && <ChargeDetails charge={edited} categories={places.categories} receipts={receiptsFor(places.receipts, edited)} onChange={fields => void places.edit(edited, fields)} onAdd={file => places.addReceipt(edited, file)} onUse={r => places.tieReceipt(edited, r)} onDrop={places.dropReceipt} onClose={() => setEditing(null)} />}
     {picking && <MatchJob title="Which job was this for?" description={`${picking.vendor || 'No vendor name'}, ${fmtMoney(picking.amount)} on ${shortDay(picking.date)}`} current={picking.answer?.bid_id ?? undefined} saving={false} error={null}
       choices={jobs.map(j => ({ id: j.id, name: jobLabel(j), about: ['Open job', 'Finished job', 'Not won yet'][j.rank] }))}
       onPick={id => say(picking, id)} onNone={picking.answer && !picking.answer.bid_id ? undefined : () => say(picking, null)} noneLabel="Overhead, no job" onClose={() => setPicking(null)} />}
