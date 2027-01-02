@@ -25,13 +25,14 @@ when there is no signal.
 
 ## Phone alerts
 
-Triggers in `20261225050000_phone_alerts.sql` queue an alert, and the `send-alerts` function hands it to Apple or Google.
-Alerts stay off in the app until its name in `capacitor.config.json` says `SpotOnBidApp/2`. Before changing that:
+Triggers in `20270102060000_phone_alerts.sql` queue an alert, and the `send-alerts` function hands it to Apple or Google.
+The database makes its own password for calling the function. Alerts stay off in an app until its name in
+`capacitor.config.json` says `SpotOnBidApp/2`, which is set for the iPhone only. Before changing that for Android:
 
 1. Apply the migration and deploy `send-alerts` with JWT checking off.
-2. Set the function's secrets: `ALERTS_KEY` (any long random text), `APNS_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID` (Apple
-   developer account), and `FCM_SERVICE_ACCOUNT` (the service account JSON from Firebase).
-3. Save the function's address and the same `ALERTS_KEY` in the Supabase vault as `alerts_url` and `alerts_key`.
+2. Set the function's secrets: `APNS_KEY` and `APNS_KEY_ID` (Apple developer account), and `FCM_SERVICE_ACCOUNT` (the
+   service account JSON from Firebase).
+3. Save the function's address in the Supabase vault as `alerts_url`.
 4. Add Firebase's `google-services.json` to `android/app/`. Without it, signing up for alerts closes the Android app.
 5. Turn on Push Notifications for `com.spotonbid.app` in the Apple developer account.
 

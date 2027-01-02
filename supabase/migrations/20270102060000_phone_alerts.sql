@@ -219,8 +219,18 @@ $$;
 revoke all on function public.claim_phone_alerts(), public.finish_phone_alerts(bigint[], text[]) from public, anon, authenticated;
 grant execute on function public.claim_phone_alerts(), public.finish_phone_alerts(bigint[], text[]) to service_role;
 
+-- The password the database sends with each call is made below and never leaves the vault.
+-- The function asks here whether the one it was given is right.
+create function public.is_alerts_key(p_key text) returns boolean
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  return coalesce(length(p_key) > 20 and p_key = (select decrypted_secret from vault.decrypted_secrets where name = 'alerts_key'), false);
+end $$;
+revoke all on function public.is_alerts_key(text) from public, anon, authenticated;
+grant execute on function public.is_alerts_key(text) to service_role;
+
 -- Wakes the send-alerts function when something is waiting. Does nothing until its
--- address and password are saved in the vault as alerts_url and alerts_key.
+-- address is saved in the vault as alerts_url.
 create function private.run_phone_alerts() returns void
 language plpgsql security definer set search_path = '' as $$
 declare v_url text; v_key text;
@@ -243,6 +253,9 @@ begin
   if exists (select 1 from pg_available_extensions where name = 'pg_cron') then
     create extension if not exists pg_cron;
     create extension if not exists pg_net;
+    if not exists (select 1 from vault.secrets where name = 'alerts_key') then
+      perform vault.create_secret(replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''), 'alerts_key');
+    end if;
     perform cron.schedule('phone-alerts', '* * * * *', 'select private.run_phone_alerts()');
   end if;
 end $$;
