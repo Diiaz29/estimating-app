@@ -21,6 +21,10 @@ on:
       - 'src/lib/nativeApp.ts'
       - 'src/lib/appLock.ts'
       - 'src/lib/phoneAlerts.ts'
+      - 'src/lib/appShortcuts.ts'
+      - 'src/lib/savedJobs.ts'
+      - 'src/lib/sharedFiles.ts'
+      - 'src/components/PhoneApp.tsx'
       - 'src/native-app.css'
       - '.github/workflows/phone-apps.yml'
 
@@ -54,6 +58,7 @@ jobs:
           # Android's own test signature, so the finished app can be opened below.
           "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" sign --ks ~/.android/debug.keystore --ks-pass pass:android \
             --out "$RUNNER_TEMP/out/SpotOnBid.apk" app/build/outputs/apk/release/app-release-unsigned.apk
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/phone-features.apk"
       - name: Build a copy that shows this change instead of the live site
         run: |
           npm run build
@@ -85,6 +90,8 @@ jobs:
             adb exec-out screencap -p > "$RUNNER_TEMP/shots/android-$(basename $app).png"
             adb shell pidof com.spotonbid.app
           done
+          adb install -r "$RUNNER_TEMP/phone-features.apk"
+          mobile/tests/android-features.sh "$RUNNER_TEMP/shots"
           adb logcat -d | grep -E 'Capacitor|AndroidRuntime' > "$RUNNER_TEMP/shots/android-log.txt" || true
       - uses: actions/upload-artifact@v4
         if: always()
@@ -106,7 +113,7 @@ jobs:
           build() {
             npx cap sync ios
             xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
-              -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/build" CODE_SIGNING_ALLOWED=NO -quiet build
+              -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/build" CODE_SIGN_IDENTITY=- -quiet build
             mkdir -p "$RUNNER_TEMP/$1"
             cp -R "$RUNNER_TEMP/build/Build/Products/Debug-iphonesimulator/App.app" "$RUNNER_TEMP/$1/"
           }
@@ -131,6 +138,9 @@ jobs:
             xcrun simctl io "$PHONE" screenshot "$RUNNER_TEMP/shots/iphone-$app.png"
             xcrun simctl spawn "$PHONE" launchctl list | grep com.spotonbid.app
           done
+          echo "PHONE=$PHONE" >> "$GITHUB_ENV"
+      - name: Try the saved jobs, the Share button and the icon shortcuts
+        run: mobile/tests/iphone-features.sh "$PHONE" "$RUNNER_TEMP/live/App.app" "$RUNNER_TEMP/shots"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: iphone-screenshots, path: '${{ runner.temp }}/shots' }

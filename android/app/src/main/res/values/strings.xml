@@ -4,4 +4,8 @@
     <string name="title_activity_main">SpotOn Bid</string>
     <string name="package_name">com.spotonbid.app</string>
     <string name="custom_url_scheme">com.spotonbid.app</string>
+    <string name="shortcut_receipts">Add receipt</string>
+    <string name="shortcut_calendar">Calendar</string>
+    <string name="shortcut_today">Dashboard</string>
+    <string name="share_problem">Some of that could not be added. SpotOn Bid takes photos and PDFs up to 25 MB.</string>
 </resources>

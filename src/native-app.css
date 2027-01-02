@@ -24,3 +24,6 @@
 .app-setting span { display:grid; gap:2px; }
 .app-setting strong { font-size:var(--size-lead); font-weight:500; }
 .app-setting small { color:var(--z-muted); font-size:var(--size-text); line-height:1.4; }
+
+.no-signal { position:sticky; top:env(safe-area-inset-top); z-index:25; display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0; padding:8px 16px; background:var(--z-paper); font-size:var(--size-text); line-height:1.4; }
+.zaid-app .no-signal button { flex:none; min-height:44px; }
