@@ -1,0 +1,10 @@
+/* Where a receipt is dropped, with its button in the middle. */
+@media screen {
+  .receipt-drop { display:grid; justify-items:center; align-content:center; gap:8px; min-height:132px; padding:20px; border:1.5px dashed var(--z-control); border-radius:16px; background:var(--z-canvas); color:var(--z-muted); text-align:center; transition:background-color 160ms var(--z-ease), border-color 160ms var(--z-ease); }
+  .receipt-drop.is-over { border-color:var(--z-accent); background:var(--z-soft); color:var(--z-ink); }
+  .receipt-drop > div { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
+  .receipt-drop label { cursor:pointer; white-space:nowrap; }
+  .receipt-drop label.is-busy { opacity:.6; }
+  .receipt-drop p { margin:0; font-size:var(--size-text); line-height:1.5; }
+  @media (prefers-reduced-motion:reduce) { .receipt-drop { transition:none; } }
+}

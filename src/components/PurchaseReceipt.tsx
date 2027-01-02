@@ -2,12 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { addedHere } from '../lib/useChargeJobs'
 import type { FiledReceipt } from '../lib/chargeJobs'
 import { errorMessage } from '../lib/loadResults'
-import { canTakePhoto } from '../lib/nativeApp'
 import { isReceiptFile } from '../lib/receiptFile'
 import { parseDay } from '../lib/schedule'
 import { supabase } from '../lib/supabase'
 import ConfirmDialog from './ConfirmDialog'
-import TakePhotoButton from './TakePhotoButton'
+import ReceiptDrop from './ReceiptDrop'
 
 const hasFiles = (e: DragEvent) => Boolean(e.dataTransfer?.types.includes('Files'))
 
@@ -56,12 +55,7 @@ export default function PurchaseReceipt({ mine, likely, onAdd, onUse, onDrop }: 
     {mine ? <div className="purchase-file"><p>{busy ?? name(mine)}</p><div>{see(mine)}
       <button type="button" className="index-secondary" disabled={!!busy} onClick={() => addedHere(mine) ? setRemoving(true) : remove(mine)}>Remove</button></div></div>
       : <>
-        <div className={`purchase-drop${over ? ' is-over' : ''}`}>
-          <div><TakePhotoButton onPhoto={file => add([file])} onError={setError} disabled={!!busy} className="index-primary" />
-            <label className={`${canTakePhoto ? 'index-secondary' : 'index-primary'}${busy ? ' is-busy' : ''}`}>{busy ?? 'Upload a file'}
-              <input type="file" accept="image/*,application/pdf,.heic,.heif" className="file-upload-input" disabled={!!busy} onChange={e => { const files = [...e.target.files ?? []]; e.target.value = ''; if (files.length) add(files) }} /></label></div>
-          <p className="purchase-drop-hint">{over ? 'Drop to add the receipt' : 'or drop a photo or PDF here'}</p>
-        </div>
+        <ReceiptDrop over={over} busy={busy} hint={over ? 'Drop to add the receipt' : 'or drop a photo or PDF here'} onFiles={add} onError={setError} />
         {likely && <div className="purchase-file"><p>Is it this one from {parseDay(likely.receipt_date!).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, already in Receipts?</p><div>{see(likely)}
           <button type="button" className="index-secondary" disabled={!!busy} onClick={() => void run('Adding…', () => onUse(likely), 'The receipt was not added.')}>Use it</button></div></div>}
       </>}
