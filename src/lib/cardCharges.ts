@@ -38,7 +38,7 @@ export function likelyReceipt<R extends FiledReceipt>(charge: CardCharge, receip
 }
 
 /** "Home Depot $84.10 on Dec 20; Uline $32.00 on Dec 22; and 3 more" */
-export function chargeSummary(charges: CardCharge[], limit = 5) {
+export function chargeSummary(charges: Pick<CardCharge, 'merchant' | 'amount' | 'charged_on'>[], limit = 5) {
   const listed = charges.slice(0, limit).map(c =>
     `${c.merchant} ${fmtMoney(Number(c.amount))} on ${parseDay(c.charged_on).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`)
   if (charges.length > limit) listed.push(`and ${charges.length - limit} more`)

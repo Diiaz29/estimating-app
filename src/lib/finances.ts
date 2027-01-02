@@ -124,18 +124,16 @@ export function spendingParts(spending: Spending[], most = 6): { parts: Spending
 }
 
 export type FinanceView = 'overview' | 'coming-in' | 'cash' | 'jobs' | 'charges'
-export interface NextStep { key: string; title: string; detail: string; action: string; view: FinanceView; group?: ChargeGroup }
-export function nextSteps(books: Books, today: string): NextStep[] {
+export interface NextStep { key: string; title: string; detail: string; action: string; view: FinanceView }
+/** `ask` are the charges nobody has said a job for yet, once the answers are known. */
+export function nextSteps(books: Books, today: string, ask: Charge[] = []): NextStep[] {
   const late = openInvoices(books, today).filter(i => i.days < 0)
   const { short, cards } = standing(books, today)
-  const charges = sortCharges(books)
-  const named = charges.filter(c => c.group === 'named'), unclear = charges.filter(c => c.group === 'unclear')
   const sum = (rows: { amount: number }[]) => wholeDollars(total(rows, r => r.amount))
   const steps: (NextStep | false)[] = [
     late.length > 1 && { key: 'late', title: `Chase ${count(late.length, 'late invoice')}`, detail: `${sum(late)} past due`, action: 'See them', view: 'coming-in' },
     short > 0 && { key: 'card', title: 'Cover the credit card', detail: `${wholeDollars(cards)} owed, ${wholeDollars(short)} more than operating holds`, action: 'See cash', view: 'cash' },
-    named.length > 0 && { key: 'named', title: `Put ${count(named.length, 'charge')} on a job`, detail: `${sum(named)}, and the notes already name the job`, action: 'Review', view: 'charges', group: 'named' },
-    unclear.length > 0 && { key: 'unclear', title: `Work out ${count(unclear.length, 'unclear charge')}`, detail: `${sum(unclear)} with no clear job`, action: 'Review', view: 'charges', group: 'unclear' },
+    ask.length > 0 && { key: 'ask', title: `Say which job ${count(ask.length, 'purchase')} ${ask.length === 1 ? 'was' : 'were'} for`, detail: `${sum(ask)} with no job in QuickBooks`, action: 'Pick jobs', view: 'charges' },
     books.quotes.length > 0 && { key: 'quotes', title: `Follow up ${count(books.quotes.length, 'quote')}`, detail: `${sum(books.quotes)} never answered`, action: 'See quotes', view: 'coming-in' },
   ]
   return steps.filter((s): s is NextStep => !!s)

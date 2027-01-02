@@ -51,7 +51,7 @@ export interface NextStep {
   action?: string
 }
 
-const STEP_TEXT: Record<Exclude<TodoKind, 'order' | 'price' | 'review' | 'receipt'>, string> = {
+const STEP_TEXT: Record<Exclude<TodoKind, 'order' | 'price' | 'review' | 'receipt' | 'purchase'>, string> = {
   returned: 'Make the requested changes',
   send: 'Send the signed proposal',
   'follow-up': 'Follow up with the customer',
@@ -66,7 +66,7 @@ function describe(todo: Todo, bid: Bid, canEdit: boolean): NextStep {
     return { to: step.to, action: step.action, text: bid.status === 'received' ? 'Start pricing' : 'Finish and submit for review' }
   }
   if (todo.kind === 'review') return { ...step, text: todo.action === 'Open proposal' ? 'Sign the approved proposal' : 'Review the submitted estimate' }
-  if (todo.kind === 'receipt') return { ...step, text: todo.title }
+  if (todo.kind === 'receipt' || todo.kind === 'purchase') return { ...step, text: todo.title }
   if (todo.kind === 'order') return { ...step, text: 'Order materials', detail: todo.detail }
   return { ...step, text: STEP_TEXT[todo.kind] }
 }
