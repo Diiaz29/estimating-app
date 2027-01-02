@@ -5,14 +5,16 @@ set -euo pipefail
 SHOTS=$1; APP=com.spotonbid.app; HERE=$(cd "$(dirname "$0")" && pwd)
 in_app() { adb shell "run-as $APP sh -c '$1'"; }
 kept() { in_app "ls files/shared-files 2>/dev/null | wc -l" | tr -d '[:space:]'; }
-expect() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: wanted $3, got $2"; exit 1; fi; }
+expect() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: wanted $3, got $2"; adb logcat -d | grep -iE 'Capacitor|AndroidRuntime|UriGrants|MediaProvider' | tail -40; in_app 'ls -la files'; exit 1; fi; }
 
 # A share, both when the app is closed and when it is already open. Each must be kept exactly once.
 printf '%%PDF-1.4\n%%%%EOF\n' > "$RUNNER_TEMP/receipt.pdf"
 adb push "$RUNNER_TEMP/receipt.pdf" /sdcard/Download/receipt.pdf
 adb shell content call --uri content://media --method scan_volume --arg external_primary > /dev/null
 ID=$(adb shell "content query --uri content://media/external/file --projection _id --where \"_display_name='receipt.pdf'\"" | sed -n 's/.*_id=\([0-9]*\).*/\1/p' | head -1)
-share() { adb shell am start -W -a android.intent.action.SEND -t application/pdf --eu android.intent.extra.STREAM "content://media/external/file/$ID" --grant-read-uri-permission -n $APP/.MainActivity; sleep 6; }
+[ -n "$ID" ] || { echo 'FAIL the phone did not list receipt.pdf'; exit 1; }
+# The Share button lends the file to the app. This command only lends the intent's own address (-d), so it is given there too.
+share() { adb shell am start -W -a android.intent.action.SEND -d "content://media/external/file/$ID" -t application/pdf --eu android.intent.extra.STREAM "content://media/external/file/$ID" --grant-read-uri-permission -n $APP/.MainActivity; sleep 6; }
 adb shell am force-stop $APP; share
 expect 'a PDF shared while the app is closed is kept once' "$(kept)" 1
 share
