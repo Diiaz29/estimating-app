@@ -91,9 +91,9 @@ jobs:
         with: { name: android-screenshots, path: '${{ runner.temp }}/shots' }
 
   iphone:
-    # Not xcode-27: GitHub gave up twice on finding a free one (December 2026).
+    # Apple only takes apps made with Xcode 27 from April 2027.
     if: inputs.send_to != 'testflight'
-    runs-on: macos-26
+    runs-on: xcode-27
     concurrency: { group: "phone-apps-iphone-${{ github.ref }}", cancel-in-progress: true }
     timeout-minutes: 40
     steps:
@@ -136,7 +136,7 @@ jobs:
 
   testflight:
     if: github.event_name == 'workflow_dispatch' && inputs.send_to == 'testflight'
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
